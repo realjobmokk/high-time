@@ -129,6 +129,9 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
     Alert.alert('성공', '게시물이 성공적으로 등록되었습니다.');
   };
 
+  const TITLE_MAX = 60;
+  const CONTENT_MAX = 2000;
+
   return (
     <PhoneModal visible={visible} animationType="slide" transparent>
       <KeyboardAvoidingView
@@ -138,26 +141,27 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
         <View style={styles.modalContainer}>
           {/* 헤더 */}
           <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <Ionicons
-                name={targetBoard === 'major' ? 'layers' : 'school'}
-                size={18}
-                color="#dc2626"
-              />
-              <Text style={styles.headerTitle}>
-                {targetBoard === 'major' ? '전국 전공게시판 글쓰기' : `${currentSchool.name} 글쓰기`}
+            <View>
+              <Text style={styles.headerTitle}>글쓰기</Text>
+              <Text style={styles.headerSub} numberOfLines={1}>
+                {targetBoard === 'major' ? '전국 전공게시판' : `${currentSchool.name} 게시판`}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color="#64748b" />
+              <Ionicons name="close" size={22} color={COLORS.muted} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-            {/* 전공게시판 필터 선택 */}
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={{ paddingBottom: 12 }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {/* 1. 분류 선택 */}
             {targetBoard === 'major' ? (
               <View>
-                <Text style={styles.sectionLabel}>전공 계열 선택</Text>
+                <Text style={styles.sectionLabel}>전공 계열</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
                   {MAJOR_CATEGORIES.filter((m) => m.id !== 'all').map((m) => (
                     <TouchableOpacity
@@ -172,7 +176,7 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
                   ))}
                 </ScrollView>
 
-                <Text style={[styles.sectionLabel, { marginTop: 12 }]}>분류 태그</Text>
+                <Text style={[styles.sectionLabel, { marginTop: 16 }]}>글 종류</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
                   {POST_TAGS.filter((t) => t !== '전체').map((t) => (
                     <TouchableOpacity
@@ -189,7 +193,7 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
               </View>
             ) : (
               <View>
-                <Text style={styles.sectionLabel}>게시판 카테고리</Text>
+                <Text style={styles.sectionLabel}>게시판</Text>
                 <View style={styles.categoryRow}>
                   {['자유게시판', '정보/세특', '동아리', '분실물'].map((cat) => (
                     <TouchableOpacity
@@ -211,70 +215,58 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
               </View>
             )}
 
-            {/* 제목 입력 */}
-            <Text style={[styles.sectionLabel, { marginTop: 14 }]}>제목</Text>
+            {/* 2. 제목 입력 */}
+            <View style={styles.labelRow}>
+              <Text style={styles.sectionLabel}>제목</Text>
+              <Text style={styles.counterText}>
+                {title.length}/{TITLE_MAX}
+              </Text>
+            </View>
             <TextInput
-              style={[
-                styles.titleInput,
-                errorField === 'title' && {
-                  borderColor: '#ef4444',
-                  backgroundColor: '#fef2f2',
-                },
-              ]}
+              style={[styles.titleInput, errorField === 'title' && styles.inputError]}
               value={title}
+              maxLength={TITLE_MAX}
               onChangeText={(t) => {
                 setTitle(t);
                 if (errorField === 'title') setErrorField(null);
                 setFormError(null);
               }}
-              placeholder="제목을 입력하세요 (예: [화학II 세특] 아스피린 합성 실험)"
-              placeholderTextColor="#94a3b8"
+              placeholder="제목을 입력하세요"
+              placeholderTextColor={COLORS.muted}
             />
 
-            {/* 본문 입력 */}
-            <Text style={[styles.sectionLabel, { marginTop: 12 }]}>본문 내용</Text>
+            {/* 3. 본문 입력 */}
+            <View style={styles.labelRow}>
+              <Text style={styles.sectionLabel}>내용</Text>
+              <Text style={styles.counterText}>
+                {content.length}/{CONTENT_MAX}
+              </Text>
+            </View>
             <TextInput
-              style={[
-                styles.contentInput,
-                errorField === 'content' && {
-                  borderColor: '#ef4444',
-                  backgroundColor: '#fef2f2',
-                },
-              ]}
+              style={[styles.contentInput, errorField === 'content' && styles.inputError]}
               value={content}
+              maxLength={CONTENT_MAX}
               onChangeText={(t) => {
                 setContent(t);
                 if (errorField === 'content') setErrorField(null);
                 setFormError(null);
               }}
-              placeholder="탐구 내용, 문제의식, 참고 도서, 질문 등을 자유롭고 자세하게 작성해주세요. 건전하고 안전한 커뮤니티 문화를 지켜주세요."
-              placeholderTextColor="#94a3b8"
+              placeholder="탐구 내용, 궁금한 점, 참고 자료 등을 자유롭게 적어주세요."
+              placeholderTextColor={COLORS.muted}
               multiline
               textAlignVertical="top"
             />
 
             {formError && (
-              <View
-                style={{
-                  backgroundColor: '#fef2f2',
-                  borderWidth: 1,
-                  borderColor: '#fecaca',
-                  borderRadius: 10,
-                  padding: 10,
-                  marginTop: 10,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <Ionicons name="alert-circle" size={16} color="#dc2626" />
-                <Text style={{ color: '#dc2626', fontSize: 12, fontWeight: '800', flex: 1 }}>
-                  {formError}
-                </Text>
+              <View style={styles.errorBox}>
+                <Ionicons name="alert-circle" size={16} color={COLORS.accent} />
+                <Text style={styles.errorText}>{formError}</Text>
               </View>
             )}
+          </ScrollView>
 
-            {/* 옵션: 익명 여부 & 작성자 정보 */}
+          {/* 하단 고정 영역: 익명 옵션 + 등록 버튼 */}
+          <View style={styles.footer}>
             <View style={styles.optionRow}>
               <TouchableOpacity
                 style={styles.anonToggle}
@@ -283,27 +275,25 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
               >
                 <Ionicons
                   name={isAnonymous ? 'checkbox' : 'square-outline'}
-                  size={20}
-                  color={isAnonymous ? '#dc2626' : '#94a3b8'}
+                  size={22}
+                  color={isAnonymous ? COLORS.accent : COLORS.muted}
                 />
-                <Text style={styles.anonText}>익명으로 작성하기</Text>
+                <Text style={styles.anonText}>익명으로 작성</Text>
               </TouchableOpacity>
 
-              <Text style={styles.authorBadge}>
-                {currentSchool.name} · {currentUser.grade}
+              <Text style={styles.authorBadge} numberOfLines={1}>
+                {isAnonymous ? '익명' : `${currentSchool.name} · ${currentUser.grade}`}
               </Text>
             </View>
 
-            {/* 등록 버튼 */}
             <TouchableOpacity
               style={styles.submitBtn}
               onPress={handleSubmit}
               activeOpacity={0.8}
             >
-              <Ionicons name="checkmark" size={18} color="#ffffff" />
-              <Text style={styles.submitBtnText}>게시글 등록하기</Text>
+              <Text style={styles.submitBtnText}>등록하기</Text>
             </TouchableOpacity>
-          </ScrollView>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </PhoneModal>
@@ -313,152 +303,191 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(34, 39, 34, 0.45)',
+    backgroundColor: 'rgba(28, 28, 30, 0.45)',
     justifyContent: 'flex-end',
   },
   modalContainer: {
-    backgroundColor: COLORS.bg,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    maxHeight: '92%',
-    paddingBottom: 24,
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '94%',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 15,
+    paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   headerTitle: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '800',
     color: COLORS.ink,
-    letterSpacing: -0.34,
+    letterSpacing: -0.4,
+  },
+  headerSub: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: COLORS.muted,
+    marginTop: 2,
   },
   closeBtn: {
-    padding: 4,
+    padding: 6,
   },
   body: {
     paddingHorizontal: 20,
-    paddingTop: 14,
+    paddingTop: 18,
   },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
+    color: COLORS.ink,
+    marginBottom: 8,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: 20,
+  },
+  counterText: {
+    fontSize: 12,
+    fontWeight: '500',
     color: COLORS.muted,
     marginBottom: 8,
   },
   chipScroll: {
     flexDirection: 'row',
-    marginBottom: 4,
+    flexGrow: 0,
   },
   chip: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    borderRadius: 999,
     backgroundColor: COLORS.sageCard,
-    marginRight: 6,
+    marginRight: 8,
   },
   chipActive: {
     backgroundColor: COLORS.ink,
   },
   chipText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
     color: COLORS.muted,
   },
   chipTextActive: {
     color: '#ffffff',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   categoryRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
   },
   catBtn: {
     flex: 1,
-    paddingVertical: 9,
+    paddingVertical: 11,
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: 999,
     backgroundColor: COLORS.sageCard,
   },
   catBtnActive: {
     backgroundColor: COLORS.ink,
   },
   catBtnText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
     color: COLORS.muted,
   },
   catBtnTextActive: {
     color: '#ffffff',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   titleInput: {
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 14,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    fontWeight: '600',
     color: COLORS.ink,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.bg,
   },
   contentInput: {
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 13.5,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 15,
+    lineHeight: 22,
     color: COLORS.ink,
+    backgroundColor: COLORS.bg,
+    minHeight: 200,
+  },
+  inputError: {
+    borderColor: COLORS.accent,
     backgroundColor: COLORS.surface,
-    minHeight: 130,
+  },
+  errorBox: {
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  errorText: {
+    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: '700',
+    flex: 1,
+  },
+  footer: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 22,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    gap: 12,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 14,
-    marginBottom: 16,
+    gap: 10,
   },
   anonToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   anonText: {
-    fontSize: 13,
+    fontSize: 15,
     color: COLORS.ink,
     fontWeight: '600',
   },
   authorBadge: {
-    fontSize: 11,
+    flexShrink: 1,
+    fontSize: 13,
     color: COLORS.muted,
     fontWeight: '500',
   },
   submitBtn: {
     backgroundColor: COLORS.ink,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 10,
-    marginBottom: 16,
+    paddingVertical: 16,
+    borderRadius: 12,
   },
   submitBtnText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
   },
 });
-

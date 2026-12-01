@@ -27,10 +27,10 @@ import { COLORS } from '../theme/colors';
 type EventCategory = '수행평가' | '시험' | '동아리' | '개인';
 
 const CATEGORY_OPTIONS: { label: EventCategory; color: string; bg: string }[] = [
-  { label: '개인', color: '#15803d', bg: '#dcfce7' },
-  { label: '수행평가', color: '#dc2626', bg: '#fee2e2' },
-  { label: '시험', color: '#7c3aed', bg: '#ede9fe' },
-  { label: '동아리', color: '#2563eb', bg: '#dbeafe' },
+  { label: '개인', color: '#4b5563', bg: '#eef0f3' },
+  { label: '수행평가', color: '#d32f2f', bg: '#f3f3f4' },
+  { label: '시험', color: '#b45309', bg: '#f3f3f4' },
+  { label: '동아리', color: '#374151', bg: '#eef0f3' },
 ];
 
 interface CustomCalendarEvent {
@@ -309,13 +309,13 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
           {/* 상단 헤더 */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <Ionicons name="calendar" size={18} color="#dc2626" />
+              <Ionicons name="calendar" size={18} color={COLORS.accent} />
               <Text style={styles.headerTitle} numberOfLines={1}>
-                {currentSchool.name} 학사일정 달력
+                학사일정
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="close" size={22} color="#64748b" />
+              <Ionicons name="close" size={22} color={COLORS.muted} />
             </TouchableOpacity>
           </View>
 
@@ -323,13 +323,13 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
             {/* 연·월 이동 바 */}
             <View style={styles.monthBar}>
               <TouchableOpacity style={styles.monthArrowBtn} onPress={handlePrevMonth}>
-                <Ionicons name="chevron-back" size={18} color="#334155" />
+                <Ionicons name="chevron-back" size={18} color={COLORS.ink} />
               </TouchableOpacity>
               <Text style={styles.monthTitle}>
                 {viewYear}년 {viewMonth}월
               </Text>
               <TouchableOpacity style={styles.monthArrowBtn} onPress={handleNextMonth}>
-                <Ionicons name="chevron-forward" size={18} color="#334155" />
+                <Ionicons name="chevron-forward" size={18} color={COLORS.ink} />
               </TouchableOpacity>
             </View>
 
@@ -340,8 +340,8 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                   key={w}
                   style={[
                     styles.weekCell,
-                    idx === 0 && { color: '#dc2626' },
-                    idx === 6 && { color: '#2563eb' },
+                    idx === 0 && { color: COLORS.accent },
+                    idx === 6 && { color: COLORS.muted },
                   ]}
                 >
                   {w}
@@ -352,7 +352,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
             {/* 달력 그리드 (좌우 스와이프 및 월 전환 슬라이드 애니메이션) */}
             {isLoading ? (
               <View style={styles.loadingBox}>
-                <ActivityIndicator size="small" color="#dc2626" />
+                <ActivityIndicator size="small" color={COLORS.accent} />
                 <Text style={styles.loadingText}>나이스 학사일정 불러오는 중...</Text>
               </View>
             ) : (
@@ -394,9 +394,9 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                       <Text
                         style={[
                           styles.dayNum,
-                          colIdx === 0 && { color: '#dc2626' },
-                          colIdx === 6 && { color: '#2563eb' },
-                          hasHoliday && colIdx !== 6 && { color: '#dc2626' },
+                          colIdx === 0 && { color: COLORS.accent },
+                          colIdx === 6 && { color: COLORS.muted },
+                          hasHoliday && colIdx !== 6 && { color: COLORS.accent },
                           isSelected && { color: '#ffffff', fontWeight: '900' },
                         ]}
                       >
@@ -412,8 +412,8 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                                   backgroundColor: isSelected
                                     ? '#ffffff'
                                     : hasHoliday
-                                    ? '#dc2626'
-                                    : '#4f46e5',
+                                    ? COLORS.accent
+                                    : '#9ca3af',
                                 },
                               ]}
                             />
@@ -423,7 +423,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                               style={[
                                 styles.eventDot,
                                 {
-                                  backgroundColor: isSelected ? '#fde047' : '#16a34a',
+                                  backgroundColor: isSelected ? '#d1d5db' : COLORS.ink,
                                 },
                               ]}
                             />
@@ -434,7 +434,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                         <Text
                           style={[
                             styles.dayEventMini,
-                            isSelected && { color: '#fee2e2' },
+                            isSelected && { color: COLORS.sageCard },
                           ]}
                           numberOfLines={1}
                         >
@@ -450,7 +450,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
             {/* 이번 달 전체 학사일정 요약 목록 */}
             <View style={styles.monthListBox}>
               <Text style={styles.detailTitle}>
-                🗓️ {viewMonth}월 전체 일정 ({items.length + monthCustomEvents.length}건)
+                {viewMonth}월 전체 일정 · {items.length + monthCustomEvents.length}건
               </Text>
               {items.length === 0 && monthCustomEvents.length === 0 ? (
                 <Text style={styles.emptyDetailText}>이번 달 등록된 일정이 없습니다.</Text>
@@ -474,7 +474,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                       style={styles.monthListItem}
                       onPress={() => handleOpenDaySheet(ev.day)}
                     >
-                      <Text style={[styles.monthListDate, { color: '#16a34a' }]}>
+                      <Text style={[styles.monthListDate, { color: COLORS.ink }]}>
                         {ev.date.slice(5)}
                       </Text>
                       <Text style={styles.monthListTitle} numberOfLines={1}>
@@ -508,7 +508,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                   <Text style={styles.sheetTitle}>
                     {isEventFormOpen
                       ? `${viewMonth}월 ${selectedDay}일 세부 일정 설정`
-                      : `📌 ${selectedDateStr} 일정`}
+                      : `${viewMonth}월 ${selectedDay}일 (${WEEK_DAYS[new Date(viewYear, viewMonth - 1, selectedDay).getDay()]}) 일정`}
                   </Text>
                   <View style={styles.sheetHeaderActions}>
                     {!isEventFormOpen && (
@@ -534,7 +534,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                       <Ionicons
                         name={isEventFormOpen ? 'arrow-back' : 'close'}
                         size={18}
-                        color="#64748b"
+                        color={COLORS.muted}
                       />
                     </TouchableOpacity>
                   </View>
@@ -553,7 +553,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                       value={newEventTitle}
                       onChangeText={setNewEventTitle}
                       placeholder="예: 생명과학 수행평가 발표"
-                      placeholderTextColor="#94a3b8"
+                      placeholderTextColor={COLORS.muted}
                     />
 
                     <Text style={styles.formLabel}>카테고리</Text>
@@ -591,7 +591,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                         <Text
                           style={[
                             styles.allDayToggleText,
-                            isAllDay && { color: '#dc2626' },
+                            isAllDay && { color: COLORS.accent },
                           ]}
                         >
                           {isAllDay ? '종일 ✓' : '시간 직접 입력'}
@@ -606,7 +606,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                           value={startTime}
                           onChangeText={setStartTime}
                           placeholder="16:00"
-                          placeholderTextColor="#94a3b8"
+                          placeholderTextColor={COLORS.muted}
                         />
                         <Text style={styles.timeDash}>~</Text>
                         <TextInput
@@ -614,7 +614,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                           value={endTime}
                           onChangeText={setEndTime}
                           placeholder="17:00"
-                          placeholderTextColor="#94a3b8"
+                          placeholderTextColor={COLORS.muted}
                         />
                       </View>
                     )}
@@ -625,7 +625,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                       value={location}
                       onChangeText={setLocation}
                       placeholder="예: 3층 과학실, 스터디카페"
-                      placeholderTextColor="#94a3b8"
+                      placeholderTextColor={COLORS.muted}
                     />
 
                     <Text style={styles.formLabel}>메모 (선택)</Text>
@@ -634,7 +634,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                       value={memo}
                       onChangeText={setMemo}
                       placeholder="준비물이나 세부 내용을 적어두세요"
-                      placeholderTextColor="#94a3b8"
+                      placeholderTextColor={COLORS.muted}
                       multiline
                     />
 
@@ -662,7 +662,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                   <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
                     {selectedNeisItems.length === 0 && selectedCustomItems.length === 0 ? (
                       <View style={styles.sheetEmptyBox}>
-                        <Ionicons name="calendar-clear-outline" size={30} color="#cbd5e1" />
+                        <Ionicons name="calendar-clear-outline" size={30} color={COLORS.border} />
                         <Text style={styles.emptyDetailText}>
                           등록된 일정이 없습니다. 오른쪽 위 +를 눌러 추가해 보세요!
                         </Text>
@@ -674,7 +674,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                             <View
                               style={[
                                 styles.sheetEventBar,
-                                { backgroundColor: ev.isHoliday ? '#dc2626' : '#4f46e5' },
+                                { backgroundColor: ev.isHoliday ? COLORS.accent : '#9ca3af' },
                               ]}
                             />
                             <View style={{ flex: 1 }}>
@@ -710,7 +710,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                                 </View>
                                 <Text style={styles.sheetEventMeta}>
                                   {timeLabel}
-                                  {ev.location ? ` · 📍 ${ev.location}` : ''}
+                                  {ev.location ? ` · ${ev.location}` : ''}
                                 </Text>
                                 {ev.memo ? (
                                   <Text style={styles.sheetEventMemo}>{ev.memo}</Text>
@@ -725,7 +725,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                                 onPress={() => handleDeleteCustomEvent(ev.id)}
                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                               >
-                                <Ionicons name="trash-outline" size={16} color="#dc2626" />
+                                <Ionicons name="trash-outline" size={16} color={COLORS.accent} />
                               </TouchableOpacity>
                             </View>
                           );
@@ -772,7 +772,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
     color: COLORS.ink,
     flex: 1,
@@ -796,7 +796,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   monthTitle: {
-    fontSize: 16,
+    fontSize: 19,
     fontWeight: '800',
     color: COLORS.ink,
   },
@@ -809,7 +809,7 @@ const styles = StyleSheet.create({
   weekCell: {
     width: '14.285%',
     textAlign: 'center',
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
     color: COLORS.muted,
   },
@@ -820,7 +820,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 12,
-    color: '#64748b',
+    color: COLORS.muted,
   },
   gridWrap: {
     flexDirection: 'row',
@@ -829,9 +829,9 @@ const styles = StyleSheet.create({
   },
   dayCell: {
     width: '14.285%',
-    minHeight: 50,
+    minHeight: 60,
     alignItems: 'center',
-    paddingTop: 5,
+    paddingTop: 6,
     paddingHorizontal: 2,
     borderRadius: 10,
   },
@@ -844,8 +844,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.ink,
   },
   dayNum: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     color: COLORS.ink,
   },
   eventDotRow: {
@@ -859,7 +859,7 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
   },
   dayEventMini: {
-    fontSize: 8,
+    fontSize: 10,
     color: COLORS.muted,
     marginTop: 1,
     textAlign: 'center',
@@ -873,7 +873,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   detailTitle: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '800',
     color: COLORS.ink,
     marginBottom: 8,
@@ -909,8 +909,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   emptyDetailText: {
-    fontSize: 12,
-    color: '#94a3b8',
+    fontSize: 14,
+    color: COLORS.muted,
   },
   detailItemRow: {
     flexDirection: 'row',
@@ -924,32 +924,32 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   detailItemText: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#1e293b',
+    color: COLORS.ink,
     flex: 1,
   },
   neisTag: {
-    backgroundColor: '#fee2e2',
+    backgroundColor: COLORS.sageCard,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   neisTagText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
-    color: '#dc2626',
+    color: COLORS.accent,
   },
   customTag: {
-    backgroundColor: '#dcfce7',
+    backgroundColor: COLORS.sageCard,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   customTagText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
-    color: '#15803d',
+    color: COLORS.ink,
   },
   monthListBox: {
     marginTop: 12,
@@ -958,26 +958,26 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: COLORS.border,
   },
   monthListItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 6,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: COLORS.sageCard,
   },
   monthListDate: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '800',
-    color: '#dc2626',
-    width: 42,
+    color: COLORS.accent,
+    width: 52,
   },
   monthListTitle: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
-    color: '#334155',
+    color: COLORS.ink,
     flex: 1,
   },
   sheetBackdrop: {
@@ -1006,7 +1006,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#cbd5e1',
+    backgroundColor: COLORS.border,
     alignSelf: 'center',
     marginBottom: 10,
   },
@@ -1016,12 +1016,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: COLORS.sageCard,
   },
   sheetTitle: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#0f172a',
+    fontSize: 17,
+    fontWeight: '800',
+    color: COLORS.ink,
   },
   sheetHeaderActions: {
     flexDirection: 'row',
@@ -1032,7 +1032,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: '#dc2626',
+    backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1040,7 +1040,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: COLORS.sageCard,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1056,11 +1056,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#f8fafc',
+    backgroundColor: COLORS.sageCard,
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: COLORS.border,
   },
   sheetEventBar: {
     width: 4,
@@ -1068,31 +1068,31 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   sheetEventMeta: {
-    fontSize: 11,
-    color: '#64748b',
+    fontSize: 12,
+    color: COLORS.muted,
     marginTop: 2,
   },
   sheetEventMemo: {
-    fontSize: 11,
-    color: '#475569',
+    fontSize: 12,
+    color: COLORS.muted,
     marginTop: 3,
   },
   formLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#334155',
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
     marginTop: 10,
     marginBottom: 5,
   },
   formInput: {
-    backgroundColor: '#f8fafc',
+    backgroundColor: COLORS.sageCard,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: COLORS.border,
     borderRadius: 10,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    fontSize: 12,
-    color: '#0f172a',
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 15,
+    color: COLORS.ink,
   },
   catRow: {
     flexDirection: 'row',
@@ -1100,17 +1100,17 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   catChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    backgroundColor: '#f8fafc',
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.sageCard,
   },
   catChipText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#475569',
+    color: COLORS.muted,
   },
   allDayRow: {
     flexDirection: 'row',
@@ -1119,18 +1119,18 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   allDayToggle: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: COLORS.sageCard,
   },
   allDayToggleActive: {
-    backgroundColor: '#fee2e2',
+    backgroundColor: COLORS.sageCard,
   },
   allDayToggleText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '800',
-    color: '#475569',
+    color: COLORS.muted,
   },
   timeRow: {
     flexDirection: 'row',
@@ -1141,7 +1141,7 @@ const styles = StyleSheet.create({
   timeDash: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#64748b',
+    color: COLORS.muted,
   },
   formBtnRow: {
     flexDirection: 'row',
@@ -1151,26 +1151,26 @@ const styles = StyleSheet.create({
   },
   cancelFormBtn: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: COLORS.sageCard,
     alignItems: 'center',
   },
   cancelFormBtnText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#475569',
+    color: COLORS.muted,
   },
   saveFormBtn: {
     flex: 2,
-    paddingVertical: 10,
+    paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: '#dc2626',
+    backgroundColor: COLORS.accent,
     alignItems: 'center',
   },
   saveFormBtnText: {
-    fontSize: 12,
-    fontWeight: '900',
+    fontSize: 14,
+    fontWeight: '800',
     color: '#ffffff',
   },
 });
