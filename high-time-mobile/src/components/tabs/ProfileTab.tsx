@@ -163,65 +163,76 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* 1. 학생 프로필 영역 */}
-      <View style={styles.profileSection}>
-        <View style={styles.nameRow}>
+      {/* 1. 학생 프로필 통합 카드 (순백 카드 위에 정보 계층 정리) */}
+      <View style={styles.profileCard}>
+        <View style={styles.profileTopRow}>
           <TouchableOpacity
-            style={styles.nameWithAvatar}
+            style={styles.avatarWrap}
             onPress={handleRequestGalleryAccess}
             activeOpacity={0.8}
           >
-            <View style={styles.avatarWrap}>
-              {currentUser.profileImage ? (
-                <Image
-                  source={{ uri: currentUser.profileImage }}
-                  style={styles.avatarImage}
-                />
-              ) : (
-                <View style={styles.avatarPlaceholder}>
-                  <Text style={styles.avatarInitial}>
-                    {(currentUser.name || currentUser.nickname || '학').slice(0, 1)}
-                  </Text>
-                </View>
-              )}
-              <View style={styles.cameraBadge}>
-                <Ionicons name="camera" size={11} color="#ffffff" />
+            {currentUser.profileImage ? (
+              <Image
+                source={{ uri: currentUser.profileImage }}
+                style={styles.avatarImage}
+              />
+            ) : (
+              <View style={styles.avatarPlaceholder}>
+                <Text style={styles.avatarInitial}>
+                  {(currentUser.name || currentUser.nickname || '학').slice(0, 1)}
+                </Text>
+              </View>
+            )}
+            <View style={styles.cameraBadge}>
+              <Ionicons name="camera" size={11} color="#ffffff" />
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.profileInfoCol}>
+            <View style={styles.profileNameLine}>
+              <Text style={styles.userName} numberOfLines={1}>
+                {currentUser.name || currentUser.nickname || '학생'}
+              </Text>
+              <View style={styles.gradeBadge}>
+                <Text style={styles.gradeBadgeText}>{currentUser.grade || '고2'}</Text>
               </View>
             </View>
-            <Text style={styles.userName} numberOfLines={1}>
-              {currentUser.name || currentUser.nickname || '학생'}
+            <Text style={styles.schoolText} numberOfLines={1}>
+              {currentSchool.name}
             </Text>
-          </TouchableOpacity>
-          <View style={styles.gradeBadge}>
-            <Text style={styles.gradeBadgeText}>{currentUser.grade || '고2'}</Text>
+            <View style={styles.authRow}>
+              <Ionicons name="shield-checkmark" size={14} color={COLORS.success} />
+              <Text style={styles.authText}>
+                {currentUser.passVerified || currentUser.certVerified
+                  ? 'PASS · 재학증명서 인증 완료'
+                  : '학교 학생 인증 대기 중'}
+              </Text>
+            </View>
           </View>
         </View>
 
-        <Text style={styles.schoolText}>{currentSchool.name}</Text>
+        {!!currentUser.bio?.trim() && (
+          <Text style={styles.bioText}>{currentUser.bio.trim()}</Text>
+        )}
 
-        {/* 관심 있는 진로 카드 */}
-        <View style={styles.majorCard}>
-          <Text style={styles.majorCardLabel}>관심 있는 진로</Text>
-          <Text style={styles.majorCardTitle}>
-            {currentUser.targetMajor || '컴퓨터·IT·인공지능'}
-          </Text>
+        <View style={styles.profileInnerDivider} />
+
+        {/* 관심 있는 진로 영역 */}
+        <View style={styles.majorRow}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={styles.majorCardLabel}>관심 있는 진로</Text>
+            <Text style={styles.majorCardTitle} numberOfLines={1}>
+              {currentUser.targetMajor || '컴퓨터·IT·인공지능'}
+            </Text>
+          </View>
           <TouchableOpacity
             style={styles.consultLinkBtn}
             onPress={onOpenAdmissionConsult}
             activeOpacity={0.75}
           >
-            <Text style={styles.consultLinkText}>입시 컨설팅 알아보기  →</Text>
+            <Text style={styles.consultLinkText}>입시 컨설팅</Text>
+            <Ionicons name="chevron-forward" size={14} color={COLORS.accent} />
           </TouchableOpacity>
-        </View>
-
-        {/* 학교 인증 상태 */}
-        <View style={styles.authRow}>
-          <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.success} />
-          <Text style={styles.authText}>
-            {currentUser.passVerified || currentUser.certVerified
-              ? 'PASS · 재학증명서 인증 완료'
-              : '학교 학생 인증 대기 중'}
-          </Text>
         </View>
       </View>
 
@@ -387,29 +398,36 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </View>
       )}
 
-      {/* 4. 프로필 및 계정 관리 메뉴 */}
-      <View style={styles.menuSection}>
+      {/* 4. 프로필 및 계정 관리 메뉴 (내 활동과 동일한 순백 카드 스타일로 통일) */}
+      <View style={styles.sectionBlock}>
         <Text style={styles.sectionTitle}>프로필 및 계정</Text>
+        <View style={styles.activityListCard}>
+          <TouchableOpacity
+            style={styles.activityRow}
+            onPress={() => setIsEditing((prev) => !prev)}
+            activeOpacity={0.7}
+          >
+            <View style={styles.activityIconWrap}>
+              <Ionicons name="pencil-outline" size={18} color={COLORS.ink} />
+            </View>
+            <Text style={styles.activityRowLabel}>프로필 및 희망 전공 수정</Text>
+            <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.menuRow}
-          onPress={() => setIsEditing((prev) => !prev)}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="pencil-outline" size={19} color={COLORS.ink} />
-          <Text style={styles.menuText}>프로필 및 희망 전공 수정</Text>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
-        </TouchableOpacity>
+          <View style={styles.activityDivider} />
 
-        <TouchableOpacity
-          style={styles.menuRow}
-          onPress={onLogout}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="log-out-outline" size={19} color={COLORS.muted} />
-          <Text style={styles.menuTextMuted}>로그아웃</Text>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.activityRow}
+            onPress={onLogout}
+            activeOpacity={0.7}
+          >
+            <View style={styles.activityIconWrap}>
+              <Ionicons name="log-out-outline" size={18} color={COLORS.muted} />
+            </View>
+            <Text style={styles.menuTextMuted}>로그아웃</Text>
+            <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* 내가 쓴 글 / 저장한 게시글 모아보기 모달 */}
@@ -592,124 +610,145 @@ const styles = StyleSheet.create({
     gap: 26,
   },
 
-  // 1. 학생 프로필
-  profileSection: {
+  // 1. 학생 프로필 통합 카드
+  profileCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 18,
     gap: 14,
   },
-  nameRow: {
+  profileTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    gap: 14,
   },
-  nameWithAvatar: {
+  profileInfoCol: {
     flex: 1,
+    gap: 4,
+  },
+  profileNameLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   avatarWrap: {
     position: 'relative',
-    width: 52,
-    height: 52,
+    width: 58,
+    height: 58,
   },
   avatarImage: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+    width: 58,
+    height: 58,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   avatarPlaceholder: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+    width: 58,
+    height: 58,
+    borderRadius: 18,
     backgroundColor: COLORS.avatarGreenBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitial: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '800',
-    color: COLORS.success,
+    color: COLORS.accent,
   },
   cameraBadge: {
     position: 'absolute',
     right: -3,
     bottom: -3,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     backgroundColor: COLORS.ink,
     borderWidth: 2,
-    borderColor: COLORS.bg,
+    borderColor: COLORS.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   userName: {
-    fontSize: 30,
+    fontSize: 22,
     fontWeight: '800',
     color: COLORS.ink,
-    letterSpacing: -0.6,
+    letterSpacing: -0.45,
+    flexShrink: 1,
   },
   gradeBadge: {
-    backgroundColor: COLORS.sageSurface,
+    backgroundColor: COLORS.sageCard,
     borderRadius: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   gradeBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '700',
     color: COLORS.ink,
-    letterSpacing: -0.24,
   },
   schoolText: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontSize: 13,
+    fontWeight: '600',
     color: COLORS.muted,
-    letterSpacing: -0.28,
-    marginTop: -6,
+    letterSpacing: -0.2,
   },
-  majorCard: {
-    backgroundColor: COLORS.sageCard,
-    borderRadius: 12,
-    padding: 16,
-    gap: 5,
+  bioText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: COLORS.ink,
+    lineHeight: 19,
+  },
+  profileInnerDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+  },
+  majorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
   },
   majorCardLabel: {
     fontSize: 11,
-    fontWeight: '500',
+    fontWeight: '600',
     color: COLORS.muted,
-    letterSpacing: -0.22,
+    letterSpacing: -0.2,
   },
   majorCardTitle: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: '700',
     color: COLORS.ink,
-    letterSpacing: -0.34,
+    letterSpacing: -0.3,
   },
   consultLinkBtn: {
-    paddingTop: 8,
-    minHeight: 36,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
   },
   consultLinkText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     color: COLORS.accent,
-    letterSpacing: -0.26,
+    letterSpacing: -0.2,
   },
   authRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
+    marginTop: 1,
   },
   authText: {
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
     color: COLORS.success,
-    letterSpacing: -0.24,
+    letterSpacing: -0.2,
   },
 
   savedBanner: {
