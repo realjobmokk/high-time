@@ -48,16 +48,8 @@ export const Header: React.FC<HeaderProps> = ({
         <Text style={styles.title}>{TAB_TITLES[activeTab]}</Text>
       )}
 
-      {/* 우측 학교 선택(홈 전용) 및 알림/설정 아이콘 */}
+      {/* 우측 알림 아이콘 */}
       <View style={styles.headerRight}>
-        {isHome && (
-          <View style={styles.schoolButton}>
-            <Text style={styles.schoolName} numberOfLines={1}>
-              {currentSchool.name}
-            </Text>
-          </View>
-        )}
-
         {/* 알림 아이콘 (프로필 탭 톱니바퀴·재인증 모달 진입 제거) */}
         <TouchableOpacity
           style={styles.iconButton}
