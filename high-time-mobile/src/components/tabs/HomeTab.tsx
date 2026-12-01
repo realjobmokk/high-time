@@ -333,16 +333,16 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       <View style={styles.sectionBlock}>
         <View style={styles.sectionHeader}>
           <View style={styles.timetableTitleRow}>
-            <Text style={styles.sectionTitle}>내 시간표</Text>
-            <View style={styles.timetableDayBadge}>
-              <Text style={styles.timetableDayBadgeText}>
+            <Text style={styles.sectionTitle}>
+              내 시간표 -{' '}
+              <Text style={{ color: COLORS.accent }}>
                 {isWeekend
                   ? '주말'
                   : isPreviewMode
-                    ? `고정 (${previewDayKey})`
-                    : `오늘 (${todayDayKey})`}
+                    ? `${previewDayKey}요일`
+                    : todayWeekdayLabel}
               </Text>
-            </View>
+            </Text>
           </View>
           <TouchableOpacity
             style={styles.timetableEditPill}
