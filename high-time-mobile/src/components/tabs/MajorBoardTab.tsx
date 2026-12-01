@@ -316,8 +316,8 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
         >
           <View style={styles.allMajorsLeft}>
             <Ionicons
-              name={(activeMajorObj?.icon || 'sparkles') as any}
-              size={18}
+              name={(activeMajorId === 'all' ? 'menu' : activeMajorObj?.icon || 'menu') as any}
+              size={19}
               color={COLORS.accent}
             />
             <Text style={styles.allMajorsTitle}>
