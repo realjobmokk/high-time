@@ -168,26 +168,38 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
     };
   }, [visible, currentSchool, viewYear, viewMonth]);
 
-  const animateMonthSwitch = (dir: 1 | -1) => {
-    monthSlideAnim.setValue(dir * 32);
+  const pendingMonthDirRef = useRef<1 | -1 | 0>(0);
+
+  const runMonthEnterAnim = (dir: 1 | -1) => {
+    monthSlideAnim.setValue(dir * 28);
     monthFadeAnim.setValue(0.35);
-    Animated.parallel([
-      Animated.spring(monthSlideAnim, {
-        toValue: 0,
-        tension: 100,
-        friction: 13,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-      Animated.timing(monthFadeAnim, {
-        toValue: 1,
-        duration: 180,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-    ]).start();
+    requestAnimationFrame(() => {
+      Animated.parallel([
+        Animated.timing(monthSlideAnim, {
+          toValue: 0,
+          duration: 220,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(monthFadeAnim, {
+          toValue: 1,
+          duration: 180,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ]).start();
+    });
   };
 
+  useEffect(() => {
+    if (!isLoading && pendingMonthDirRef.current !== 0) {
+      const dir = pendingMonthDirRef.current;
+      pendingMonthDirRef.current = 0;
+      runMonthEnterAnim(dir);
+    }
+  }, [isLoading, viewYear, viewMonth]);
+
   const handlePrevMonth = () => {
-    animateMonthSwitch(-1);
+    pendingMonthDirRef.current = -1;
     setSelectedDay(1);
     if (viewMonth === 1) {
       setViewYear((y) => y - 1);
@@ -198,7 +210,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
   };
 
   const handleNextMonth = () => {
-    animateMonthSwitch(1);
+    pendingMonthDirRef.current = 1;
     setSelectedDay(1);
     if (viewMonth === 12) {
       setViewYear((y) => y + 1);
@@ -767,6 +779,7 @@ const styles = StyleSheet.create({
   },
   body: {
     paddingHorizontal: 18,
+    overflow: 'hidden',
   },
   monthBar: {
     flexDirection: 'row',
