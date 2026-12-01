@@ -223,19 +223,13 @@ export const DirectChatTab: React.FC<DirectChatTabProps> = ({
                     <View
                       style={[
                         styles.peerAvatar,
-                        {
-                          backgroundColor: isWarm
-                            ? COLORS.avatarWarmBg
-                            : COLORS.avatarGreenBg,
-                        },
+                        { backgroundColor: COLORS.avatarGreenBg },
                       ]}
                     >
                       <Text
                         style={[
                           styles.peerAvatarText,
-                          {
-                            color: isWarm ? COLORS.avatarWarmInk : COLORS.success,
-                          },
+                          { color: COLORS.accent },
                         ]}
                       >
                         {room.peerName.slice(0, 1)}
@@ -358,12 +352,7 @@ export const DirectChatTab: React.FC<DirectChatTabProps> = ({
                 style={[styles.msgRow, isMe ? styles.msgRowMe : styles.msgRowPeer]}
               >
                 {!isMe && (
-                  <View
-                    style={[
-                      styles.miniAvatar,
-                      { backgroundColor: activeRoom.avatarBg || '#dc2626' },
-                    ]}
-                  >
+                  <View style={styles.miniAvatar}>
                     <Text style={styles.miniAvatarText}>
                       {activeRoom.peerName.slice(0, 1)}
                     </Text>
@@ -757,14 +746,15 @@ const styles = StyleSheet.create({
   miniAvatar: {
     width: 34,
     height: 34,
-    borderRadius: 14,
+    borderRadius: 11,
+    backgroundColor: COLORS.avatarGreenBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   miniAvatarText: {
-    color: '#ffffff',
+    color: COLORS.accent,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   peerMsgSender: {
     fontSize: 11,
