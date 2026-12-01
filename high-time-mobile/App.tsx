@@ -226,8 +226,35 @@ export default function App() {
 
   const tabSwipeResponder = React.useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gesture) => {
+      onMoveShouldSetPanResponder: (evt, gesture) => {
         if (isChatFullRef.current) return false;
+        // 웹/모바일 브라우저에서 가로 스크롤 영역(태그 칩 등)이나 입력창 위를 드래그할 때는 탭 스와이프 차단
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+          let node: any = evt?.nativeEvent?.target ?? evt?.target;
+          while (node && node !== document.body) {
+            const tagName = String(node.tagName || '').toUpperCase();
+            if (tagName === 'INPUT' || tagName === 'TEXTAREA') {
+              return false;
+            }
+            if (node.dataset?.noTabSwipe === 'true') {
+              return false;
+            }
+            if (
+              typeof node.scrollWidth === 'number' &&
+              typeof node.clientWidth === 'number' &&
+              node.scrollWidth > node.clientWidth + 2
+            ) {
+              try {
+                const style = window.getComputedStyle(node);
+                const ox = style.overflowX;
+                if (ox === 'auto' || ox === 'scroll') {
+                  return false;
+                }
+              } catch {}
+            }
+            node = node.parentElement;
+          }
+        }
         return (
           Math.abs(gesture.dx) > 22 &&
           Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4
