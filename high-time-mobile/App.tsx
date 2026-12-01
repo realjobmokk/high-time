@@ -570,12 +570,48 @@ export default function App() {
     } catch {}
   };
 
-  // 카카오톡 스타일 실시간 1:1 채팅방 동기화 (Supabase Realtime + 2.5초 주기 갱신)
+  const getChatRoomsStorageKey = (userKey: string) =>
+    `hightime_chat_rooms_${encodeURIComponent(userKey)}`;
+
+  // 로그인 중인 사용자의 채팅방 목록을 localStorage에도 백업해 새로고침 직후 즉시 복원
+  React.useEffect(() => {
+    if (isPreviewMode || !isLoggedIn || !myChatKey) return;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(getChatRoomsStorageKey(myChatKey), JSON.stringify(chatRooms));
+      }
+    } catch {}
+  }, [isPreviewMode, isLoggedIn, myChatKey, chatRooms]);
+
+  // 카카오톡 스타일 실시간 1:1 채팅방 동기화 (Supabase Realtime + 2초 주기 갱신)
   const refreshChatRooms = React.useCallback(async () => {
     if (isPreviewMode || !isLoggedIn || !currentUser.name || !isSupabaseConfigured()) return;
     const rooms = await fetchChatRoomsFromDb(myChatKey, currentUser.name, currentSchool.name);
     if (rooms) {
-      setChatRooms(rooms);
+      setChatRooms((prev) => {
+        const prevMap = new Map(prev.map((r) => [r.id, r]));
+        const merged = rooms.map((dbRoom) => {
+          const localRoom = prevMap.get(dbRoom.id);
+          if (!localRoom) return dbRoom;
+          // DB에 아직 반영 직전인 로컬 메시지가 있으면 누락되지 않도록 병합
+          const dbMsgIds = new Set(dbRoom.messages.map((m) => m.id));
+          const pendingLocalMsgs = localRoom.messages.filter((m) => !dbMsgIds.has(m.id));
+          if (pendingLocalMsgs.length === 0) return dbRoom;
+          const combinedMsgs = [...dbRoom.messages, ...pendingLocalMsgs];
+          const lastCombined = combinedMsgs[combinedMsgs.length - 1];
+          return {
+            ...dbRoom,
+            messages: combinedMsgs,
+            lastMessage: lastCombined?.text || dbRoom.lastMessage,
+            lastTime: lastCombined?.time || dbRoom.lastTime,
+          };
+        });
+        const dbIds = new Set(rooms.map((r) => r.id));
+        const localOnlyRooms = prev.filter(
+          (r) => !dbIds.has(r.id) && (r.messages.length > 0 || activeChatRoomId === r.id)
+        );
+        return [...localOnlyRooms, ...merged];
+      });
 
       // 상대방이 보낸 안 읽은 새 메시지가 있으면 상단 벨 알림 센터에도 추가
       const incomingNotis: NotificationItem[] = [];
@@ -630,6 +666,20 @@ export default function App() {
     if (!isLoggedIn) {
       setChatRooms([]);
       return;
+    }
+    // DB 동기화 전 로컬 캐시에서 먼저 채팅 목록 복원
+    if (myChatKey) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const raw = localStorage.getItem(getChatRoomsStorageKey(myChatKey));
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setChatRooms(parsed);
+            }
+          }
+        }
+      } catch {}
     }
     refreshChatRoomsRef.current();
     // 로그인 중 WebSocket 채널이 탭/대화방 전환으로 끊기지 않도록 ref를 통해 1회만 구독
@@ -827,6 +877,16 @@ export default function App() {
     setCurrentSchool(authData.school);
     setIsLoggedIn(true);
 
+    // 일반 아이디/비밀번호 로그인 사용자도 새로고침 시 로그인 유지되도록 로컬 세션 저장
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(
+          'hightime_local_auth_session',
+          JSON.stringify({ user: updatedUser, school: authData.school })
+        );
+      }
+    } catch {}
+
     // 신규 회원가입이거나 학교 재인증인 경우에만 Supabase(AWS PostgreSQL) users 테이블에 INSERT 저장
     if (isNewSignup) {
       await saveVerifiedUserToDb(updatedUser, authData.school);
@@ -869,14 +929,39 @@ export default function App() {
       profileImage: nextProfileImage,
     };
     setCurrentUser(nextUser);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('hightime_local_auth_session');
+        if (raw) {
+          localStorage.setItem(
+            'hightime_local_auth_session',
+            JSON.stringify({ user: nextUser, school: currentSchool })
+          );
+        }
+      }
+    } catch {}
     await saveVerifiedUserToDb(nextUser, currentSchool);
   };
 
-  // Google OAuth 로그인 후 리디렉션 복귀 시 자동으로 세션 감지하여 로그인 처리 (체험 모드에서는 차단)
+  // 새로고침 시 일반 로그인 세션 및 Google OAuth 세션 자동 복원 (체험 모드에서는 차단)
   useEffect(() => {
     if (isPreviewMode) return;
     let isMounted = true;
     let isSyncing = false;
+
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const savedSession = localStorage.getItem('hightime_local_auth_session');
+        if (savedSession) {
+          const parsed = JSON.parse(savedSession);
+          if (parsed?.user?.name && parsed?.school?.name) {
+            setCurrentUser(parsed.user);
+            setCurrentSchool(parsed.school);
+            setIsLoggedIn(true);
+          }
+        }
+      }
+    } catch {}
 
     const syncGoogleUser = async () => {
       if (isSyncing) return;
@@ -984,6 +1069,11 @@ export default function App() {
 
   /** 로그아웃 (처음 4단계 로그인 화면으로 돌아가기) */
   const handleLogout = async () => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('hightime_local_auth_session');
+      }
+    } catch {}
     await signOutSupabaseAuth();
     setGooglePendingUser(null);
     setIsLoggedIn(false);
@@ -1474,7 +1564,7 @@ export default function App() {
         id: roomId,
         peerKey: peer.key,
         peerName: peer.name,
-        peerSchool: `${peer.school} ${peer.grade}`,
+        peerSchool: peer.school,
         avatar: peer.name.slice(0, 1),
         avatarBg: '#dc2626',
         unreadCount: 0,

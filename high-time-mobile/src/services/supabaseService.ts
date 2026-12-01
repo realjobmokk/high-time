@@ -575,14 +575,39 @@ export async function fetchChatRoomsFromDb(
   const cleanMyName = norm(myName);
   const cleanMySchool = norm(mySchool);
   const cleanMyKey = norm(myKey);
+  // 게시글 작성자 등에서 username 없이 '학교::이름' 형태로 저장된 키도 내 계정으로 매칭
+  const fallbackNameKey =
+    cleanMySchool && cleanMyName ? norm(`${mySchool}::${myName}`) : '';
+  const fallbackNicknameKey =
+    cleanMySchool && cleanMyName ? norm(`${mySchool}::${myName}학생`) : '';
+
+  const isSameMyKey = (rawKey: any) => {
+    const k = norm(rawKey);
+    if (!k) return false;
+    return (
+      (cleanMyKey !== '' && k === cleanMyKey) ||
+      (fallbackNameKey !== '' && k === fallbackNameKey) ||
+      (fallbackNicknameKey !== '' && k === fallbackNicknameKey)
+    );
+  };
+
+  const matchesParticipant = (rowKey: any, rowName: any, rowSchool: any) => {
+    if (isSameMyKey(rowKey)) return true;
+    const rName = norm(rowName);
+    const rSchool = norm(rowSchool);
+    if (!cleanMyName || !rName) return false;
+    const nameMatch = rName === cleanMyName || rName === `${cleanMyName}학생`;
+    const schoolMatch =
+      !cleanMySchool ||
+      !rSchool ||
+      rSchool === cleanMySchool ||
+      rSchool.startsWith(cleanMySchool);
+    return nameMatch && schoolMatch;
+  };
 
   const myRoomRows = roomRows.filter((r: any) => {
-    const isUserA =
-      norm(r.user_a_key) === cleanMyKey ||
-      (norm(r.user_a_name) === cleanMyName && norm(r.user_a_school) === cleanMySchool);
-    const isUserB =
-      norm(r.user_b_key) === cleanMyKey ||
-      (norm(r.user_b_name) === cleanMyName && norm(r.user_b_school) === cleanMySchool);
+    const isUserA = matchesParticipant(r.user_a_key, r.user_a_name, r.user_a_school);
+    const isUserB = matchesParticipant(r.user_b_key, r.user_b_name, r.user_b_school);
     return isUserA || isUserB;
   });
 
@@ -603,9 +628,7 @@ export async function fetchChatRoomsFromDb(
   }
 
   return myRoomRows.map((r: any) => {
-    const isUserA =
-      norm(r.user_a_key) === cleanMyKey ||
-      (norm(r.user_a_name) === cleanMyName && norm(r.user_a_school) === cleanMySchool);
+    const isUserA = matchesParticipant(r.user_a_key, r.user_a_name, r.user_a_school);
     const peerName = String((isUserA ? r.user_b_name : r.user_a_name) || '학생')
       .replace(/[\r\n]+/g, '')
       .trim();
@@ -618,7 +641,10 @@ export async function fetchChatRoomsFromDb(
 
     const unreadCount = rawMsgs.filter((m) => {
       const readBy: string[] = Array.isArray(m.read_by) ? m.read_by : [];
-      return m.sender_key !== myKey && !readBy.includes(myKey);
+      const hasMyRead = readBy.some((k) => isSameMyKey(k));
+      const isFromMe =
+        isSameMyKey(m.sender_key) || (norm(m.sender_name) === cleanMyName && !m.sender_key);
+      return !isFromMe && !hasMyRead;
     }).length;
 
     return {
@@ -636,9 +662,9 @@ export async function fetchChatRoomsFromDb(
         '개인 연락처(전화번호·SNS) 요구 및 비속어는 자동 차단됩니다.',
       messages: rawMsgs.map((m) => {
         const isMe =
-          m.sender_key === myKey || (m.sender_name === myName && !m.sender_key);
+          isSameMyKey(m.sender_key) || (norm(m.sender_name) === cleanMyName && !m.sender_key);
         const readBy: string[] = Array.isArray(m.read_by) ? m.read_by : [];
-        const peerRead = readBy.some((k) => k !== myKey);
+        const peerRead = readBy.some((k) => !isSameMyKey(k));
         return {
           id: m.id,
           sender: isMe ? 'me' : 'peer',
@@ -646,7 +672,7 @@ export async function fetchChatRoomsFromDb(
           senderName: m.sender_name,
           text: m.text,
           time: m.time_label,
-          isRead: isMe ? peerRead : readBy.includes(myKey),
+          isRead: isMe ? peerRead : readBy.some((k) => isSameMyKey(k)),
         };
       }),
     };
