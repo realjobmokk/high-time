@@ -615,15 +615,15 @@ const styles = StyleSheet.create({
   },
   suneungBadge: {
     backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
   },
   suneungBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '800',
     color: COLORS.accent,
-    letterSpacing: -0.22,
+    letterSpacing: -0.3,
   },
   greetingSub: {
     fontSize: 13,
