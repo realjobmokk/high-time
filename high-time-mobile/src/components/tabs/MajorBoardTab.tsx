@@ -44,6 +44,7 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
   const [sortBy, setSortBy] = useState<'latest' | 'likes'>('latest');
   const [isMajorSheetOpen, setIsMajorSheetOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [majorSearchQuery, setMajorSearchQuery] = useState<string>('');
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
   const activeMajorObj = MAJOR_CATEGORIES.find((m) => m.id === activeMajorId) || MAJOR_CATEGORIES[0];
@@ -203,7 +204,60 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
     );
   };
 
-  const gridCategories = MAJOR_CATEGORIES.filter((c) => c.id !== 'all');
+  // 전공별 검색 및 프로필 관심분야(targetMajor) 매칭용 키워드
+  const majorKeywordsMap: Record<string, string[]> = {
+    cs_tech: ['컴퓨터', '컴공', '소프트웨어', 'it', 'ai', '인공지능', '코딩', '정보', '데이터', '전자컴퓨터'],
+    med_bio: ['의약학', '의학', '약학', '의대', '치의', '한의', '간호', '바이오', '생명', '보건'],
+    nat_eng: ['자연', '공학', '기계', '전자', '전기', '화학', '물리', '수학', '건축', '신소재', '반도체'],
+    biz_econ: ['경영', '경제', '금융', '회계', '무역', '마케팅', '상경', '비즈니스'],
+    social_law: ['사회', '법학', '법대', '정치', '외교', '행정', '심리', '언론', '미디어', '신문방송'],
+    hum_lang: ['인문', '어문', '국문', '영문', '역사', '철학', '외국어', '문학', '언어'],
+    edu: ['교육', '사범', '교사', '초등교육', '유아교육', '수학교육', '영어교육'],
+    art_sports: ['예체능', '디자인', '미술', '음악', '체육', '연극', '영화', '애니메이션', '패션'],
+  };
+
+  // 프로필 관심분야(targetMajor)와 가장 잘 맞는 전공 ID 찾기
+  const targetMajorNorm = (currentUser.targetMajor || '').replace(/\s+/g, '').toLowerCase();
+  const preferredMajorId = React.useMemo(() => {
+    if (!targetMajorNorm) return null;
+    let bestId: string | null = null;
+    let bestScore = 0;
+    for (const cat of MAJOR_CATEGORIES) {
+      if (cat.id === 'all') continue;
+      const keywords = [
+        ...cat.name.toLowerCase().split(/[·/\s]+/),
+        ...(majorKeywordsMap[cat.id] || []),
+      ].filter(Boolean);
+      let score = 0;
+      for (const kw of keywords) {
+        if (targetMajorNorm.includes(kw.toLowerCase())) {
+          score += kw.length;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestId = cat.id;
+      }
+    }
+    return bestId;
+  }, [targetMajorNorm]);
+
+  // 관심분야 전공을 맨 앞으로 정렬 + 바텀시트 검색어 필터링
+  const trimmedMajorSearch = majorSearchQuery.trim().toLowerCase();
+  const gridCategories = MAJOR_CATEGORIES.filter((c) => c.id !== 'all')
+    .sort((a, b) => {
+      if (a.id === preferredMajorId) return -1;
+      if (b.id === preferredMajorId) return 1;
+      return 0;
+    })
+    .filter((cat) => {
+      if (!trimmedMajorSearch) return true;
+      const kwList = majorKeywordsMap[cat.id] || [];
+      return (
+        cat.name.toLowerCase().includes(trimmedMajorSearch) ||
+        kwList.some((kw) => kw.toLowerCase().includes(trimmedMajorSearch))
+      );
+    });
 
   // 통합 피드 화면 (우리학교와 동일한 흐름 + 전공 선택 바텀시트)
   return (
@@ -369,65 +423,118 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
                 flexDirection: 'row',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: 14,
+                marginBottom: 12,
               }}
             >
               <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.ink }}>
                 전공 선택
               </Text>
-              <TouchableOpacity onPress={() => setIsMajorSheetOpen(false)}>
-                <Ionicons name="close" size={22} color={COLORS.muted} />
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                {activeMajorId !== 'all' && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setActiveMajorId('all');
+                      setMajorSearchQuery('');
+                      setIsMajorSheetOpen(false);
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.accent }}>
+                      선택 해제
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity onPress={() => setIsMajorSheetOpen(false)}>
+                  <Ionicons name="close" size={22} color={COLORS.muted} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* 전공 검색 입력창 (기존 전체 전공 글 보기 대체) */}
+            <View style={[styles.searchBox, { marginBottom: 14 }]}>
+              <Ionicons name="search-outline" size={18} color={COLORS.muted} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="전공명 또는 관심 분야 검색 (예: 컴퓨터, 의학, 디자인)"
+                placeholderTextColor={COLORS.muted}
+                value={majorSearchQuery}
+                onChangeText={setMajorSearchQuery}
+                returnKeyType="search"
+              />
+              {majorSearchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setMajorSearchQuery('')} activeOpacity={0.7}>
+                  <Ionicons name="close-circle" size={18} color={COLORS.muted} />
+                </TouchableOpacity>
+              )}
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              <TouchableOpacity
-                style={[
-                  styles.allMajorsBanner,
-                  { marginBottom: 12 },
-                  activeMajorId === 'all' && { borderColor: COLORS.accent },
-                ]}
-                onPress={() => {
-                  setActiveMajorId('all');
-                  setIsMajorSheetOpen(false);
-                }}
-                activeOpacity={0.8}
-              >
-                <View style={styles.allMajorsLeft}>
-                  <Ionicons name="sparkles-outline" size={18} color={COLORS.accent} />
-                  <Text style={styles.allMajorsTitle}>전체 전공 글 보기</Text>
+              {gridCategories.length === 0 ? (
+                <View style={{ alignItems: 'center', paddingVertical: 32 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: COLORS.muted }}>
+                    검색된 전공이 없습니다.
+                  </Text>
                 </View>
-                <Text style={styles.allMajorsCount}>{posts.length}</Text>
-              </TouchableOpacity>
-
-              <View style={styles.majorGrid}>
-                {gridCategories.map((cat, idx) => {
-                  const count = posts.filter((p) => p.majorId === cat.id).length;
-                  const isSage = idx % 4 === 0 || idx % 4 === 3;
-                  const isSelected = activeMajorId === cat.id;
-                  return (
-                    <TouchableOpacity
-                      key={cat.id}
-                      style={[
-                        styles.majorGridCard,
-                        isSage ? styles.majorGridCardSage : styles.majorGridCardWhite,
-                        isSelected && { borderColor: COLORS.accent, borderWidth: 1.5 },
-                      ]}
-                      onPress={() => {
-                        setActiveMajorId(cat.id);
-                        setIsMajorSheetOpen(false);
-                      }}
-                      activeOpacity={0.8}
-                    >
-                      <View style={styles.majorGridIconWrap}>
-                        <Ionicons name={cat.icon as any} size={22} color={COLORS.ink} />
-                      </View>
-                      <Text style={styles.majorGridTitle}>{cat.name}</Text>
-                      <Text style={styles.majorGridCount}>{count}개</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              ) : (
+                <View style={styles.majorGrid}>
+                  {gridCategories.map((cat, idx) => {
+                    const count = posts.filter((p) => p.majorId === cat.id).length;
+                    const isSage = idx % 4 === 0 || idx % 4 === 3;
+                    const isSelected = activeMajorId === cat.id;
+                    const isPreferred = cat.id === preferredMajorId;
+                    return (
+                      <TouchableOpacity
+                        key={cat.id}
+                        style={[
+                          styles.majorGridCard,
+                          isSage ? styles.majorGridCardSage : styles.majorGridCardWhite,
+                          isSelected && { borderColor: COLORS.accent, borderWidth: 1.5 },
+                        ]}
+                        onPress={() => {
+                          setActiveMajorId(isSelected ? 'all' : cat.id);
+                          setMajorSearchQuery('');
+                          setIsMajorSheetOpen(false);
+                        }}
+                        activeOpacity={0.8}
+                      >
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            width: '100%',
+                          }}
+                        >
+                          <View style={styles.majorGridIconWrap}>
+                            <Ionicons name={cat.icon as any} size={22} color={COLORS.ink} />
+                          </View>
+                          {isPreferred && (
+                            <View
+                              style={{
+                                backgroundColor: COLORS.accentSoft,
+                                paddingHorizontal: 7,
+                                paddingVertical: 3,
+                                borderRadius: 999,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: '700',
+                                  color: COLORS.accent,
+                                }}
+                              >
+                                내 관심
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+                        <Text style={styles.majorGridTitle}>{cat.name}</Text>
+                        <Text style={styles.majorGridCount}>{count}개</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
             </ScrollView>
           </TouchableOpacity>
         </TouchableOpacity>
