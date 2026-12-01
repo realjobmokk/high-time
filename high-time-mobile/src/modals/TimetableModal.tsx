@@ -127,13 +127,28 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
   // AI 사진 시간표 인식 상태
   const [isAiParsing, setIsAiParsing] = useState(false);
   const [aiPreviewItems, setAiPreviewItems] = useState<ParsedTimetableItem[] | null>(null);
+  const [aiNotice, setAiNotice] = useState<{ type: 'error' | 'success'; text: string } | null>(
+    null
+  );
+
+  const showNotice = (type: 'error' | 'success', title: string, message: string) => {
+    setAiNotice({ type, text: message });
+    if (Platform.OS !== 'web') {
+      Alert.alert(title, message);
+    }
+  };
 
   // 갤러리에서 시간표 사진 선택 후 Gemini AI 분석 실행
   const handlePickTimetableImage = async () => {
+    setAiNotice(null);
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('권한 필요', '시간표 사진을 불러오려면 사진 라이브러리 접근 권한이 필요합니다.');
+        showNotice(
+          'error',
+          '권한 필요',
+          '시간표 사진을 불러오려면 사진 라이브러리 접근 권한이 필요합니다.'
+        );
         return;
       }
 
@@ -170,7 +185,7 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
       }
 
       if (!base64Data) {
-        Alert.alert('오류', '선택한 이미지 데이터를 읽을 수 없습니다.');
+        showNotice('error', '오류', '선택한 이미지 데이터를 읽을 수 없습니다.');
         return;
       }
 
@@ -178,7 +193,8 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
       const parsedItems = await parseTimetableImageWithAi(base64Data, mimeType);
 
       if (parsedItems.length === 0) {
-        Alert.alert(
+        showNotice(
+          'error',
           '인식된 수업 없음',
           '사진에서 시간표 격자나 과목을 찾지 못했습니다. 글자가 선명하게 나온 시간표 사진으로 다시 시도해 주세요.'
         );
@@ -187,7 +203,8 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
 
       setAiPreviewItems(parsedItems);
     } catch (err: any) {
-      Alert.alert(
+      showNotice(
+        'error',
         'AI 시간표 분석 안내',
         err?.message || '시간표 사진을 분석하는 중 오류가 발생했습니다.'
       );
@@ -237,7 +254,7 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
     }
 
     setAiPreviewItems(null);
-    Alert.alert('완료', `${newBlocks.length}개의 수업이 시간표에 반영되었습니다.`);
+    showNotice('success', '완료', `${newBlocks.length}개의 수업이 시간표에 반영되었습니다.`);
   };
 
   // 빈 셀이나 [+] 버튼을 눌러 새 수업 추가 창 열기
@@ -407,6 +424,26 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
             </TouchableOpacity>
           </View>
         </View>
+
+        {/* AI 분석 오류/완료 안내 배너 (웹·모바일 공통 표시) */}
+        {aiNotice && (
+          <View
+            style={[
+              styles.aiNoticeBanner,
+              aiNotice.type === 'error' ? styles.aiNoticeError : styles.aiNoticeSuccess,
+            ]}
+          >
+            <Ionicons
+              name={aiNotice.type === 'error' ? 'alert-circle-outline' : 'checkmark-circle-outline'}
+              size={16}
+              color={aiNotice.type === 'error' ? COLORS.accent : COLORS.success}
+            />
+            <Text style={styles.aiNoticeText}>{aiNotice.text}</Text>
+            <TouchableOpacity onPress={() => setAiNotice(null)} hitSlop={8}>
+              <Ionicons name="close" size={16} color={COLORS.muted} />
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* 주간 시간표 그리드 (월~금 × 1교시~10교시) */}
         <ScrollView
@@ -1021,6 +1058,32 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#ffffff',
+  },
+  aiNoticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 14,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  aiNoticeError: {
+    backgroundColor: '#fef2f2',
+    borderColor: '#fecaca',
+  },
+  aiNoticeSuccess: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#bbf7d0',
+  },
+  aiNoticeText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.ink,
+    lineHeight: 17,
   },
   aiLoadingOverlay: {
     position: 'absolute',
