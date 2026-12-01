@@ -951,6 +951,102 @@ export async function saveVerifiedUserToDb(
   return true;
 }
 
+/**
+ * 계정별 개인 시간표 불러오기 (다른 기기에서 로그인해도 동일 시간표 유지)
+ * 1순위: users.timetable 컬럼 조회, 미생성 시 chat_rooms 메타 행 폴백 조회
+ */
+export async function fetchUserTimetableFromDb(
+  userKey: string,
+  username?: string,
+  userName?: string,
+  schoolName?: string
+): Promise<any[] | null> {
+  if (!supabase || !userKey) return null;
+
+  // 1순위: users.timetable 조회
+  try {
+    const cleanId = (username || '').trim().toLowerCase();
+    let query = supabase.from('users').select('timetable');
+    if (cleanId) {
+      query = query.eq('login_id', cleanId);
+    } else if (userName && schoolName) {
+      query = query.eq('name', userName).eq('school_name', schoolName);
+    } else {
+      query = query.eq('login_id', '__none__');
+    }
+    const { data, error } = await query.limit(1);
+    if (!error && Array.isArray(data) && data.length > 0 && Array.isArray(data[0].timetable)) {
+      return data[0].timetable;
+    }
+  } catch {}
+
+  // 2순위(폴백): 기존 chat_rooms 메타 행에서 시간표 JSON 복원
+  try {
+    const metaId = `__tt_${userKey}`;
+    const { data, error } = await supabase
+      .from('chat_rooms')
+      .select('last_message')
+      .eq('id', metaId)
+      .limit(1);
+    if (!error && Array.isArray(data) && data.length > 0 && data[0].last_message) {
+      const parsed = JSON.parse(data[0].last_message);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+
+  return null;
+}
+
+/**
+ * 계정별 개인 시간표 저장하기 (다른 기기 로그인 시 자동 동기화)
+ */
+export async function saveUserTimetableToDb(
+  userKey: string,
+  blocks: any[],
+  username?: string,
+  userName?: string,
+  schoolName?: string
+): Promise<boolean> {
+  if (!supabase || !userKey) return false;
+
+  // 1순위: users.timetable 업데이트 시도
+  try {
+    const cleanId = (username || '').trim().toLowerCase();
+    let query = supabase.from('users').update({ timetable: blocks });
+    if (cleanId) {
+      query = query.eq('login_id', cleanId);
+    } else if (userName && schoolName) {
+      query = query.eq('name', userName).eq('school_name', schoolName);
+    } else {
+      query = query.eq('login_id', '__none__');
+    }
+    const { error } = await query;
+    if (!error) return true;
+  } catch {}
+
+  // 2순위(폴백): chat_rooms 메타 행에 안전하게 upsert
+  try {
+    const metaId = `__tt_${userKey}`;
+    const { error } = await supabase.from('chat_rooms').upsert({
+      id: metaId,
+      user_a_key: '__timetable__',
+      user_a_name: '__timetable__',
+      user_a_school: '',
+      user_b_key: '__timetable__',
+      user_b_name: '__timetable__',
+      user_b_school: '',
+      avatar_bg: '#486a52',
+      last_message: JSON.stringify(blocks),
+      last_time: 'sync',
+      unread_for_a: 0,
+      unread_for_b: 0,
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 /** 가장 최근에 인증 완료된 학생 정보를 DB에서 불러오기 */
 export async function fetchLatestVerifiedUserFromDb(): Promise<{
   name: string;

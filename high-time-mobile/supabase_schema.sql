@@ -18,9 +18,10 @@ CREATE TABLE IF NOT EXISTS public.users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 기존 users 테이블에 아이디(중복 불가)/비밀번호 컬럼 추가
+-- 기존 users 테이블에 아이디(중복 불가)/비밀번호/개인 시간표 컬럼 추가
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS login_id TEXT UNIQUE;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS password TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS timetable JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 -- 2. 전국 전공게시판 테이블 (major_posts)
 CREATE TABLE IF NOT EXISTS public.major_posts (

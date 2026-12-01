@@ -89,6 +89,8 @@ import {
   insertAdmissionConsultToDb,
   saveVerifiedUserToDb,
   fetchLatestVerifiedUserFromDb,
+  fetchUserTimetableFromDb,
+  saveUserTimetableToDb,
   fetchChatRoomsFromDb,
   upsertChatMessageToDb,
   markChatRoomReadInDb,
@@ -259,7 +261,7 @@ export default function App() {
     isPreviewMode ? PREVIEW_TIMETABLE : []
   );
 
-  // 로그인한 학생(이름 + 학교)이 바뀔 때마다 해당 학생 전용 시간표만 불러오기
+  // 로그인한 학생(계정)이 바뀔 때마다 로컬 + Supabase DB에서 해당 계정 전용 시간표 불러오기
   React.useEffect(() => {
     if (isPreviewMode) {
       setCustomTimetable(PREVIEW_TIMETABLE);
@@ -269,22 +271,53 @@ export default function App() {
       setCustomTimetable([]);
       return;
     }
+
+    let isMounted = true;
+    const key = getUserTimetableStorageKey(
+      currentUser.name,
+      currentSchool.name,
+      currentUser.username
+    );
+
     try {
       if (typeof localStorage !== 'undefined') {
-        const key = getUserTimetableStorageKey(
-          currentUser.name,
-          currentSchool.name,
-          currentUser.username
-        );
         const saved = localStorage.getItem(key);
         setCustomTimetable(saved ? JSON.parse(saved) : []);
       }
     } catch {
       setCustomTimetable([]);
     }
-  }, [isLoggedIn, currentUser.name, currentUser.username, currentSchool.name]);
 
-  // 현재 로그인한 사용자의 시간표에 블록 추가 또는 수정 핸들러
+    // 다른 기기에서도 동일한 시간표가 뜨도록 DB에서 계정별 시간표 동기화
+    (async () => {
+      if (!isSupabaseConfigured()) return;
+      const userKey = buildUserChatKey(
+        currentUser.username,
+        currentUser.name,
+        currentSchool.name
+      );
+      const dbTimetable = await fetchUserTimetableFromDb(
+        userKey,
+        currentUser.username,
+        currentUser.name,
+        currentSchool.name
+      );
+      if (isMounted && Array.isArray(dbTimetable)) {
+        setCustomTimetable(dbTimetable);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(key, JSON.stringify(dbTimetable));
+          }
+        } catch {}
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isLoggedIn, isPreviewMode, currentUser.name, currentUser.username, currentSchool.name]);
+
+  // 현재 로그인한 사용자의 시간표에 블록 추가 또는 수정 핸들러 (로컬 + DB 동시 저장)
   const handleAddOrUpdateTimetableBlock = (block: CustomTimetableBlock) => {
     setCustomTimetable((prev) => {
       const exists = prev.some((b) => b.id === block.id);
@@ -292,7 +325,7 @@ export default function App() {
         ? prev.map((b) => (b.id === block.id ? block : b))
         : [...prev, block];
       try {
-        if (typeof localStorage !== 'undefined' && currentUser.name) {
+        if (!isPreviewMode && typeof localStorage !== 'undefined' && currentUser.name) {
           const key = getUserTimetableStorageKey(
             currentUser.name,
             currentSchool.name,
@@ -301,16 +334,30 @@ export default function App() {
           localStorage.setItem(key, JSON.stringify(next));
         }
       } catch {}
+      if (!isPreviewMode && currentUser.name && isSupabaseConfigured()) {
+        const userKey = buildUserChatKey(
+          currentUser.username,
+          currentUser.name,
+          currentSchool.name
+        );
+        saveUserTimetableToDb(
+          userKey,
+          next,
+          currentUser.username,
+          currentUser.name,
+          currentSchool.name
+        );
+      }
       return next;
     });
   };
 
-  // 현재 로그인한 사용자의 시간표에서 블록 삭제 핸들러
+  // 현재 로그인한 사용자의 시간표에서 블록 삭제 핸들러 (로컬 + DB 동시 반영)
   const handleDeleteTimetableBlock = (blockId: string) => {
     setCustomTimetable((prev) => {
       const next = prev.filter((b) => b.id !== blockId);
       try {
-        if (typeof localStorage !== 'undefined' && currentUser.name) {
+        if (!isPreviewMode && typeof localStorage !== 'undefined' && currentUser.name) {
           const key = getUserTimetableStorageKey(
             currentUser.name,
             currentSchool.name,
@@ -319,6 +366,20 @@ export default function App() {
           localStorage.setItem(key, JSON.stringify(next));
         }
       } catch {}
+      if (!isPreviewMode && currentUser.name && isSupabaseConfigured()) {
+        const userKey = buildUserChatKey(
+          currentUser.username,
+          currentUser.name,
+          currentSchool.name
+        );
+        saveUserTimetableToDb(
+          userKey,
+          next,
+          currentUser.username,
+          currentUser.name,
+          currentSchool.name
+        );
+      }
       return next;
     });
   };
