@@ -831,7 +831,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   dayCellToday: {
-    backgroundColor: '#e6e8ec',
+    backgroundColor: '#cfd3da',
   },
   dayCellSelected: {
     borderWidth: 1,
