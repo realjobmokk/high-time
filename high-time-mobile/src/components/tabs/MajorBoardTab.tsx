@@ -267,30 +267,14 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* 검색창 + 최신/인기 정렬 토글 */}
+        {/* 최신/인기 정렬 토글(좌측) + 검색창(우측) */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={[styles.searchBox, { flex: 1 }]}>
-            <Ionicons name="search-outline" size={18} color={COLORS.muted} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="과목, 세특 주제, 키워드 검색"
-              placeholderTextColor={COLORS.muted}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              returnKeyType="search"
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} activeOpacity={0.7}>
-                <Ionicons name="close-circle" size={18} color={COLORS.muted} />
-              </TouchableOpacity>
-            )}
-          </View>
           <TouchableOpacity
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               gap: 4,
-              backgroundColor: sortBy === 'likes' ? '#f6e8e0' : COLORS.sageCard,
+              backgroundColor: sortBy === 'likes' ? COLORS.accentSoft : COLORS.sageCard,
               paddingHorizontal: 10,
               paddingVertical: 10,
               borderRadius: 11,
@@ -313,6 +297,22 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
               {sortBy === 'likes' ? '인기' : '최신'}
             </Text>
           </TouchableOpacity>
+          <View style={[styles.searchBox, { flex: 1 }]}>
+            <Ionicons name="search-outline" size={18} color={COLORS.muted} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="과목, 세특 주제, 키워드 검색"
+              placeholderTextColor={COLORS.muted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')} activeOpacity={0.7}>
+                <Ionicons name="close-circle" size={18} color={COLORS.muted} />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
 
         {/* 글 분류 태그 가로 칩 */}
