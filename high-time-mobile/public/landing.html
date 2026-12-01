@@ -917,8 +917,8 @@
 
     .reveal {
       opacity: 0;
-      transform: translateY(22px);
-      transition: opacity 0.65s ease, transform 0.65s ease;
+      transform: translateY(28px);
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .reveal.visible {
@@ -980,7 +980,7 @@
     <!-- 시네마틱 센터 스테이지 히어로 + 플로팅 위젯 + 라이브 폰 체험 -->
     <section class="hero" id="preview">
       <div class="container">
-        <div class="hero-center">
+        <div class="hero-center reveal">
           <span class="eyebrow">
             <span class="eyebrow-dot"></span>
             HighTime 2.0 · 고등학생 전용 플랫폼
@@ -1001,7 +1001,7 @@
           </div>
         </div>
 
-        <div class="hero-stage">
+        <div class="hero-stage reveal">
           <!-- 좌상단: NEIS 실시간 급식 -->
           <div class="floating-chip chip-tl">
             <div class="chip-head">
@@ -1102,7 +1102,7 @@
 
         <div class="showcase-grid">
           <!-- 좌측 스토리 스텝 -->
-          <div class="story-steps">
+          <div class="story-steps reveal">
             <div class="story-step active" data-scene="0">
               <div class="story-num">
                 <span>01 · DAILY ROUTINE</span>
@@ -1145,7 +1145,7 @@
           </div>
 
           <!-- 우측 Sticky 모션 스크린 -->
-          <div class="stage-sticky">
+          <div class="stage-sticky reveal">
             <div class="motion-stage">
               <div class="stage-topbar">
                 <span class="stage-rec">
@@ -1383,11 +1383,15 @@
       });
     });
 
-    // 스크롤 등장 애니메이션
+    // 스크롤 등장 애니메이션 (위·아래 스크롤할 때마다 매번 부드럽게 다시 등장)
     const revealObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) entry.target.classList.add('visible');
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+          } else {
+            entry.target.classList.remove('visible');
+          }
         });
       },
       { threshold: 0.12 }
