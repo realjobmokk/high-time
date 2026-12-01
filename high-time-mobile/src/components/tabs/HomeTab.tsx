@@ -188,13 +188,10 @@ export const HomeTab: React.FC<HomeTabProps> = ({
     }
   };
 
-  // 급식 메뉴 2개씩 묶어서 깔끔하게 표시
-  const mealLines: string[] = [];
-  const menuNames = displayMenu.slice(0, 6).map((m) => m.name);
-  for (let i = 0; i < menuNames.length; i += 2) {
-    const pair = menuNames.slice(i, i + 2);
-    mealLines.push(pair.join('  ·  '));
-  }
+  // 급식 메뉴는 개수 제한 없이 전부 표시 (메뉴 1개당 1칸)
+  const mealLines: string[] = displayMenu
+    .map((m) => String(m.name || '').trim())
+    .filter((name) => name.length > 0);
 
   const displayName = (currentUser.name || currentUser.nickname || '학생').trim();
   const shortSchoolName = currentSchool.name.replace('고등학교', '고');
@@ -298,9 +295,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               {mealLines.map((line, idx) => (
                 <View key={idx} style={styles.mealMenuItem}>
                   <View style={styles.mealMenuBullet} />
-                  <Text style={styles.mealMenuLine} numberOfLines={1}>
-                    {line}
-                  </Text>
+                  <Text style={styles.mealMenuLine}>{line}</Text>
                 </View>
               ))}
             </View>
