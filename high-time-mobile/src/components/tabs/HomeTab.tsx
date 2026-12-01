@@ -549,10 +549,11 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   dateText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: COLORS.muted,
-    letterSpacing: -0.24,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: COLORS.ink,
+    letterSpacing: -0.2,
+    marginBottom: 2,
   },
   greetingRow: {
     flexDirection: 'row',
