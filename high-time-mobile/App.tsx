@@ -13,6 +13,8 @@ import {
   Alert,
   Platform,
   useWindowDimensions,
+  Animated,
+  PanResponder,
 } from 'react-native';
 
 // 타입 정의
@@ -189,18 +191,93 @@ export default function App() {
   const [boardSubTab, setBoardSubTab] = useState<'major' | 'school' | 'counseling'>('major');
   const [counselingSubTab, setCounselingSubTab] = useState<'direct' | 'admission'>('direct');
 
+  // 메인 4탭 좌우 스와이프 및 부드러운 슬라이드/페이드 전환 애니메이션
+  const TAB_ORDER: TabType[] = ['home', 'board', 'chat', 'profile'];
+  const tabSlideAnim = React.useRef(new Animated.Value(0)).current;
+  const tabFadeAnim = React.useRef(new Animated.Value(1)).current;
+  const activeTabRef = React.useRef<TabType>(activeTab);
+  activeTabRef.current = activeTab;
+  const isChatFullRef = React.useRef<boolean>(false);
+
+  const switchTabWithMotion = React.useCallback((nextTab: TabType) => {
+    const prevIdx = TAB_ORDER.indexOf(activeTabRef.current);
+    const nextIdx = TAB_ORDER.indexOf(nextTab);
+    if (prevIdx === nextIdx) return;
+
+    const dir = nextIdx > prevIdx ? 1 : -1;
+    setActiveTab(nextTab);
+    tabSlideAnim.setValue(dir * 38);
+    tabFadeAnim.setValue(0.35);
+
+    Animated.parallel([
+      Animated.spring(tabSlideAnim, {
+        toValue: 0,
+        tension: 95,
+        friction: 13,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(tabFadeAnim, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, [tabSlideAnim, tabFadeAnim]);
+
+  const tabSwipeResponder = React.useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) => {
+        if (isChatFullRef.current) return false;
+        return (
+          Math.abs(gesture.dx) > 22 &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4
+        );
+      },
+      onPanResponderMove: (_, gesture) => {
+        const clamped = Math.max(-70, Math.min(70, gesture.dx * 0.35));
+        tabSlideAnim.setValue(clamped);
+      },
+      onPanResponderRelease: (_, gesture) => {
+        const curIdx = TAB_ORDER.indexOf(activeTabRef.current);
+        if (gesture.dx < -55 && curIdx < TAB_ORDER.length - 1) {
+          switchTabWithMotion(TAB_ORDER[curIdx + 1]);
+          return;
+        }
+        if (gesture.dx > 55 && curIdx > 0) {
+          switchTabWithMotion(TAB_ORDER[curIdx - 1]);
+          return;
+        }
+        Animated.spring(tabSlideAnim, {
+          toValue: 0,
+          tension: 110,
+          friction: 12,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(tabSlideAnim, {
+          toValue: 0,
+          tension: 110,
+          friction: 12,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+      },
+    })
+  ).current;
+
   // 통합 게시판 세부 탭(major/school/counseling) 이동도 함께 처리하는 내비게이션 헬퍼
   const handleNavigateTab = (
     tab: TabType | 'major' | 'school' | 'counseling'
   ) => {
     if (tab === 'major' || tab === 'school' || tab === 'counseling') {
       setBoardSubTab(tab);
-      setActiveTab('board');
+      switchTabWithMotion('board');
     } else {
-      setActiveTab(tab);
+      switchTabWithMotion(tab);
     }
   };
   const [isChatRoomFullOpen, setIsChatRoomFullOpen] = useState(false);
+  isChatFullRef.current = isChatRoomFullOpen;
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   // 채팅 탭에서 벗어나면 전체화면 대화방 상태 초기화
@@ -1527,16 +1604,25 @@ export default function App() {
         />
       )}
 
-      {/* 본문: 탭 컨텐츠 */}
-      <View style={styles.body}>
+      {/* 본문: 좌우 스와이프 + 슬라이드 전환 애니메이션 적용 탭 컨텐츠 */}
+      <Animated.View
+        style={[
+          styles.body,
+          {
+            opacity: tabFadeAnim,
+            transform: [{ translateX: tabSlideAnim }],
+          },
+        ]}
+        {...tabSwipeResponder.panHandlers}
+      >
         {renderTabContent()}
-      </View>
+      </Animated.View>
 
-      {/* 하단 5탭 내비게이션 (1:1 채팅방 전체화면 진입 시 숨김) */}
+      {/* 하단 4탭 내비게이션 (1:1 채팅방 전체화면 진입 시 숨김) */}
       {!(activeTab === 'chat' && isChatRoomFullOpen) && (
         <BottomNav
           activeTab={activeTab}
-          onChangeTab={setActiveTab}
+          onChangeTab={switchTabWithMotion}
           unreadChatCount={unreadChatCount}
         />
       )}

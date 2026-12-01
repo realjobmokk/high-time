@@ -1,6 +1,6 @@
 // 하단 4개 핵심 탭 내비게이션 바 컴포넌트 (Figma v2.0 에디토리얼 디자인 적용)
-import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { StyleSheet, View, Text, TouchableOpacity, Animated, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 
@@ -49,6 +49,26 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   onChangeTab,
   unreadChatCount = 0,
 }) => {
+  // 탭 전환 시 아이콘 알약 영역에 쫀득한 스프링 바운스 적용
+  const scaleMap = useRef<Record<TabType, Animated.Value>>({
+    home: new Animated.Value(1),
+    board: new Animated.Value(1),
+    chat: new Animated.Value(1),
+    profile: new Animated.Value(1),
+  }).current;
+
+  useEffect(() => {
+    const anim = scaleMap[activeTab];
+    if (!anim) return;
+    anim.setValue(0.86);
+    Animated.spring(anim, {
+      toValue: 1,
+      tension: 140,
+      friction: 8,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [activeTab]);
+
   return (
     <View style={styles.bottomNav}>
       {TABS.map((tab) => {
@@ -61,7 +81,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             activeOpacity={0.75}
             accessibilityLabel={tab.label}
           >
-            <View style={[styles.iconPill, isActive && styles.iconPillActive]}>
+            <Animated.View
+              style={[
+                styles.iconPill,
+                isActive && styles.iconPillActive,
+                { transform: [{ scale: scaleMap[tab.id] }] },
+              ]}
+            >
               <Ionicons
                 name={isActive ? tab.activeIcon : tab.inactiveIcon}
                 size={23}
@@ -74,7 +100,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   </Text>
                 </View>
               )}
-            </View>
+            </Animated.View>
           </TouchableOpacity>
         );
       })}
