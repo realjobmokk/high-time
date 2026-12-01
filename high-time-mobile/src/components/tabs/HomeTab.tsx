@@ -212,12 +212,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         <View style={styles.dateRow}>
           <Text style={styles.dateText}>{fullDateLabel}</Text>
           {!!currentSchool?.name && (
-            <View style={styles.schoolBadge}>
-              <Ionicons name="school-outline" size={14} color={COLORS.accent} />
-              <Text style={styles.schoolBadgeText} numberOfLines={1}>
-                {currentSchool.name}
-              </Text>
-            </View>
+            <Text style={styles.schoolNameText} numberOfLines={1}>
+              {currentSchool.name}
+            </Text>
           )}
         </View>
         <View style={styles.greetingRow}>
@@ -574,23 +571,12 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
     letterSpacing: -0.3,
   },
-  schoolBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#f3efe6',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    maxWidth: '55%',
-  },
-  schoolBadgeText: {
-    fontSize: 13,
+  schoolNameText: {
+    fontSize: 15,
     fontWeight: '700',
     color: COLORS.ink,
     letterSpacing: -0.2,
+    maxWidth: '55%',
   },
   greetingRow: {
     flexDirection: 'row',
