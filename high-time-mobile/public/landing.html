@@ -279,16 +279,72 @@
 
     .floating-chip {
       position: absolute;
-      background: rgba(20, 20, 26, 0.84);
+      background: linear-gradient(155deg, rgba(28, 28, 36, 0.9) 0%, rgba(16, 16, 20, 0.88) 100%);
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
       border: 1px solid rgba(255, 255, 255, 0.14);
+      border-top-color: rgba(255, 255, 255, 0.24);
       border-radius: 22px;
       padding: 18px 20px;
       text-align: left;
       width: 274px;
       box-shadow: 0 24px 56px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       pointer-events: none;
+      overflow: hidden;
+    }
+
+    .floating-chip::after {
+      content: '';
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0.28;
+      filter: blur(18px);
+    }
+
+    .chip-tl::after { background: #e0654d; }
+    .chip-bl::after { background: #6ba57c; }
+    .chip-tr::after { background: #8b78cd; }
+    .chip-br::after { background: #cca958; }
+
+    .chip-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.08);
+      margin: 11px 0 9px;
+    }
+
+    .chip-footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .chip-timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 10px;
+      padding-left: 10px;
+      border-left: 1.5px solid rgba(139, 120, 205, 0.35);
+    }
+
+    .chip-timeline-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #a1a1a6;
+    }
+
+    .chip-timeline-item.active {
+      color: #f5f5f7;
+      font-weight: 700;
     }
 
     .chip-head {
@@ -814,16 +870,47 @@
     }
 
     .bento-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      margin-top: 22px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 26px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
     }
 
     .bento-pill {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
       font-size: 12.5px;
-      font-weight: 600;
-      color: #d1d1d6;
+      font-weight: 700;
+      color: #e4e4e7;
+    }
+
+    .bento-pill-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .stage-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .stage-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .stage-dot.active {
+      width: 22px;
+      background: #e0654d;
     }
 
     /* FAQ */
@@ -1014,9 +1101,13 @@
               </div>
             </div>
             <div class="chip-body">찰옥수수밥 · 조랭이미역국 · 매콤돼지갈비찜</div>
-            <div class="chip-mini-tags">
-              <span class="chip-mini-tag chip-mini-tag-accent">대존맛 12표</span>
-              <span class="chip-mini-tag">자동 식단</span>
+            <div class="chip-divider"></div>
+            <div class="chip-footer-row">
+              <span style="color:#a1a1a6;">오늘의 식단</span>
+              <span style="color:#f38872; display:inline-flex; align-items:center; gap:4px;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                대존맛 12표
+              </span>
             </div>
           </div>
 
@@ -1028,13 +1119,17 @@
               </span>
               <div>
                 <strong>우리 학교 비공개</strong>
-                <span class="chip-sub">한빛고등학교 인증 완료</span>
+                <span class="chip-sub">한빛고등학교 전용</span>
               </div>
             </div>
             <div class="chip-body">같은 학교 학생만 열람·작성 가능한 교내 전용 커뮤니티</div>
-            <div class="chip-mini-tags">
-              <span class="chip-mini-tag">외부 차단</span>
-              <span class="chip-mini-tag">익명 지원</span>
+            <div class="chip-divider"></div>
+            <div class="chip-footer-row">
+              <span style="color:#84c998; display:inline-flex; align-items:center; gap:5px;">
+                <span style="width:6px; height:6px; border-radius:50%; background:#84c998;"></span>
+                재학 인증 완료
+              </span>
+              <span style="color:#a1a1a6;">외부 차단</span>
             </div>
           </div>
 
@@ -1046,13 +1141,18 @@
               </span>
               <div>
                 <strong>지금은 물리학 I 수업 중</strong>
-                <span class="chip-sub">3교시 · 11:00 ~ 11:50 · 과학실</span>
+                <span class="chip-sub">1~10교시 시간표 자동 안내</span>
               </div>
             </div>
-            <div class="chip-body">다음 수업: 4교시 영어 독해와 작문 (2-4)</div>
-            <div class="chip-mini-tags">
-              <span class="chip-mini-tag">1~10교시</span>
-              <span class="chip-mini-tag">수업 중</span>
+            <div class="chip-timeline">
+              <div class="chip-timeline-item active">
+                <span>3교시 · 물리학 I</span>
+                <span style="color:#b5a6f0;">과학실</span>
+              </div>
+              <div class="chip-timeline-item">
+                <span>4교시 · 영어 독해와 작문</span>
+                <span>2-4</span>
+              </div>
             </div>
           </div>
 
@@ -1256,7 +1356,13 @@
                 </div>
               </div>
 
-              <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; align-items:center;">
+              <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+                <div class="stage-dots" id="stage-dots">
+                  <span class="stage-dot active" data-dot="0"></span>
+                  <span class="stage-dot" data-dot="1"></span>
+                  <span class="stage-dot" data-dot="2"></span>
+                  <span class="stage-dot" data-dot="3"></span>
+                </div>
                 <a href="https://high-time26.vercel.app/" target="_blank" style="font-size:12px; font-weight:700; color:#f38872;">직접 해보기 →</a>
               </div>
             </div>
@@ -1284,9 +1390,18 @@
               </p>
             </div>
             <div class="bento-pills">
-              <span class="bento-pill">NEIS 실시간 급식</span>
-              <span class="bento-pill">1~10교시 시간표</span>
-              <span class="bento-pill">수능·시험 D-Day</span>
+              <div class="bento-pill">
+                <span>NEIS 급식</span>
+                <span class="bento-pill-sub">실시간 중식 · 칼로리</span>
+              </div>
+              <div class="bento-pill">
+                <span>1~10교시</span>
+                <span class="bento-pill-sub">현재·다음 수업 안내</span>
+              </div>
+              <div class="bento-pill">
+                <span>수능 D-Day</span>
+                <span class="bento-pill-sub">학사일정 자동 연동</span>
+              </div>
             </div>
           </article>
 
@@ -1299,9 +1414,18 @@
               </p>
             </div>
             <div class="bento-pills">
-              <span class="bento-pill">재학 인증 기반</span>
-              <span class="bento-pill">8개 전공 계열</span>
-              <span class="bento-pill">익명 글 1:1 차단</span>
+              <div class="bento-pill">
+                <span>우리 학교</span>
+                <span class="bento-pill-sub">재학 인증 비공개</span>
+              </div>
+              <div class="bento-pill">
+                <span>8개 전공</span>
+                <span class="bento-pill-sub">세특 · 진로 교류</span>
+              </div>
+              <div class="bento-pill">
+                <span>1:1 채팅</span>
+                <span class="bento-pill-sub">개인정보 자동 차단</span>
+              </div>
             </div>
           </article>
         </div>
@@ -1449,6 +1573,7 @@
     const showcaseSection = document.getElementById('showcase');
     const steps = Array.from(document.querySelectorAll('.story-step'));
     const panels = Array.from(document.querySelectorAll('.stage-scene'));
+    const dots = Array.from(document.querySelectorAll('.stage-dot'));
     const indicator = document.getElementById('stage-indicator');
     const SCENE_DURATION = 5200;
     let currentScene = 0;
@@ -1462,10 +1587,18 @@
       remainingMs = SCENE_DURATION;
       steps.forEach((s, i) => s.classList.toggle('active', i === index));
       panels.forEach((p, i) => p.classList.toggle('active', i === index));
+      dots.forEach((d, i) => d.classList.toggle('active', i === index));
       if (indicator) {
         indicator.textContent = `Scene 0${index + 1} / 04`;
       }
     }
+
+    dots.forEach((dot, idx) => {
+      dot.addEventListener('click', () => {
+        setScene(idx);
+        if (isShowcaseInView) scheduleNextScene();
+      });
+    });
 
     function scheduleNextScene() {
       if (sceneTimer) clearTimeout(sceneTimer);
