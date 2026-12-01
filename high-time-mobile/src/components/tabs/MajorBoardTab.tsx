@@ -405,7 +405,7 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
               borderTopRightRadius: 24,
               padding: 20,
               paddingBottom: 28,
-              maxHeight: '78%',
+              height: '76%',
             }}
           >
             <View
@@ -467,11 +467,28 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
               )}
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView
+              style={{ flex: 1 }}
+              contentContainerStyle={{ flexGrow: 1 }}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
               {gridCategories.length === 0 ? (
-                <View style={{ alignItems: 'center', paddingVertical: 32 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '600', color: COLORS.muted }}>
-                    검색된 전공이 없습니다.
+                <View
+                  style={{
+                    flex: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    paddingBottom: 24,
+                  }}
+                >
+                  <Ionicons name="search-outline" size={28} color={COLORS.muted} />
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: COLORS.ink }}>
+                    일치하는 전공이 없습니다
+                  </Text>
+                  <Text style={{ fontSize: 12, fontWeight: '500', color: COLORS.muted }}>
+                    다른 키워드로 검색해 보세요.
                   </Text>
                 </View>
               ) : (
