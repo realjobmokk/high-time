@@ -273,9 +273,11 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 4,
-              backgroundColor: sortBy === 'likes' ? COLORS.accentSoft : COLORS.sageCard,
-              paddingHorizontal: 10,
+              gap: 5,
+              backgroundColor: COLORS.surface,
+              borderWidth: 1,
+              borderColor: sortBy === 'likes' ? COLORS.accent : COLORS.border,
+              paddingHorizontal: 11,
               paddingVertical: 10,
               borderRadius: 11,
             }}
@@ -285,7 +287,7 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
             <Ionicons
               name={sortBy === 'likes' ? 'flame' : 'time-outline'}
               size={14}
-              color={sortBy === 'likes' ? COLORS.accent : COLORS.muted}
+              color={sortBy === 'likes' ? COLORS.accent : COLORS.ink}
             />
             <Text
               style={{
@@ -294,8 +296,13 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
                 color: sortBy === 'likes' ? COLORS.accent : COLORS.ink,
               }}
             >
-              {sortBy === 'likes' ? '인기' : '최신'}
+              {sortBy === 'likes' ? '인기순' : '최신순'}
             </Text>
+            <Ionicons
+              name="swap-vertical-outline"
+              size={13}
+              color={sortBy === 'likes' ? COLORS.accent : COLORS.muted}
+            />
           </TouchableOpacity>
           <View style={[styles.searchBox, { flex: 1 }]}>
             <Ionicons name="search-outline" size={18} color={COLORS.muted} />
