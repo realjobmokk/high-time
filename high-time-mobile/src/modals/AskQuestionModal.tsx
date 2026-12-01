@@ -156,7 +156,7 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                 <Ionicons
-                  name={mode === 'direct' ? 'help-circle-outline' : 'school-outline'}
+                  name={mode === 'direct' ? 'chatbubble-ellipses-outline' : 'school-outline'}
                   size={20}
                   color={COLORS.accent}
                 />

@@ -143,7 +143,7 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
           <View style={styles.header}>
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <Ionicons name="create-outline" size={20} color={COLORS.accent} />
+                <Ionicons name="pencil" size={18} color={COLORS.accent} />
                 <Text style={styles.headerTitle}>글쓰기</Text>
               </View>
               <Text style={styles.headerSub} numberOfLines={1}>
