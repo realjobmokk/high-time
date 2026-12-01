@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   mineBadge: {
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: '#f6e8e0',
     paddingHorizontal: 5,
     paddingVertical: 1.5,
     borderRadius: 4,

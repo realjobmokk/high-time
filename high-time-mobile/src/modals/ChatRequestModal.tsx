@@ -18,7 +18,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { MajorPost } from '../types';
 import { PhoneModal } from '../components/PhoneModal';
-import { COLORS } from '../theme/colors';
 
 interface ChatRequestModalProps {
   visible: boolean;
@@ -174,7 +173,7 @@ const styles = StyleSheet.create({
   },
   postTitle: {
     fontSize: 11,
-    color: COLORS.accent,
+    color: '#b64832',
     fontWeight: '600',
   },
   inputLabel: {
