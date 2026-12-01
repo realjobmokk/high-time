@@ -28,6 +28,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CurrentUser, School, SocialProvider } from '../types';
 import { searchNeisHighSchools } from '../services/neisService';
 import { COLORS } from '../theme/colors';
+import { PhoneModal } from './PhoneModal';
 import {
   checkUsernameAvailable,
   registerAccountToDb,
@@ -216,8 +217,56 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [signupPasswordConfirm, setSignupPasswordConfirm] = useState('');
   const [signupStep1Error, setSignupStep1Error] = useState<string | null>(null);
   const [signupErrorField, setSignupErrorField] = useState<
-    'username' | 'password' | 'passwordConfirm' | null
+    'username' | 'password' | 'passwordConfirm' | 'agreements' | null
   >(null);
+
+  // 회원가입 약관 동의 상태 (필수 3종 + 선택 1종)
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [agreeStudent, setAgreeStudent] = useState(false);
+  const [agreeMarketing, setAgreeMarketing] = useState(false);
+  const [viewingTermKey, setViewingTermKey] = useState<
+    'terms' | 'privacy' | 'student' | 'marketing' | null
+  >(null);
+
+  const isAllAgreed = agreeTerms && agreePrivacy && agreeStudent && agreeMarketing;
+  const handleToggleAllAgreements = () => {
+    const next = !isAllAgreed;
+    setAgreeTerms(next);
+    setAgreePrivacy(next);
+    setAgreeStudent(next);
+    setAgreeMarketing(next);
+    if (signupErrorField === 'agreements') {
+      setSignupErrorField(null);
+      setSignupStep1Error(null);
+    }
+  };
+
+  const TERM_DETAILS: Record<
+    'terms' | 'privacy' | 'student' | 'marketing',
+    { title: string; content: string }
+  > = {
+    terms: {
+      title: '[필수] HighTime 서비스 이용약관',
+      content:
+        '제1조 (목적)\n본 약관은 HighTime(고교타임)이 제공하는 고교 시간표·급식·커뮤니티·1:1 채팅 서비스의 이용 조건 및 절차를 규정합니다.\n\n제2조 (커뮤니티 운영 원칙)\n1. 타인 비방, 욕설, 혐오 표현 및 허위사실 유포를 금지합니다.\n2. 안전한 교류를 위해 1:1 채팅 및 게시글 내 개인 연락처(전화번호, 카카오톡 ID, SNS 계정 등) 요구·노출 행위를 금지합니다.\n3. 운영 원칙 위반 시 사전 통보 없이 게시물 삭제 및 서비스 이용이 제한될 수 있습니다.',
+    },
+    privacy: {
+      title: '[필수] 개인정보 수집 및 이용 동의',
+      content:
+        '1. 수집 항목: 아이디, 비밀번호, 실명, 생년월일, 통신사, 휴대폰 번호, 재학 학교명, 학년, 재학증명서 대조 결과(파일명 및 일치 여부)\n2. 수집 및 이용 목적: 고등학생 본인 확인, 소속 학교 비공개 게시판 접근 제어, 1:1 채팅 및 회원 식별\n3. 보유 및 이용 기간: 회원 탈퇴 시 또는 목적 달성 후 관련 법령에 따라 지체 없이 파기합니다.\n※ 필수 항목 동의를 거부할 수 있으나, 거부 시 회원가입이 제한됩니다.',
+    },
+    student: {
+      title: '[필수] 만 14세 이상 및 고교 재학생 확인 동의',
+      content:
+        '1. 본 서비스는 대한민국 고등학교 재학생(만 14세 이상)을 대상으로 운영됩니다.\n2. 타인의 명의나 위조·변조된 재학증명서를 도용하여 가입할 경우 즉시 계정이 영구 정지되며 관련 법령에 따라 책임을 질 수 있습니다.\n3. PASS 본인인증 정보와 재학증명서 기재 사항이 일치하지 않는 경우 가입이 승인되지 않습니다.',
+    },
+    marketing: {
+      title: '[선택] 알림 및 혜택 정보 수신 동의',
+      content:
+        '1. 내 게시글에 달린 새 댓글, 1:1 채팅 메시지, 학사일정 D-Day 및 서비스 안내 알림을 받아보실 수 있습니다.\n2. 선택 항목에 동의하지 않으셔도 기본 서비스 이용에는 제한이 없으며, 프로필 설정에서 언제든 변경할 수 있습니다.',
+    },
+  };
 
   // 로그인/회원가입 창 흔들림 애니메이션 (비밀번호 불일치·로그인 실패 등)
   const shakeAnim = useRef(new Animated.Value(0)).current;
@@ -361,6 +410,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     if (signupPassword !== signupPasswordConfirm) {
       setSignupErrorField('passwordConfirm');
       setSignupStep1Error('비밀번호와 비밀번호 확인이 서로 다릅니다. 다시 확인해 주세요.');
+      triggerShake();
+      return;
+    }
+    if (!agreeTerms || !agreePrivacy || !agreeStudent) {
+      setSignupErrorField('agreements');
+      setSignupStep1Error('필수 약관 및 개인정보 수집·이용에 모두 동의해 주세요.');
       triggerShake();
       return;
     }
@@ -903,6 +958,121 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     />
                   </View>
 
+                  {/* 회원가입 약관 및 개인정보 동의 */}
+                  <View
+                    style={[
+                      {
+                        marginTop: 14,
+                        backgroundColor: COLORS.sageCard,
+                        borderRadius: 12,
+                        padding: 12,
+                        borderWidth: 1,
+                        borderColor:
+                          signupErrorField === 'agreements' ? '#ef4444' : COLORS.border,
+                        gap: 8,
+                      },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 8,
+                        paddingBottom: 8,
+                        borderBottomWidth: 1,
+                        borderBottomColor: COLORS.border,
+                      }}
+                      onPress={handleToggleAllAgreements}
+                      activeOpacity={0.75}
+                    >
+                      <Ionicons
+                        name={isAllAgreed ? 'checkbox' : 'square-outline'}
+                        size={19}
+                        color={isAllAgreed ? COLORS.accent : COLORS.muted}
+                      />
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.ink }}>
+                        전체 약관에 모두 동의합니다
+                      </Text>
+                    </TouchableOpacity>
+
+                    {(
+                      [
+                        {
+                          key: 'terms',
+                          label: '[필수] 서비스 이용약관 동의',
+                          checked: agreeTerms,
+                          toggle: () => setAgreeTerms((p) => !p),
+                        },
+                        {
+                          key: 'privacy',
+                          label: '[필수] 개인정보 수집 및 이용 동의',
+                          checked: agreePrivacy,
+                          toggle: () => setAgreePrivacy((p) => !p),
+                        },
+                        {
+                          key: 'student',
+                          label: '[필수] 만 14세 이상 · 고교 재학생 확인 동의',
+                          checked: agreeStudent,
+                          toggle: () => setAgreeStudent((p) => !p),
+                        },
+                        {
+                          key: 'marketing',
+                          label: '[선택] 댓글·채팅·학사일정 알림 수신 동의',
+                          checked: agreeMarketing,
+                          toggle: () => setAgreeMarketing((p) => !p),
+                        },
+                      ] as const
+                    ).map((item) => (
+                      <View
+                        key={item.key}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <TouchableOpacity
+                          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                          onPress={() => {
+                            item.toggle();
+                            if (signupErrorField === 'agreements') {
+                              setSignupErrorField(null);
+                              setSignupStep1Error(null);
+                            }
+                          }}
+                          activeOpacity={0.75}
+                        >
+                          <Ionicons
+                            name={item.checked ? 'checkbox' : 'square-outline'}
+                            size={17}
+                            color={item.checked ? COLORS.accent : COLORS.muted}
+                          />
+                          <Text
+                            style={{ fontSize: 12, color: COLORS.ink, fontWeight: '600', flex: 1 }}
+                            numberOfLines={1}
+                          >
+                            {item.label}
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => setViewingTermKey(item.key)}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              color: COLORS.muted,
+                              textDecorationLine: 'underline',
+                            }}
+                          >
+                            보기
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </View>
+
                   {signupStep1Error && (
                     <View
                       style={{
@@ -1301,6 +1471,54 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           )}
         </Animated.View>
       </ScrollView>
+
+      {/* 약관 상세 보기 모달 */}
+      <PhoneModal visible={Boolean(viewingTermKey)} animationType="fade" transparent>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(34, 39, 34, 0.5)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingHorizontal: 20,
+          }}
+        >
+          <View
+            style={{
+              width: '100%',
+              maxWidth: 360,
+              backgroundColor: COLORS.surface,
+              borderRadius: 18,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: COLORS.border,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 15,
+                fontWeight: '800',
+                color: COLORS.ink,
+                marginBottom: 12,
+              }}
+            >
+              {viewingTermKey ? TERM_DETAILS[viewingTermKey].title : ''}
+            </Text>
+            <ScrollView style={{ maxHeight: 260, marginBottom: 16 }}>
+              <Text style={{ fontSize: 12.5, color: COLORS.muted, lineHeight: 20 }}>
+                {viewingTermKey ? TERM_DETAILS[viewingTermKey].content : ''}
+              </Text>
+            </ScrollView>
+            <TouchableOpacity
+              style={styles.finishBtn}
+              onPress={() => setViewingTermKey(null)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.finishBtnText}>확인</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </PhoneModal>
     </SafeAreaView>
   );
 };
