@@ -13,18 +13,18 @@ export const COLORS = {
   muted: '#6d746a', // 보조 설명 및 메타 텍스트
   navMuted: '#747970', // 비활성 하단 탭 텍스트/아이콘
 
-  // 포인트 컬러 (Accent - 테라코타)
-  accent: '#b64832', // 주요 강조 컬러
-  accentSoft: '#f6e8e0', // 수능 디데이 뱃지 배경
-  accentNavPill: '#f8eae3', // 활성 하단 탭 아이콘 배경
+  // 포인트 컬러 (Accent - 딥 포레스트 그린)
+  accent: '#2d6a4f', // 주요 강조 컬러 (편안한 포레스트 그린)
+  accentSoft: '#e5f1eb', // 수능 디데이 뱃지 배경
+  accentNavPill: '#e8f3ed', // 활성 하단 탭 아이콘 배경
 
   // 경계선 (Borders)
   border: '#e2e5dd', // 카드 및 리스트 구분선
   navBorder: '#e8e9e3', // 하단 내비게이션 상단 구분선
 
   // 상태 및 아바타 (Status & Avatars)
-  success: '#526044', // 인증 완료 텍스트 및 아바타 텍스트
-  avatarGreenBg: '#e8edde', // 기본 아바타 배경 1
-  avatarWarmBg: '#efe6dc', // 기본 아바타 배경 2
-  avatarWarmInk: '#806146', // 기본 아바타 텍스트 2
+  success: '#3a5a40', // 인증 완료 텍스트 및 아바타 텍스트
+  avatarGreenBg: '#e4efe7', // 기본 아바타 배경 1
+  avatarWarmBg: '#eaece4', // 기본 아바타 배경 2
+  avatarWarmInk: '#4a5a4a', // 기본 아바타 텍스트 2
 } as const;

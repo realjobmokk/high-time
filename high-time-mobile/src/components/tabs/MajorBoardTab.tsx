@@ -249,7 +249,7 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
               flexDirection: 'row',
               alignItems: 'center',
               gap: 4,
-              backgroundColor: sortBy === 'likes' ? '#f6e8e0' : COLORS.sageCard,
+              backgroundColor: sortBy === 'likes' ? COLORS.accentSoft : COLORS.sageCard,
               paddingHorizontal: 10,
               paddingVertical: 10,
               borderRadius: 11,
