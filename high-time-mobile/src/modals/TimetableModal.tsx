@@ -155,7 +155,7 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
-        quality: 0.75,
+        quality: 0.6,
         base64: true,
       });
 
@@ -163,7 +163,45 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
       const asset = result.assets[0];
 
       let base64Data = asset.base64 || '';
-      const mimeType = asset.mimeType || 'image/jpeg';
+      let mimeType = asset.mimeType || 'image/jpeg';
+
+      // 웹 환경에서는 긴 변 최대 1024px JPEG로 리사이즈해 전송·분석 속도를 대폭 단축
+      if (Platform.OS === 'web' && typeof document !== 'undefined' && asset.uri) {
+        try {
+          const resized = await new Promise<string>((resolve, reject) => {
+            const img = new window.Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+              const maxSide = 1024;
+              let { width, height } = img;
+              if (width > maxSide || height > maxSide) {
+                const ratio = Math.min(maxSide / width, maxSide / height);
+                width = Math.round(width * ratio);
+                height = Math.round(height * ratio);
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) {
+                reject(new Error('canvas context unavailable'));
+                return;
+              }
+              ctx.drawImage(img, 0, 0, width, height);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+              resolve(dataUrl.split(',')[1] || '');
+            };
+            img.onerror = reject;
+            img.src = asset.uri;
+          });
+          if (resized) {
+            base64Data = resized;
+            mimeType = 'image/jpeg';
+          }
+        } catch {
+          // 리사이즈 실패 시 원본 fallback
+        }
+      }
 
       // 웹 등 일부 환경에서 asset.base64가 비어 있는 경우 data URI 또는 Blob에서 추출
       if (!base64Data && asset.uri) {

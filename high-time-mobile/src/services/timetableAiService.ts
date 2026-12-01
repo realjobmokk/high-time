@@ -52,11 +52,11 @@ function sanitizeParsedItems(rawItems: any[]): ParsedTimetableItem[] {
   );
 }
 
-// 사용 가능한 최신 Gemini 모델 우선순위 (일시적 503/429 발생 시 다음 모델로 자동 폴백)
+// 가장 빠른 응답 속도를 위해 flash-lite를 1순위로 두고, 실패 시 상위 모델로 자동 폴백
 const GEMINI_MODELS = [
-  'gemini-3.8-flash',
-  'gemini-flash-latest',
   'gemini-flash-lite-latest',
+  'gemini-flash-latest',
+  'gemini-3.8-flash',
 ];
 
 /** Gemini REST API 직접 호출 (로컬 테스트/EXPO_PUBLIC_GEMINI_API_KEY 설정 시 사용) */
@@ -82,6 +82,7 @@ async function callGeminiDirect(
     ],
     generationConfig: {
       temperature: 0.1,
+      thinkingConfig: { thinkingLevel: 'minimal' },
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',

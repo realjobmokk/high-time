@@ -52,7 +52,7 @@ serve(async (req) => {
 5. 교실/장소 정보가 없으면 room은 빈 문자열("")로 두세요.
 6. 시간표가 아닌 이미지이거나 판독이 불가능하면 items를 빈 배열([])로 반환하세요.`;
 
-    const geminiModels = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+    const geminiModels = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.8-flash'];
     const payload = JSON.stringify({
       contents: [
         {
@@ -69,6 +69,7 @@ serve(async (req) => {
       ],
       generationConfig: {
         temperature: 0.1,
+        thinkingConfig: { thinkingLevel: 'minimal' },
         responseMimeType: 'application/json',
         responseSchema: {
           type: 'OBJECT',
