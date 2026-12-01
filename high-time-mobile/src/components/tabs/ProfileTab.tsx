@@ -38,6 +38,7 @@ interface ProfileTabProps {
     profileImage?: string;
   }) => void;
   onOpenAdmissionConsult?: () => void;
+  onNavigateChat?: () => void;
   onLogout: () => void;
 }
 
@@ -54,6 +55,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   chatRoomCount = 0,
   onUpdateProfile,
   onOpenAdmissionConsult,
+  onNavigateChat,
   onLogout,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
@@ -270,13 +272,18 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
 
           <View style={styles.activityDivider} />
 
-          <View style={styles.activityRow}>
+          <TouchableOpacity
+            style={styles.activityRow}
+            onPress={() => onNavigateChat?.()}
+            activeOpacity={0.7}
+          >
             <View style={styles.activityIconWrap}>
               <Ionicons name="chatbubble-ellipses-outline" size={18} color={COLORS.ink} />
             </View>
             <Text style={styles.activityRowLabel}>1:1 채팅</Text>
             <Text style={styles.activityRowCount}>{chatRoomCount}</Text>
-          </View>
+            <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
+          </TouchableOpacity>
         </View>
       </View>
 
