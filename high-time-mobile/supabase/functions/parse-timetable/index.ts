@@ -52,63 +52,76 @@ serve(async (req) => {
 5. 교실/장소 정보가 없으면 room은 빈 문자열("")로 두세요.
 6. 시간표가 아닌 이미지이거나 판독이 불가능하면 items를 빈 배열([])로 반환하세요.`;
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-        apiKey
-      )}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
+    const geminiModels = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+    const payload = JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: prompt },
             {
-              parts: [
-                { text: prompt },
-                {
-                  inlineData: {
-                    mimeType: safeMimeType,
-                    data: cleanBase64,
-                  },
-                },
-              ],
+              inlineData: {
+                mimeType: safeMimeType,
+                data: cleanBase64,
+              },
             },
           ],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'OBJECT',
-              properties: {
-                items: {
-                  type: 'ARRAY',
-                  items: {
-                    type: 'OBJECT',
-                    properties: {
-                      day: { type: 'STRING' },
-                      period: { type: 'INTEGER' },
-                      subject: { type: 'STRING' },
-                      room: { type: 'STRING' },
-                    },
-                    required: ['day', 'period', 'subject'],
-                  },
+        },
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            items: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  day: { type: 'STRING' },
+                  period: { type: 'INTEGER' },
+                  subject: { type: 'STRING' },
+                  room: { type: 'STRING' },
                 },
+                required: ['day', 'period', 'subject'],
               },
-              required: ['items'],
             },
           },
-        }),
-      }
-    );
+          required: ['items'],
+        },
+      },
+    });
 
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
+    let geminiJson: any = null;
+    let lastErrText = '';
+    for (const model of geminiModels) {
+      const geminiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+          apiKey
+        )}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        }
+      );
+
+      if (geminiRes.ok) {
+        geminiJson = await geminiRes.json();
+        break;
+      }
+      lastErrText = await geminiRes.text();
+      if (geminiRes.status !== 503 && geminiRes.status !== 429 && geminiRes.status !== 404) {
+        break;
+      }
+    }
+
+    if (!geminiJson) {
       return new Response(
-        JSON.stringify({ error: `Gemini API 오류: ${errText}` }),
+        JSON.stringify({ error: `Gemini API 오류: ${lastErrText}` }),
         { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
-
-    const geminiJson = await geminiRes.json();
     const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{"items":[]}';
     const parsed = JSON.parse(rawText);
 

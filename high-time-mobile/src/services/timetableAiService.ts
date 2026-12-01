@@ -52,6 +52,13 @@ function sanitizeParsedItems(rawItems: any[]): ParsedTimetableItem[] {
   );
 }
 
+// 사용 가능한 최신 Gemini 모델 우선순위 (일시적 503/429 발생 시 다음 모델로 자동 폴백)
+const GEMINI_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-flash-latest',
+  'gemini-flash-lite-latest',
+];
+
 /** Gemini REST API 직접 호출 (로컬 테스트/EXPO_PUBLIC_GEMINI_API_KEY 설정 시 사용) */
 async function callGeminiDirect(
   apiKey: string,
@@ -59,63 +66,76 @@ async function callGeminiDirect(
   mimeType: string
 ): Promise<ParsedTimetableItem[]> {
   const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, '');
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
+  const payload = JSON.stringify({
+    contents: [
+      {
+        parts: [
+          { text: TIMETABLE_PROMPT },
           {
-            parts: [
-              { text: TIMETABLE_PROMPT },
-              {
-                inlineData: {
-                  mimeType: mimeType || 'image/jpeg',
-                  data: cleanBase64,
-                },
-              },
-            ],
+            inlineData: {
+              mimeType: mimeType || 'image/jpeg',
+              data: cleanBase64,
+            },
           },
         ],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              items: {
-                type: 'ARRAY',
-                items: {
-                  type: 'OBJECT',
-                  properties: {
-                    day: { type: 'STRING' },
-                    period: { type: 'INTEGER' },
-                    subject: { type: 'STRING' },
-                    room: { type: 'STRING' },
-                  },
-                  required: ['day', 'period', 'subject'],
-                },
+      },
+    ],
+    generationConfig: {
+      temperature: 0.1,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          items: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                day: { type: 'STRING' },
+                period: { type: 'INTEGER' },
+                subject: { type: 'STRING' },
+                room: { type: 'STRING' },
               },
+              required: ['day', 'period', 'subject'],
             },
-            required: ['items'],
           },
         },
-      }),
-    }
-  );
+        required: ['items'],
+      },
+    },
+  });
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Gemini API 호출 실패 (${res.status}): ${errText}`);
+  let lastErrorMsg = 'Gemini API 호출에 실패했습니다.';
+
+  for (const model of GEMINI_MODELS) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+      }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text();
+      lastErrorMsg = `Gemini API 오류 (${model}, ${res.status}): ${errText}`;
+      // 일시적 혼잡(503/429) 또는 모델 미지원(404) 시 다음 모델로 자동 재시도
+      if (res.status === 503 || res.status === 429 || res.status === 404) {
+        continue;
+      }
+      throw new Error(lastErrorMsg);
+    }
+
+    const json = await res.json();
+    const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{"items":[]}';
+    const parsed = JSON.parse(rawText);
+    return sanitizeParsedItems(parsed?.items || []);
   }
 
-  const json = await res.json();
-  const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{"items":[]}';
-  const parsed = JSON.parse(rawText);
-  return sanitizeParsedItems(parsed?.items || []);
+  throw new Error(lastErrorMsg);
 }
 
 /** 시간표 이미지를 AI로 분석해 요일·교시·과목 목록 반환 */
@@ -125,38 +145,27 @@ export async function parseTimetableImageWithAi(
 ): Promise<ParsedTimetableItem[]> {
   const publicGeminiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim();
 
-  // 1) Supabase Edge Function 우선 시도
-  if (supabase) {
-    try {
-      const { data, error } = await supabase.functions.invoke('parse-timetable', {
-        body: { imageBase64, mimeType },
-      });
-      if (!error && data && Array.isArray(data.items)) {
-        return sanitizeParsedItems(data.items);
-      }
-      if (error && !publicGeminiKey) {
-        throw new Error(
-          error.message ||
-            'Supabase Edge Function(parse-timetable)이 배포되지 않았거나 GEMINI_API_KEY가 설정되지 않았습니다.'
-        );
-      }
-    } catch (fnErr: any) {
-      if (!publicGeminiKey) {
-        throw new Error(
-          fnErr?.message ||
-            'AI 시간표 분석 서버에 연결할 수 없습니다. Supabase Edge Function(parse-timetable) 또는 EXPO_PUBLIC_GEMINI_API_KEY를 설정해 주세요.'
-        );
-      }
-    }
-  }
-
-  // 2) 로컬/환경변수 Gemini API 키 직접 호출 (개발·테스트용)
+  // 1) 로컬/환경변수 Gemini API 키가 있으면 바로 호출 (개발·즉시 테스트용)
   if (publicGeminiKey) {
     return callGeminiDirect(publicGeminiKey, imageBase64, mimeType);
   }
 
+  // 2) 배포 환경: Supabase Edge Function('parse-timetable') 호출
+  if (supabase) {
+    const { data, error } = await supabase.functions.invoke('parse-timetable', {
+      body: { imageBase64, mimeType },
+    });
+    if (!error && data && Array.isArray(data.items)) {
+      return sanitizeParsedItems(data.items);
+    }
+    throw new Error(
+      error?.message ||
+        'AI 시간표 분석 서버(parse-timetable)에 연결할 수 없습니다.'
+    );
+  }
+
   throw new Error(
-    'Gemini API 키가 설정되지 않았습니다. Supabase Edge Function(GEMINI_API_KEY)을 배포하거나 .env에 EXPO_PUBLIC_GEMINI_API_KEY를 추가해 주세요.'
+    'Gemini API 키가 설정되지 않았습니다. Supabase Edge Function(GEMINI_API_KEY)을 배포하거나 .env.local에 EXPO_PUBLIC_GEMINI_API_KEY를 추가해 주세요.'
   );
 }
 
