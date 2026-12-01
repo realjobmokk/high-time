@@ -14,6 +14,7 @@ import {
   ActivityIndicator,
   TextInput,
   Animated,
+  Easing,
   Platform,
   PanResponder,
 } from 'react-native';
@@ -79,19 +80,31 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
   const [location, setLocation] = useState('');
   const [memo, setMemo] = useState('');
   const sheetAnim = useRef(new Animated.Value(360)).current;
-  const modalSlideAnim = useRef(new Animated.Value(400)).current;
+  const overlayFadeAnim = useRef(new Animated.Value(0)).current;
+  const modalSlideY = useRef(new Animated.Value(420)).current;
   const monthSlideAnim = useRef(new Animated.Value(0)).current;
   const monthFadeAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     if (visible) {
-      modalSlideAnim.setValue(360);
-      Animated.spring(modalSlideAnim, {
-        toValue: 0,
-        tension: 95,
-        friction: 13,
-        useNativeDriver: Platform.OS !== 'web',
-      }).start();
+      overlayFadeAnim.setValue(0);
+      modalSlideY.setValue(420);
+      const raf = requestAnimationFrame(() => {
+        Animated.parallel([
+          Animated.timing(overlayFadeAnim, {
+            toValue: 1,
+            duration: 220,
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+          Animated.timing(modalSlideY, {
+            toValue: 0,
+            duration: 280,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+        ]).start();
+      });
+      return () => cancelAnimationFrame(raf);
     } else {
       setIsDaySheetOpen(false);
       setIsEventFormOpen(false);
@@ -101,12 +114,15 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
   useEffect(() => {
     if (isDaySheetOpen) {
       sheetAnim.setValue(360);
-      Animated.spring(sheetAnim, {
-        toValue: 0,
-        tension: 105,
-        friction: 13,
-        useNativeDriver: Platform.OS !== 'web',
-      }).start();
+      const raf = requestAnimationFrame(() => {
+        Animated.timing(sheetAnim, {
+          toValue: 0,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+      });
+      return () => cancelAnimationFrame(raf);
     }
   }, [isDaySheetOpen, selectedDay]);
 
@@ -271,11 +287,11 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
 
   return (
     <PhoneModal visible={visible} animationType="none" transparent>
-      <View style={styles.overlay}>
+      <Animated.View style={[styles.overlay, { opacity: overlayFadeAnim }]}>
         <Animated.View
           style={[
             styles.modalContainer,
-            { transform: [{ translateX: modalSlideAnim }] },
+            { transform: [{ translateY: modalSlideY }] },
           ]}
         >
           {/* 상단 헤더 */}
@@ -710,7 +726,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
             </View>
           )}
         </Animated.View>
-      </View>
+      </Animated.View>
     </PhoneModal>
   );
 };

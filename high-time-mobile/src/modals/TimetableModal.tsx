@@ -18,6 +18,7 @@ import {
   Alert,
   SafeAreaView,
   Animated,
+  Easing,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -184,40 +185,61 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
     setIsFormOpen(false);
   };
 
-  const slideAnim = useRef(new Animated.Value(400)).current;
+  const slideAnim = useRef(new Animated.Value(220)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
   const formSheetAnim = useRef(new Animated.Value(320)).current;
 
   useEffect(() => {
     if (visible) {
-      slideAnim.setValue(360);
-      Animated.spring(slideAnim, {
-        toValue: 0,
-        tension: 95,
-        friction: 13,
-        useNativeDriver: Platform.OS !== 'web',
-      }).start(() => {
-        slideAnim.setValue(0);
+      slideAnim.setValue(220);
+      fadeAnim.setValue(0);
+      const raf = requestAnimationFrame(() => {
+        Animated.parallel([
+          Animated.timing(slideAnim, {
+            toValue: 0,
+            duration: 280,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+          Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 220,
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+        ]).start();
       });
+      return () => cancelAnimationFrame(raf);
     } else {
-      slideAnim.setValue(360);
+      slideAnim.setValue(220);
+      fadeAnim.setValue(0);
     }
   }, [visible]);
 
   useEffect(() => {
     if (isFormOpen) {
       formSheetAnim.setValue(300);
-      Animated.spring(formSheetAnim, {
-        toValue: 0,
-        tension: 105,
-        friction: 13,
-        useNativeDriver: Platform.OS !== 'web',
-      }).start();
+      const raf = requestAnimationFrame(() => {
+        Animated.timing(formSheetAnim, {
+          toValue: 0,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+      });
+      return () => cancelAnimationFrame(raf);
     }
   }, [isFormOpen]);
 
   return (
     <PhoneModal visible={visible} animationType="none" transparent>
-      <Animated.View style={{ flex: 1, transform: [{ translateX: slideAnim }] }}>
+      <Animated.View
+        style={{
+          flex: 1,
+          backgroundColor: COLORS.bg,
+          opacity: fadeAnim,
+          transform: [{ translateX: slideAnim }],
+        }}
+      >
       <SafeAreaView style={styles.safeArea}>
         {/* 상단 화이트 헤더 (폰 상단과 적당한 여백 유지) */}
         <View style={styles.topHeader}>
