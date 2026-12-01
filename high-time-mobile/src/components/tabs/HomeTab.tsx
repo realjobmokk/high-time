@@ -395,11 +395,13 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                       {sched.label} · {sched.timeRange}
                     </Text>
                   </View>
-                  <View style={styles.timetableRoomPill}>
-                    <Text style={styles.timetableRoomText} numberOfLines={1}>
-                      {block.room || '교실 미정'}
-                    </Text>
-                  </View>
+                  {!!block.room?.trim() && (
+                    <View style={styles.timetableRoomPill}>
+                      <Text style={styles.timetableRoomText} numberOfLines={1}>
+                        {block.room.trim()}
+                      </Text>
+                    </View>
+                  )}
                 </TouchableOpacity>
               );
             })}
