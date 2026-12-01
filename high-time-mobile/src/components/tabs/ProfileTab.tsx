@@ -70,7 +70,13 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   );
   const [phone, setPhone] = useState(currentUser.phone || '010-3849-2910');
   const [savedNotice, setSavedNotice] = useState(false);
-  const [activityModalType, setActivityModalType] = useState<'my' | 'scrap' | null>(null);
+  const [activityModalType, setActivityModalType] = useState<'my' | 'scrap'>('my');
+  const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
+
+  const openActivityModal = (type: 'my' | 'scrap') => {
+    setActivityModalType(type);
+    setIsActivityModalOpen(true);
+  };
   const [galleryPermissionError, setGalleryPermissionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -236,7 +242,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         <View style={styles.statsRow}>
           <TouchableOpacity
             style={styles.statCard}
-            onPress={() => setActivityModalType('my')}
+            onPress={() => openActivityModal('my')}
             activeOpacity={0.75}
           >
             <Text style={styles.statNumber}>{totalMyPosts}</Text>
@@ -244,7 +250,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.statCard}
-            onPress={() => setActivityModalType('scrap')}
+            onPress={() => openActivityModal('scrap')}
             activeOpacity={0.75}
           >
             <Text style={styles.statNumber}>{scrappedMajorPosts.length}</Text>
@@ -373,7 +379,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
 
         <TouchableOpacity
           style={styles.menuRow}
-          onPress={() => setActivityModalType('scrap')}
+          onPress={() => openActivityModal('scrap')}
           activeOpacity={0.7}
         >
           <Ionicons name="bookmark-outline" size={19} color={COLORS.ink} />
@@ -395,8 +401,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </TouchableOpacity>
       </View>
 
-      {/* 내가 쓴 글 / 스크랩한 글 모아보기 모달 */}
-      <PhoneModal visible={Boolean(activityModalType)} animationType="fade" transparent>
+      {/* 내가 쓴 글 / 저장한 게시글 모아보기 모달 */}
+      <PhoneModal visible={isActivityModalOpen} animationType="fade" transparent>
         <View
           style={{
             flex: 1,
@@ -423,9 +429,9 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               }}
             >
               <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.ink }}>
-                {activityModalType === 'scrap' ? '스크랩한 글' : '내가 작성한 글'}
+                {activityModalType === 'scrap' ? '저장한 게시글' : '내가 작성한 글'}
               </Text>
-              <TouchableOpacity onPress={() => setActivityModalType(null)}>
+              <TouchableOpacity onPress={() => setIsActivityModalOpen(false)}>
                 <Ionicons name="close" size={22} color={COLORS.muted} />
               </TouchableOpacity>
             </View>
@@ -452,7 +458,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                         marginBottom: 10,
                       }}
                       onPress={() => {
-                        setActivityModalType(null);
+                        setIsActivityModalOpen(false);
                         onSelectMajorPost?.(post);
                       }}
                       activeOpacity={0.75}
@@ -498,7 +504,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                         marginBottom: 10,
                       }}
                       onPress={() => {
-                        setActivityModalType(null);
+                        setIsActivityModalOpen(false);
                         onSelectMajorPost?.(post);
                       }}
                       activeOpacity={0.75}
