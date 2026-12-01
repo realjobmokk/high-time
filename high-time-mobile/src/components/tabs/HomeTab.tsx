@@ -717,14 +717,15 @@ const styles = StyleSheet.create({
   mealMenuGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    rowGap: 7,
+    columnGap: 16,
+    rowGap: 8,
   },
   mealMenuItem: {
-    width: '50%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingRight: 8,
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   mealMenuBullet: {
     width: 4,
@@ -733,7 +734,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.border,
   },
   mealMenuLine: {
-    flex: 1,
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '500',
     color: COLORS.ink,
