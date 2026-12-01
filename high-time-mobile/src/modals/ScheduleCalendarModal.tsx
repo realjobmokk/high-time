@@ -14,6 +14,8 @@ import {
   ActivityIndicator,
   TextInput,
   Animated,
+  Platform,
+  PanResponder,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CurrentUser, School } from '../types';
@@ -77,9 +79,20 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
   const [location, setLocation] = useState('');
   const [memo, setMemo] = useState('');
   const sheetAnim = useRef(new Animated.Value(360)).current;
+  const modalSlideAnim = useRef(new Animated.Value(400)).current;
+  const monthSlideAnim = useRef(new Animated.Value(0)).current;
+  const monthFadeAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (!visible) {
+    if (visible) {
+      modalSlideAnim.setValue(360);
+      Animated.spring(modalSlideAnim, {
+        toValue: 0,
+        tension: 95,
+        friction: 13,
+        useNativeDriver: Platform.OS !== 'web',
+      }).start();
+    } else {
       setIsDaySheetOpen(false);
       setIsEventFormOpen(false);
     }
@@ -88,10 +101,11 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
   useEffect(() => {
     if (isDaySheetOpen) {
       sheetAnim.setValue(360);
-      Animated.timing(sheetAnim, {
+      Animated.spring(sheetAnim, {
         toValue: 0,
-        duration: 220,
-        useNativeDriver: true,
+        tension: 105,
+        friction: 13,
+        useNativeDriver: Platform.OS !== 'web',
       }).start();
     }
   }, [isDaySheetOpen, selectedDay]);
@@ -138,7 +152,26 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
     };
   }, [visible, currentSchool, viewYear, viewMonth]);
 
+  const animateMonthSwitch = (dir: 1 | -1) => {
+    monthSlideAnim.setValue(dir * 32);
+    monthFadeAnim.setValue(0.35);
+    Animated.parallel([
+      Animated.spring(monthSlideAnim, {
+        toValue: 0,
+        tension: 100,
+        friction: 13,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(monthFadeAnim, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  };
+
   const handlePrevMonth = () => {
+    animateMonthSwitch(-1);
     setSelectedDay(1);
     if (viewMonth === 1) {
       setViewYear((y) => y - 1);
@@ -149,6 +182,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
   };
 
   const handleNextMonth = () => {
+    animateMonthSwitch(1);
     setSelectedDay(1);
     if (viewMonth === 12) {
       setViewYear((y) => y + 1);
@@ -157,6 +191,20 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
       setViewMonth((m) => m + 1);
     }
   };
+
+  const monthSwipeRef = useRef({ prev: handlePrevMonth, next: handleNextMonth });
+  monthSwipeRef.current = { prev: handlePrevMonth, next: handleNextMonth };
+
+  const calendarSwipeResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
+      onPanResponderRelease: (_, g) => {
+        if (g.dx < -50) monthSwipeRef.current.next();
+        else if (g.dx > 50) monthSwipeRef.current.prev();
+      },
+    })
+  ).current;
 
   const selectedDateStr = `${viewYear}-${String(viewMonth).padStart(2, '0')}-${String(
     selectedDay
@@ -222,9 +270,14 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
     day === now.getDate();
 
   return (
-    <PhoneModal visible={visible} animationType="slide" transparent>
+    <PhoneModal visible={visible} animationType="none" transparent>
       <View style={styles.overlay}>
-        <View style={styles.modalContainer}>
+        <Animated.View
+          style={[
+            styles.modalContainer,
+            { transform: [{ translateX: modalSlideAnim }] },
+          ]}
+        >
           {/* 상단 헤더 */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
@@ -268,14 +321,23 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
               ))}
             </View>
 
-            {/* 달력 그리드 */}
+            {/* 달력 그리드 (좌우 스와이프 및 월 전환 슬라이드 애니메이션) */}
             {isLoading ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="small" color="#dc2626" />
                 <Text style={styles.loadingText}>나이스 학사일정 불러오는 중...</Text>
               </View>
             ) : (
-              <View style={styles.gridWrap}>
+              <Animated.View
+                style={[
+                  styles.gridWrap,
+                  {
+                    opacity: monthFadeAnim,
+                    transform: [{ translateX: monthSlideAnim }],
+                  },
+                ]}
+                {...calendarSwipeResponder.panHandlers}
+              >
                 {calendarCells.map((day, idx) => {
                   if (day === null) {
                     return <View key={`empty-${idx}`} style={styles.dayCell} />;
@@ -354,7 +416,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                     </TouchableOpacity>
                   );
                 })}
-              </View>
+              </Animated.View>
             )}
 
             {/* 이번 달 전체 학사일정 요약 목록 */}
@@ -647,7 +709,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
               </Animated.View>
             </View>
           )}
-        </View>
+        </Animated.View>
       </View>
     </PhoneModal>
   );

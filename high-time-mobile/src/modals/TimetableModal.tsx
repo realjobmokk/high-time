@@ -185,21 +185,35 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
   };
 
   const slideAnim = useRef(new Animated.Value(400)).current;
+  const formSheetAnim = useRef(new Animated.Value(320)).current;
 
   useEffect(() => {
     if (visible) {
-      slideAnim.setValue(380);
-      Animated.timing(slideAnim, {
+      slideAnim.setValue(360);
+      Animated.spring(slideAnim, {
         toValue: 0,
-        duration: 240,
+        tension: 95,
+        friction: 13,
         useNativeDriver: Platform.OS !== 'web',
       }).start(() => {
         slideAnim.setValue(0);
       });
     } else {
-      slideAnim.setValue(380);
+      slideAnim.setValue(360);
     }
   }, [visible]);
+
+  useEffect(() => {
+    if (isFormOpen) {
+      formSheetAnim.setValue(300);
+      Animated.spring(formSheetAnim, {
+        toValue: 0,
+        tension: 105,
+        friction: 13,
+        useNativeDriver: Platform.OS !== 'web',
+      }).start();
+    }
+  }, [isFormOpen]);
 
   return (
     <PhoneModal visible={visible} animationType="none" transparent>
@@ -317,10 +331,15 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
           </View>
         </ScrollView>
 
-        {/* 수업 추가 / 수정 바텀시트 모달 */}
+        {/* 수업 추가 / 수정 바텀시트 모달 (스프링 슬라이드 업 애니메이션) */}
         <PhoneModal visible={isFormOpen} animationType="fade" transparent>
           <View style={styles.formOverlay}>
-            <View style={styles.formSheet}>
+            <Animated.View
+              style={[
+                styles.formSheet,
+                { transform: [{ translateY: formSheetAnim }] },
+              ]}
+            >
               <View style={styles.formHeader}>
                 <Text style={styles.formTitle}>
                   {editingId ? '수업 수정 / 삭제' : '새 수업 직접 추가'}
@@ -451,7 +470,7 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
                   </Text>
                 </TouchableOpacity>
               </View>
-            </View>
+            </Animated.View>
           </View>
         </PhoneModal>
       </SafeAreaView>
