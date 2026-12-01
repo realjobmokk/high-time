@@ -254,7 +254,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 styles.statusDot,
                 {
                   backgroundColor:
-                    !isWeekend && (activeBlock || nextBlock) ? COLORS.accent : COLORS.success,
+                    !isWeekend && (activeBlock || nextBlock) ? COLORS.accent : '#9ca3af',
                 },
               ]}
             />
