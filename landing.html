@@ -893,6 +893,31 @@
       color: var(--muted);
     }
 
+    .demo-major-tab {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.08);
+      color: #a1a1a6;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .demo-major-tab:hover {
+      color: #f5f5f7;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .demo-major-tab.active {
+      font-weight: 700;
+      background: #d95b43;
+      border-color: #d95b43;
+      color: #ffffff;
+    }
+
     .stage-dots {
       display: flex;
       align-items: center;
@@ -1313,25 +1338,25 @@
 
               <!-- Scene 2: 전국 전공 -->
               <div class="stage-scene" data-scene-panel="2">
-                <div class="demo-float-1" style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <span style="font-size:12px; font-weight:700; padding:6px 12px; border-radius:99px; background:#d95b43; color:#fff;">컴퓨터·IT</span>
-                  <span style="font-size:12px; font-weight:600; padding:6px 12px; border-radius:99px; background:rgba(255,255,255,0.08); color:#a1a1a6;">의약학·바이오</span>
-                  <span style="font-size:12px; font-weight:600; padding:6px 12px; border-radius:99px; background:rgba(255,255,255,0.08); color:#a1a1a6;">경영·경제</span>
-                  <span style="font-size:12px; font-weight:600; padding:6px 12px; border-radius:99px; background:rgba(255,255,255,0.08); color:#a1a1a6;">자연·공학</span>
+                <div class="demo-float-1" style="display:flex; gap:8px; flex-wrap:wrap;" id="demo-major-tabs">
+                  <button type="button" class="demo-major-tab active" data-major="0">컴퓨터·IT</button>
+                  <button type="button" class="demo-major-tab" data-major="1">의약학·바이오</button>
+                  <button type="button" class="demo-major-tab" data-major="2">경영·경제</button>
+                  <button type="button" class="demo-major-tab" data-major="3">자연·공학</button>
                 </div>
 
-                <div class="demo-card demo-float-2">
+                <div class="demo-card demo-float-2" id="demo-major-card">
                   <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
-                    <span class="demo-badge">세특/탐구주제</span>
-                    <span style="font-size:11px; color:#6d746a;">서울과학고 · 고2</span>
+                    <span class="demo-badge" id="demo-major-tag">세특/탐구주제</span>
+                    <span style="font-size:11px; color:#6d746a;" id="demo-major-meta">서울과학고 · 고2</span>
                   </div>
-                  <strong style="font-size:15px; display:block; margin-bottom:6px;">확률과 통계 × 인공지능 세특 주제 추천 (베이즈 정리)</strong>
-                  <p style="font-size:12px; color:#4f544d; line-height:1.55;">
+                  <strong style="font-size:15px; display:block; margin-bottom:6px;" id="demo-major-title">확률과 통계 × 인공지능 세특 주제 추천 (베이즈 정리)</strong>
+                  <p style="font-size:12px; color:#4f544d; line-height:1.55;" id="demo-major-body">
                     조건부 확률을 스팸 필터링·의료 AI 진단에 엮어 파이썬 시뮬레이션까지 돌려봤더니 세특 반응이 최고였어요.
                   </p>
                   <div style="margin-top:10px; display:flex; justify-content:space-between; font-size:11px; color:#b64832; font-weight:700;">
-                    <span>좋아요 28 · 댓글 2</span>
-                    <span>1:1 채팅</span>
+                    <span id="demo-major-stats">좋아요 28 · 댓글 2</span>
+                    <span id="demo-major-chat">1:1 채팅</span>
                   </div>
                 </div>
               </div>
@@ -1596,6 +1621,70 @@
     dots.forEach((dot, idx) => {
       dot.addEventListener('click', () => {
         setScene(idx);
+        if (isShowcaseInView) scheduleNextScene();
+      });
+    });
+
+    // Scene 03 전국 전공 탭 클릭 전환 (컴퓨터·IT / 의약학·바이오 / 경영·경제 / 자연·공학)
+    const demoMajorPosts = [
+      {
+        tag: '세특/탐구주제',
+        meta: '서울과학고 · 고2',
+        title: '확률과 통계 × 인공지능 세특 주제 추천 (베이즈 정리)',
+        body: '조건부 확률을 스팸 필터링·의료 AI 진단에 엮어 파이썬 시뮬레이션까지 돌려봤더니 세특 반응이 최고였어요.',
+        stats: '좋아요 28 · 댓글 2',
+        chat: '1:1 채팅',
+      },
+      {
+        tag: '추천도서/논문',
+        meta: '부산국제고 · 고3',
+        title: '생명과학 I 신경계 단원 연계해서 읽기 좋은 도서 공유해요',
+        body: '유전자 가위(CRISPR)와 알츠하이머 치료제 관련해서 세특 쓸 때 《유전자 지배 사회》랑 KCI 논문 2편 요약해서 발표했어요.',
+        stats: '좋아요 19 · 댓글 1',
+        chat: '1:1 채팅',
+      },
+      {
+        tag: '동아리/대회',
+        meta: '인천하늘고 · 고2',
+        title: '경제 동아리에서 학교 매점 수요·공급 설문조사 프로젝트 해본 후기',
+        body: '우리 학교 학생 120명 대상으로 매점 가격 탄력성 설문을 돌리고 그래프로 분석해봤는데 면접에서 정말 좋아하셨어요.',
+        stats: '좋아요 15 · 댓글 0',
+        chat: '1:1 채팅',
+      },
+      {
+        tag: '진로/학과질문',
+        meta: '대구경신고 · 고2 · 익명',
+        title: '기계공학 vs 전기전자공학 선택 과목(물리II, 기하) 고민 중입니다',
+        body: '3학년 선택과목 정하는데 물리학 II는 무조건 들을 거고 기하랑 미적분 중에 내신 부담 때문에 조금 고민되네요.',
+        stats: '좋아요 11 · 댓글 1',
+        chat: '익명 글',
+      },
+    ];
+    const majorTabs = Array.from(document.querySelectorAll('.demo-major-tab'));
+    const majorCard = document.getElementById('demo-major-card');
+    majorTabs.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        const item = demoMajorPosts[idx];
+        if (!item) return;
+        majorTabs.forEach((b, i) => b.classList.toggle('active', i === idx));
+        const tagEl = document.getElementById('demo-major-tag');
+        const metaEl = document.getElementById('demo-major-meta');
+        const titleEl = document.getElementById('demo-major-title');
+        const bodyEl = document.getElementById('demo-major-body');
+        const statsEl = document.getElementById('demo-major-stats');
+        const chatEl = document.getElementById('demo-major-chat');
+        if (tagEl) tagEl.textContent = item.tag;
+        if (metaEl) metaEl.textContent = item.meta;
+        if (titleEl) titleEl.textContent = item.title;
+        if (bodyEl) bodyEl.textContent = item.body;
+        if (statsEl) statsEl.textContent = item.stats;
+        if (chatEl) chatEl.textContent = item.chat;
+        if (majorCard) {
+          majorCard.style.animation = 'none';
+          majorCard.offsetHeight;
+          majorCard.style.animation = 'floatSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1) both';
+        }
+        remainingMs = SCENE_DURATION;
         if (isShowcaseInView) scheduleNextScene();
       });
     });
