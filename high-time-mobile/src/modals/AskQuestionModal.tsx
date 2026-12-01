@@ -151,12 +151,19 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.modalContainer}>
-          {/* 헤더 (이모지 포함) */}
+          {/* 헤더 (깔끔한 단색 아이콘 포함) */}
           <View style={styles.header}>
             <View>
-              <Text style={styles.headerTitle}>
-                {mode === 'direct' ? '💬 입시 질문 쓰기' : '🎓 입시 컨설팅 신청'}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <Ionicons
+                  name={mode === 'direct' ? 'help-circle-outline' : 'school-outline'}
+                  size={20}
+                  color={COLORS.accent}
+                />
+                <Text style={styles.headerTitle}>
+                  {mode === 'direct' ? '입시 질문 쓰기' : '입시 컨설팅 신청'}
+                </Text>
+              </View>
               <Text style={styles.headerSub} numberOfLines={1}>
                 {mode === 'direct' ? '입시 질문 게시판' : '맞춤형 전형 · 생기부 상담'}
               </Text>
