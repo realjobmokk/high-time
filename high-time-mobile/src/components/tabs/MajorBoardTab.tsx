@@ -334,10 +334,12 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
               <TouchableOpacity
                 key={tag}
                 style={{
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 99,
-                  backgroundColor: isActive ? COLORS.accent : COLORS.sageCard,
+                  paddingHorizontal: 13,
+                  paddingVertical: 7,
+                  borderRadius: 999,
+                  backgroundColor: isActive ? COLORS.accent : COLORS.surface,
+                  borderWidth: 1,
+                  borderColor: isActive ? COLORS.accent : COLORS.border,
                 }}
                 onPress={() => setSelectedTag(tag)}
                 activeOpacity={0.75}
@@ -345,8 +347,8 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
                 <Text
                   style={{
                     fontSize: 12,
-                    fontWeight: '700',
-                    color: isActive ? '#ffffff' : COLORS.muted,
+                    fontWeight: isActive ? '700' : '600',
+                    color: isActive ? '#ffffff' : COLORS.ink,
                   }}
                 >
                   {tag}
