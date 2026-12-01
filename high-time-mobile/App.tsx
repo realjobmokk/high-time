@@ -475,13 +475,14 @@ export default function App() {
   const getSeenCommentStorageKey = (userKey: string) =>
     `hightime_seen_comment_notis_${userKey}`;
 
-  // 사용자별 저장(스크랩)한 게시글 ID 영구 저장/조회
+  // 사용자별 저장(스크랩) / 좋아요 게시글 ID 영구 저장/조회
   const getMyScrapsStorageKey = (userKey: string) => `hightime_my_scraps_${userKey}`;
+  const getMyLikesStorageKey = (userKey: string) => `hightime_my_likes_${userKey}`;
 
-  const loadMyScrapIds = (userKey: string): Set<string> => {
+  const loadStoredIdSet = (storageKey: string): Set<string> => {
     try {
-      if (typeof localStorage !== 'undefined' && userKey) {
-        const raw = localStorage.getItem(getMyScrapsStorageKey(userKey));
+      if (typeof localStorage !== 'undefined' && storageKey) {
+        const raw = localStorage.getItem(storageKey);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) return new Set(parsed.map(String));
@@ -491,15 +492,29 @@ export default function App() {
     return new Set();
   };
 
-  const toggleMyScrapIdStorage = (userKey: string, postId: string, nextScrapped: boolean) => {
+  const toggleStoredId = (storageKey: string, postId: string, shouldAdd: boolean) => {
     try {
-      if (typeof localStorage !== 'undefined' && userKey && postId) {
-        const ids = loadMyScrapIds(userKey);
-        if (nextScrapped) ids.add(postId);
+      if (typeof localStorage !== 'undefined' && storageKey && postId) {
+        const ids = loadStoredIdSet(storageKey);
+        if (shouldAdd) ids.add(postId);
         else ids.delete(postId);
-        localStorage.setItem(getMyScrapsStorageKey(userKey), JSON.stringify(Array.from(ids)));
+        localStorage.setItem(storageKey, JSON.stringify(Array.from(ids)));
       }
     } catch {}
+  };
+
+  const loadMyScrapIds = (userKey: string): Set<string> =>
+    userKey ? loadStoredIdSet(getMyScrapsStorageKey(userKey)) : new Set();
+
+  const loadMyLikeIds = (userKey: string): Set<string> =>
+    userKey ? loadStoredIdSet(getMyLikesStorageKey(userKey)) : new Set();
+
+  const toggleMyScrapIdStorage = (userKey: string, postId: string, nextScrapped: boolean) => {
+    if (userKey) toggleStoredId(getMyScrapsStorageKey(userKey), postId, nextScrapped);
+  };
+
+  const toggleMyLikeIdStorage = (userKey: string, postId: string, nextLiked: boolean) => {
+    if (userKey) toggleStoredId(getMyLikesStorageKey(userKey), postId, nextLiked);
   };
 
   const loadSeenCommentIds = (userKey: string): Set<string> => {
@@ -637,10 +652,12 @@ export default function App() {
     if (!dbMajorRaw) return;
     const myPostIds = loadMyPostIds(myChatKey);
     const myScrapIds = loadMyScrapIds(myChatKey);
+    const myLikeIds = loadMyLikeIds(myChatKey);
     const dbMajor = dbMajorRaw.map((post) => ({
       ...post,
       isMine: myPostIds.has(post.id) ? true : post.isMine,
       isScrappedByUser: myScrapIds.has(post.id),
+      isLikedByUser: myLikeIds.has(post.id),
     }));
     setMajorPosts(dbMajor);
 
@@ -705,9 +722,12 @@ export default function App() {
 
     const markMySchoolPosts = (posts: SchoolPost[]) => {
       const myPostIds = loadMyPostIds(myChatKey);
-      return posts.map((post) =>
-        myPostIds.has(post.id) ? { ...post, isMine: true } : post
-      );
+      const myLikeIds = loadMyLikeIds(myChatKey);
+      return posts.map((post) => ({
+        ...post,
+        isMine: myPostIds.has(post.id) ? true : post.isMine,
+        isLikedByUser: myLikeIds.has(post.id),
+      }));
     };
 
     const refreshSchoolPosts = async () => {
@@ -1009,6 +1029,7 @@ export default function App() {
         const nextLiked = !post.isLikedByUser;
         const nextLikes = Math.max(0, post.likes + (nextLiked ? 1 : -1));
         if (!isPreviewMode) {
+          toggleMyLikeIdStorage(myChatKey, postId, nextLiked);
           updateSchoolPostInteractionInDb(
             postId,
             nextLikes,
@@ -1126,18 +1147,22 @@ export default function App() {
     });
   };
 
-  /** 좋아요 토글 */
+  /** 좋아요 토글 (로컬 영구 저장 + DB 동기화) */
   const handleToggleLike = (postId: string) => {
     setMajorPosts((prev) =>
       prev.map((post) => {
         if (post.id !== postId) return post;
-        const liked = post.isLikedByUser;
-        const nextLikes = liked ? post.likes - 1 : post.likes + 1;
-        if (!isPreviewMode) updateMajorPostInDb(postId, { likes: nextLikes });
+        const liked = Boolean(post.isLikedByUser);
+        const nextLiked = !liked;
+        const nextLikes = Math.max(0, post.likes + (liked ? -1 : 1));
+        if (!isPreviewMode) {
+          toggleMyLikeIdStorage(myChatKey, postId, nextLiked);
+          updateMajorPostInDb(postId, { likes: nextLikes });
+        }
         return {
           ...post,
           likes: nextLikes,
-          isLikedByUser: !liked,
+          isLikedByUser: nextLiked,
         };
       })
     );
