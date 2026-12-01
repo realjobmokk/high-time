@@ -170,24 +170,34 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
 
   const pendingMonthDirRef = useRef<1 | -1 | 0>(0);
 
+  // 월 전환 애니메이션: 어떤 경우에도 최종 위치(0)/불투명도(1)로 복귀하도록 보장
+  const resetMonthAnim = () => {
+    monthSlideAnim.stopAnimation();
+    monthFadeAnim.stopAnimation();
+    monthSlideAnim.setValue(0);
+    monthFadeAnim.setValue(1);
+  };
+
   const runMonthEnterAnim = (dir: 1 | -1) => {
-    monthSlideAnim.setValue(dir * 28);
-    monthFadeAnim.setValue(0.35);
-    requestAnimationFrame(() => {
-      Animated.parallel([
-        Animated.timing(monthSlideAnim, {
-          toValue: 0,
-          duration: 220,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        Animated.timing(monthFadeAnim, {
-          toValue: 1,
-          duration: 180,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-      ]).start();
-    });
+    monthSlideAnim.stopAnimation();
+    monthFadeAnim.stopAnimation();
+    monthSlideAnim.setValue(dir * 20);
+    monthFadeAnim.setValue(0.5);
+    Animated.parallel([
+      Animated.timing(monthSlideAnim, {
+        toValue: 0,
+        duration: 200,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+      Animated.timing(monthFadeAnim, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: false,
+      }),
+    ]).start(() => resetMonthAnim());
+    // 안전장치: 애니메이션이 중단되어도 달력이 한쪽으로 치우치거나 흐려진 채 남지 않도록 복구
+    setTimeout(resetMonthAnim, 320);
   };
 
   useEffect(() => {
@@ -196,7 +206,11 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
       pendingMonthDirRef.current = 0;
       runMonthEnterAnim(dir);
     }
-  }, [isLoading, viewYear, viewMonth]);
+  }, [isLoading]);
+
+  useEffect(() => {
+    if (!visible) resetMonthAnim();
+  }, [visible]);
 
   const handlePrevMonth = () => {
     pendingMonthDirRef.current = -1;
