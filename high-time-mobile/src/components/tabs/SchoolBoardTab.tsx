@@ -177,13 +177,9 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
                       {post.isAnonymous ? '익명' : post.author} · {post.grade}
                     </Text>
                     <View style={styles.interactionRow}>
-                      <TouchableOpacity
+                      {/* 목록에서는 상태만 표시하고, 게시글 상세에 들어가야 좋아요 가능 */}
+                      <View
                         style={[styles.interactionItem, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}
-                        onPress={(e: any) => {
-                          e?.stopPropagation?.();
-                          onToggleLike(post.id);
-                        }}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
                         <Ionicons
                           name={post.isLikedByUser ? 'heart' : 'heart-outline'}
@@ -198,7 +194,7 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
                         >
                           {post.likes}
                         </Text>
-                      </TouchableOpacity>
+                      </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                         <Ionicons name="chatbubble-outline" size={13} color={COLORS.muted} />
                         <Text style={styles.interactionText}>

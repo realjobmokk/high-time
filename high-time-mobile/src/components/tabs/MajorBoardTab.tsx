@@ -159,15 +159,9 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
                 )}
               </View>
 
+              {/* 목록에서는 개수/상태만 표시하고, 게시글 상세에 들어가야 좋아요·저장 가능 */}
               <View style={styles.metaRow}>
-                <TouchableOpacity
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-                  onPress={(e: any) => {
-                    e?.stopPropagation?.();
-                    onToggleLike(post.id);
-                  }}
-                  activeOpacity={0.7}
-                >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Ionicons
                     name={post.isLikedByUser ? 'heart' : 'heart-outline'}
                     size={14}
@@ -181,19 +175,12 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
                   >
                     {post.likes}
                   </Text>
-                </TouchableOpacity>
+                </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Ionicons name="chatbubble-outline" size={13} color={COLORS.muted} />
                   <Text style={styles.metaText}>{post.commentCount}</Text>
                 </View>
-                <TouchableOpacity
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-                  onPress={(e: any) => {
-                    e?.stopPropagation?.();
-                    onToggleScrap?.(post.id);
-                  }}
-                  activeOpacity={0.7}
-                >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Ionicons
                     name={post.isScrappedByUser ? 'bookmark' : 'bookmark-outline'}
                     size={13}
@@ -207,7 +194,7 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
                   >
                     {post.scraps}
                   </Text>
-                </TouchableOpacity>
+                </View>
               </View>
             </TouchableOpacity>
           );
