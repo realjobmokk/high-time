@@ -432,15 +432,14 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
           </View>
 
           <View style={styles.headerIcons}>
-            {/* AI 사진으로 시간표 자동 등록 버튼 */}
+            {/* 사진으로 시간표 자동 등록 버튼 */}
             <TouchableOpacity
               style={styles.aiPhotoBtn}
               onPress={handlePickTimetableImage}
               disabled={isAiParsing}
               activeOpacity={0.75}
             >
-              <Ionicons name="sparkles-outline" size={14} color="#ffffff" />
-              <Text style={styles.aiPhotoBtnText}>사진 AI 등록</Text>
+              <Text style={styles.aiPhotoBtnText}>사진 자동 등록</Text>
             </TouchableOpacity>
 
             {/* [+] 수업 추가 버튼 */}
@@ -1084,18 +1083,19 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   aiPhotoBtn: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: COLORS.accent,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    justifyContent: 'center',
+    backgroundColor: COLORS.sageButton,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: 999,
   },
   aiPhotoBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#ffffff',
+    color: COLORS.ink,
   },
   aiNoticeBanner: {
     flexDirection: 'row',
