@@ -12,8 +12,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { CurrentUser, School } from '../../types';
+import { CurrentUser, School, MajorPost, SchoolPost } from '../../types';
 import { MAJOR_CATEGORIES } from '../../data/mockData';
+import { PhoneModal } from '../PhoneModal';
 import { COLORS } from '../../theme/colors';
 
 interface ProfileTabProps {
@@ -21,6 +22,10 @@ interface ProfileTabProps {
   currentSchool: School;
   myMajorPostCount: number;
   mySchoolPostCount: number;
+  myMajorPosts?: MajorPost[];
+  mySchoolPosts?: SchoolPost[];
+  scrappedMajorPosts?: MajorPost[];
+  onSelectMajorPost?: (post: MajorPost) => void;
   myCommentCount?: number;
   chatRoomCount?: number;
   onUpdateProfile: (updated: {
@@ -41,6 +46,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   currentSchool,
   myMajorPostCount,
   mySchoolPostCount,
+  myMajorPosts = [],
+  mySchoolPosts = [],
+  scrappedMajorPosts = [],
+  onSelectMajorPost,
   myCommentCount = 0,
   chatRoomCount = 0,
   onUpdateProfile,
@@ -61,6 +70,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   );
   const [phone, setPhone] = useState(currentUser.phone || '010-3849-2910');
   const [savedNotice, setSavedNotice] = useState(false);
+  const [activityModalType, setActivityModalType] = useState<'my' | 'scrap' | null>(null);
   const [galleryPermissionError, setGalleryPermissionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -220,18 +230,26 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </View>
       )}
 
-      {/* 2. 내 활동 요약 */}
+      {/* 2. 내 활동 요약 (클릭 시 작성한 글 / 스크랩한 글 모아보기) */}
       <View style={styles.sectionBlock}>
         <Text style={styles.sectionTitle}>내 활동</Text>
         <View style={styles.statsRow}>
-          <View style={styles.statCard}>
+          <TouchableOpacity
+            style={styles.statCard}
+            onPress={() => setActivityModalType('my')}
+            activeOpacity={0.75}
+          >
             <Text style={styles.statNumber}>{totalMyPosts}</Text>
             <Text style={styles.statLabel}>작성한 글</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{myCommentCount}</Text>
-            <Text style={styles.statLabel}>달린 댓글</Text>
-          </View>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.statCard}
+            onPress={() => setActivityModalType('scrap')}
+            activeOpacity={0.75}
+          >
+            <Text style={styles.statNumber}>{scrappedMajorPosts.length}</Text>
+            <Text style={styles.statLabel}>스크랩</Text>
+          </TouchableOpacity>
           <View style={styles.statCard}>
             <Text style={styles.statNumber}>{chatRoomCount}</Text>
             <Text style={styles.statLabel}>1:1 채팅</Text>
@@ -363,6 +381,171 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
         </TouchableOpacity>
       </View>
+
+      {/* 내가 쓴 글 / 스크랩한 글 모아보기 모달 */}
+      <PhoneModal visible={Boolean(activityModalType)} animationType="fade" transparent>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(34, 39, 34, 0.45)',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: COLORS.bg,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 20,
+              paddingBottom: 28,
+              maxHeight: '76%',
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 14,
+              }}
+            >
+              <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.ink }}>
+                {activityModalType === 'scrap' ? '스크랩한 글' : '내가 작성한 글'}
+              </Text>
+              <TouchableOpacity onPress={() => setActivityModalType(null)}>
+                <Ionicons name="close" size={22} color={COLORS.muted} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {activityModalType === 'scrap' ? (
+                scrappedMajorPosts.length === 0 ? (
+                  <View style={{ alignItems: 'center', paddingVertical: 40, gap: 8 }}>
+                    <Ionicons name="bookmark-outline" size={32} color={COLORS.muted} />
+                    <Text style={{ fontSize: 13, color: COLORS.muted }}>
+                      아직 스크랩한 글이 없습니다.
+                    </Text>
+                  </View>
+                ) : (
+                  scrappedMajorPosts.map((post) => (
+                    <TouchableOpacity
+                      key={post.id}
+                      style={{
+                        backgroundColor: COLORS.surface,
+                        borderRadius: 12,
+                        padding: 14,
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                        marginBottom: 10,
+                      }}
+                      onPress={() => {
+                        setActivityModalType(null);
+                        onSelectMajorPost?.(post);
+                      }}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.accent }}>
+                        {post.majorName} · {post.tag}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 14,
+                          fontWeight: '800',
+                          color: COLORS.ink,
+                          marginTop: 4,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {post.title}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: COLORS.muted, marginTop: 4 }}>
+                        {post.createdAt}
+                      </Text>
+                    </TouchableOpacity>
+                  ))
+                )
+              ) : myMajorPosts.length === 0 && mySchoolPosts.length === 0 ? (
+                <View style={{ alignItems: 'center', paddingVertical: 40, gap: 8 }}>
+                  <Ionicons name="document-text-outline" size={32} color={COLORS.muted} />
+                  <Text style={{ fontSize: 13, color: COLORS.muted }}>
+                    아직 작성한 글이 없습니다.
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  {myMajorPosts.map((post) => (
+                    <TouchableOpacity
+                      key={post.id}
+                      style={{
+                        backgroundColor: COLORS.surface,
+                        borderRadius: 12,
+                        padding: 14,
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                        marginBottom: 10,
+                      }}
+                      onPress={() => {
+                        setActivityModalType(null);
+                        onSelectMajorPost?.(post);
+                      }}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.accent }}>
+                        전공게시판 · {post.majorName}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 14,
+                          fontWeight: '800',
+                          color: COLORS.ink,
+                          marginTop: 4,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {post.title}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: COLORS.muted, marginTop: 4 }}>
+                        {post.createdAt}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                  {mySchoolPosts.map((post) => (
+                    <View
+                      key={post.id}
+                      style={{
+                        backgroundColor: COLORS.surface,
+                        borderRadius: 12,
+                        padding: 14,
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                        marginBottom: 10,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.success }}>
+                        우리학교 · {post.category}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 14,
+                          fontWeight: '800',
+                          color: COLORS.ink,
+                          marginTop: 4,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {post.title}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: COLORS.muted, marginTop: 4 }}>
+                        {post.createdAt}
+                      </Text>
+                    </View>
+                  ))}
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </PhoneModal>
     </ScrollView>
   );
 };

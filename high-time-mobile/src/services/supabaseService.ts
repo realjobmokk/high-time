@@ -145,15 +145,16 @@ export async function insertMajorPostToDb(post: MajorPost): Promise<boolean> {
   return true;
 }
 
-/** 전공게시판 좋아요 및 댓글 DB 업데이트 */
+/** 전공게시판 좋아요 · 스크랩 · 댓글 DB 업데이트 */
 export async function updateMajorPostInDb(
   postId: string,
-  updates: { likes?: number; comments?: PostComment[]; commentCount?: number }
+  updates: { likes?: number; scraps?: number; comments?: PostComment[]; commentCount?: number }
 ): Promise<boolean> {
   if (!supabase) return false;
 
   const payload: Record<string, any> = {};
   if (typeof updates.likes === 'number') payload.likes = updates.likes;
+  if (typeof updates.scraps === 'number') payload.scraps = updates.scraps;
   if (updates.comments !== undefined) payload.comments = updates.comments;
   if (typeof updates.commentCount === 'number') payload.comment_count = updates.commentCount;
 

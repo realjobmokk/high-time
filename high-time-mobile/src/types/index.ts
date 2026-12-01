@@ -79,6 +79,7 @@ export interface MajorPost {
   createdAt: string;
   isMine?: boolean;
   isLikedByUser?: boolean;
+  isScrappedByUser?: boolean;
   comments: PostComment[];
 }
 

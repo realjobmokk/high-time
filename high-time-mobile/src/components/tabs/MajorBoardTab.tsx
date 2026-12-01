@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MajorPost, CurrentUser, School } from '../../types';
-import { MAJOR_CATEGORIES } from '../../data/mockData';
+import { MAJOR_CATEGORIES, POST_TAGS } from '../../data/mockData';
+import { PhoneModal } from '../PhoneModal';
 import { COLORS } from '../../theme/colors';
 
 interface MajorBoardTabProps {
@@ -22,6 +23,7 @@ interface MajorBoardTabProps {
   onDeletePost: (postId: string) => void;
   onOpenWriteModal: () => void;
   onToggleLike: (postId: string) => void;
+  onToggleScrap?: (postId: string) => void;
   onStartDirectChat: (post: MajorPost) => void;
 }
 
@@ -33,28 +35,35 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
   onDeletePost,
   onOpenWriteModal,
   onToggleLike,
+  onToggleScrap,
   onStartDirectChat,
 }) => {
-  // null이면 2열 전공 선택 그리드 화면, 문자열이면 해당 전공 게시글 목록 화면
-  const [activeMajorId, setActiveMajorId] = useState<string | null>(null);
+  // 우리학교 탭과 통일: 진입 즉시 전체 전공 글 표시 + 상단 배너 클릭 시 전공 선택 시트 오픈
+  const [activeMajorId, setActiveMajorId] = useState<string>('all');
+  const [selectedTag, setSelectedTag] = useState<string>('전체');
+  const [sortBy, setSortBy] = useState<'latest' | 'likes'>('latest');
+  const [isMajorSheetOpen, setIsMajorSheetOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
-  const activeMajorObj = MAJOR_CATEGORIES.find((m) => m.id === activeMajorId) || null;
+  const activeMajorObj = MAJOR_CATEGORIES.find((m) => m.id === activeMajorId) || MAJOR_CATEGORIES[0];
 
-  // 검색어가 있거나 전공을 선택한 경우 게시글 필터링
-  const filteredPosts = posts.filter((post) => {
-    const matchMajor =
-      !activeMajorId || activeMajorId === 'all' || post.majorId === activeMajorId;
-    if (!matchMajor) return false;
-    if (!trimmedQuery) return true;
-    return (
-      post.title.toLowerCase().includes(trimmedQuery) ||
-      post.content.toLowerCase().includes(trimmedQuery) ||
-      post.majorName.toLowerCase().includes(trimmedQuery) ||
-      post.tag.toLowerCase().includes(trimmedQuery)
-    );
-  });
+  // 전공 + 태그 + 검색어 필터링 및 정렬
+  const filteredPosts = posts
+    .filter((post) => {
+      const matchMajor = activeMajorId === 'all' || post.majorId === activeMajorId;
+      if (!matchMajor) return false;
+      const matchTag = selectedTag === '전체' || post.tag === selectedTag;
+      if (!matchTag) return false;
+      if (!trimmedQuery) return true;
+      return (
+        post.title.toLowerCase().includes(trimmedQuery) ||
+        post.content.toLowerCase().includes(trimmedQuery) ||
+        post.majorName.toLowerCase().includes(trimmedQuery) ||
+        post.tag.toLowerCase().includes(trimmedQuery)
+      );
+    })
+    .sort((a, b) => (sortBy === 'likes' ? b.likes - a.likes : 0));
 
   const isMyPost = (post: MajorPost) =>
     Boolean(post.isMine) ||
@@ -177,6 +186,28 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
                   <Ionicons name="chatbubble-outline" size={13} color={COLORS.muted} />
                   <Text style={styles.metaText}>{post.commentCount}</Text>
                 </View>
+                <TouchableOpacity
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                  onPress={(e: any) => {
+                    e?.stopPropagation?.();
+                    onToggleScrap?.(post.id);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name={post.isScrappedByUser ? 'bookmark' : 'bookmark-outline'}
+                    size={13}
+                    color={post.isScrappedByUser ? COLORS.accent : COLORS.muted}
+                  />
+                  <Text
+                    style={[
+                      styles.metaText,
+                      post.isScrappedByUser && styles.metaTextLiked,
+                    ]}
+                  >
+                    {post.scraps}
+                  </Text>
+                </TouchableOpacity>
               </View>
             </TouchableOpacity>
           );
@@ -185,18 +216,19 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
     );
   };
 
-  // 1단계: 전공 카드 2열 그리드 화면 (검색어 입력 시 바로 검색 결과 표시)
-  if (!activeMajorId) {
-    const gridCategories = MAJOR_CATEGORIES.filter((c) => c.id !== 'all');
-    return (
-      <View style={styles.container}>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* 검색창 */}
-          <View style={styles.searchBox}>
+  const gridCategories = MAJOR_CATEGORIES.filter((c) => c.id !== 'all');
+
+  // 통합 피드 화면 (우리학교와 동일한 흐름 + 전공 선택 바텀시트)
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* 검색창 + 최신/인기 정렬 토글 */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={[styles.searchBox, { flex: 1 }]}>
             <Ionicons name="search-outline" size={18} color={COLORS.muted} />
             <TextInput
               style={styles.searchInput}
@@ -212,110 +244,89 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
               </TouchableOpacity>
             )}
           </View>
-
-          {trimmedQuery ? (
-            <>
-              <Text style={styles.searchResultLabel}>
-                전체 전공 검색 결과 ({filteredPosts.length}건)
-              </Text>
-              {renderPostList()}
-            </>
-          ) : (
-            <>
-              {/* 전체 글 보기 빠른 카드 */}
-              <TouchableOpacity
-                style={styles.allMajorsBanner}
-                onPress={() => setActiveMajorId('all')}
-                activeOpacity={0.8}
-              >
-                <View style={styles.allMajorsLeft}>
-                  <Ionicons name="sparkles-outline" size={18} color={COLORS.accent} />
-                  <Text style={styles.allMajorsTitle}>전체 글</Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Text style={styles.allMajorsCount}>{posts.length}</Text>
-                  <Ionicons name="chevron-forward" size={15} color={COLORS.muted} />
-                </View>
-              </TouchableOpacity>
-
-              {/* 2열 전공 카드 그리드 */}
-              <View style={styles.majorGrid}>
-                {gridCategories.map((cat, idx) => {
-                  const count = posts.filter((p) => p.majorId === cat.id).length;
-                  const isSage = idx % 4 === 0 || idx % 4 === 3;
-                  return (
-                    <TouchableOpacity
-                      key={cat.id}
-                      style={[
-                        styles.majorGridCard,
-                        isSage ? styles.majorGridCardSage : styles.majorGridCardWhite,
-                      ]}
-                      onPress={() => setActiveMajorId(cat.id)}
-                      activeOpacity={0.8}
-                    >
-                      <View style={styles.majorGridIconWrap}>
-                        <Ionicons
-                          name={cat.icon as any}
-                          size={22}
-                          color={COLORS.ink}
-                        />
-                      </View>
-                      <Text style={styles.majorGridTitle}>{cat.name}</Text>
-                      <Text style={styles.majorGridCount}>게시글 {count}개</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </>
-          )}
-        </ScrollView>
-      </View>
-    );
-  }
-
-  // 2단계: 선택한 전공 게시글 목록 화면 ("← 전공게시판 - 컴퓨터·IT")
-  return (
-    <View style={styles.container}>
-      {/* 상단 선택 전공 헤더 */}
-      <View style={styles.detailTopBar}>
-        <TouchableOpacity
-          style={styles.backToGridBtn}
-          onPress={() => {
-            setActiveMajorId(null);
-            setSearchQuery('');
-          }}
-          activeOpacity={0.75}
-        >
-          <Ionicons name="chevron-back" size={20} color={COLORS.ink} />
-          <Text style={styles.detailTopTitle}>
-            전공게시판 - {activeMajorObj?.name || '전체 전공'}
-          </Text>
-        </TouchableOpacity>
-        <Text style={styles.detailCountText}>{filteredPosts.length}개</Text>
-      </View>
-
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* 해당 전공 내 검색창 */}
-        <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={18} color={COLORS.muted} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder={`${activeMajorObj?.name || '전공'} 내 주제, 키워드 검색`}
-            placeholderTextColor={COLORS.muted}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            returnKeyType="search"
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')} activeOpacity={0.7}>
-              <Ionicons name="close-circle" size={18} color={COLORS.muted} />
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              backgroundColor: sortBy === 'likes' ? '#f6e8e0' : COLORS.sageCard,
+              paddingHorizontal: 10,
+              paddingVertical: 10,
+              borderRadius: 11,
+            }}
+            onPress={() => setSortBy((prev) => (prev === 'latest' ? 'likes' : 'latest'))}
+            activeOpacity={0.75}
+          >
+            <Ionicons
+              name={sortBy === 'likes' ? 'flame' : 'time-outline'}
+              size={14}
+              color={sortBy === 'likes' ? COLORS.accent : COLORS.muted}
+            />
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: sortBy === 'likes' ? COLORS.accent : COLORS.ink,
+              }}
+            >
+              {sortBy === 'likes' ? '인기' : '최신'}
+            </Text>
+          </TouchableOpacity>
         </View>
+
+        {/* 글 분류 태그 가로 칩 */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
+        >
+          {POST_TAGS.map((tag) => {
+            const isActive = selectedTag === tag;
+            return (
+              <TouchableOpacity
+                key={tag}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 99,
+                  backgroundColor: isActive ? COLORS.accent : COLORS.sageCard,
+                }}
+                onPress={() => setSelectedTag(tag)}
+                activeOpacity={0.75}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: isActive ? '#ffffff' : COLORS.muted,
+                  }}
+                >
+                  {tag}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* 전공 선택 배너 (누르면 2열 전공 선택 바텀시트 오픈) */}
+        <TouchableOpacity
+          style={styles.allMajorsBanner}
+          onPress={() => setIsMajorSheetOpen(true)}
+          activeOpacity={0.8}
+        >
+          <View style={styles.allMajorsLeft}>
+            <Ionicons
+              name={(activeMajorObj?.icon || 'sparkles') as any}
+              size={18}
+              color={COLORS.accent}
+            />
+            <Text style={styles.allMajorsTitle}>{activeMajorObj?.name || '전체 전공'}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text style={styles.allMajorsCount}>{filteredPosts.length}</Text>
+            <Ionicons name="chevron-down" size={16} color={COLORS.muted} />
+          </View>
+        </TouchableOpacity>
 
         {renderPostList()}
       </ScrollView>
@@ -331,6 +342,107 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
           <Text style={styles.writeBtnText}>글쓰기</Text>
         </TouchableOpacity>
       </View>
+
+      {/* 전공 선택 바텀시트 모달 */}
+      <PhoneModal visible={isMajorSheetOpen} animationType="fade" transparent>
+        <TouchableOpacity
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(34, 39, 34, 0.45)',
+            justifyContent: 'flex-end',
+          }}
+          activeOpacity={1}
+          onPress={() => setIsMajorSheetOpen(false)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            style={{
+              backgroundColor: COLORS.bg,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 20,
+              paddingBottom: 28,
+              maxHeight: '78%',
+            }}
+          >
+            <View
+              style={{
+                width: 36,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: COLORS.border,
+                alignSelf: 'center',
+                marginBottom: 14,
+              }}
+            />
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 14,
+              }}
+            >
+              <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.ink }}>
+                전공 선택
+              </Text>
+              <TouchableOpacity onPress={() => setIsMajorSheetOpen(false)}>
+                <Ionicons name="close" size={22} color={COLORS.muted} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <TouchableOpacity
+                style={[
+                  styles.allMajorsBanner,
+                  { marginBottom: 12 },
+                  activeMajorId === 'all' && { borderColor: COLORS.accent },
+                ]}
+                onPress={() => {
+                  setActiveMajorId('all');
+                  setIsMajorSheetOpen(false);
+                }}
+                activeOpacity={0.8}
+              >
+                <View style={styles.allMajorsLeft}>
+                  <Ionicons name="sparkles-outline" size={18} color={COLORS.accent} />
+                  <Text style={styles.allMajorsTitle}>전체 전공 글 보기</Text>
+                </View>
+                <Text style={styles.allMajorsCount}>{posts.length}</Text>
+              </TouchableOpacity>
+
+              <View style={styles.majorGrid}>
+                {gridCategories.map((cat, idx) => {
+                  const count = posts.filter((p) => p.majorId === cat.id).length;
+                  const isSage = idx % 4 === 0 || idx % 4 === 3;
+                  const isSelected = activeMajorId === cat.id;
+                  return (
+                    <TouchableOpacity
+                      key={cat.id}
+                      style={[
+                        styles.majorGridCard,
+                        isSage ? styles.majorGridCardSage : styles.majorGridCardWhite,
+                        isSelected && { borderColor: COLORS.accent, borderWidth: 1.5 },
+                      ]}
+                      onPress={() => {
+                        setActiveMajorId(cat.id);
+                        setIsMajorSheetOpen(false);
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <View style={styles.majorGridIconWrap}>
+                        <Ionicons name={cat.icon as any} size={22} color={COLORS.ink} />
+                      </View>
+                      <Text style={styles.majorGridTitle}>{cat.name}</Text>
+                      <Text style={styles.majorGridCount}>{count}개</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </PhoneModal>
     </View>
   );
 };

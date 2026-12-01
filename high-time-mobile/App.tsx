@@ -1120,6 +1120,34 @@ export default function App() {
     }
   };
 
+  /** 스크랩(북마크) 토글 */
+  const handleToggleScrap = (postId: string) => {
+    setMajorPosts((prev) =>
+      prev.map((post) => {
+        if (post.id !== postId) return post;
+        const scrapped = Boolean(post.isScrappedByUser);
+        const nextScraps = Math.max(0, post.scraps + (scrapped ? -1 : 1));
+        if (!isPreviewMode) updateMajorPostInDb(postId, { scraps: nextScraps });
+        return {
+          ...post,
+          scraps: nextScraps,
+          isScrappedByUser: !scrapped,
+        };
+      })
+    );
+    if (selectedPost?.id === postId) {
+      setSelectedPost((prev) => {
+        if (!prev) return null;
+        const scrapped = Boolean(prev.isScrappedByUser);
+        return {
+          ...prev,
+          scraps: Math.max(0, prev.scraps + (scrapped ? -1 : 1)),
+          isScrappedByUser: !scrapped,
+        };
+      });
+    }
+  };
+
   /** 댓글 등록 */
   const handleAddComment = (postId: string, comment: PostComment) => {
     setMajorPosts((prev) =>
@@ -1467,6 +1495,7 @@ export default function App() {
                   onDeletePost={handleDeleteMajorPost}
                   onOpenWriteModal={() => handleOpenWriteModal('major')}
                   onToggleLike={handleToggleLike}
+                  onToggleScrap={handleToggleScrap}
                   onStartDirectChat={handleStartDirectChatFromPost}
                 />
               )}
@@ -1512,27 +1541,32 @@ export default function App() {
             onNavigateBoard={() => setActiveTab('board')}
           />
         );
-      case 'profile':
+      case 'profile': {
+        const myMajorPostsList = majorPosts.filter(
+          (p) =>
+            Boolean(p.isMine) ||
+            (p.author.school === currentSchool.name &&
+              (p.author.nickname === currentUser.name ||
+                (Boolean(currentUser.nickname) &&
+                  p.author.nickname === currentUser.nickname)))
+        );
+        const mySchoolPostsList = schoolPosts.filter(
+          (p) =>
+            Boolean(p.isMine) ||
+            p.author === currentUser.name ||
+            (Boolean(currentUser.nickname) && p.author === currentUser.nickname)
+        );
+        const scrappedMajorPostsList = majorPosts.filter((p) => Boolean(p.isScrappedByUser));
         return (
           <ProfileTab
             currentUser={currentUser}
             currentSchool={currentSchool}
-            myMajorPostCount={
-              majorPosts.filter(
-                (p) =>
-                  p.author.school === currentSchool.name &&
-                  (p.author.nickname === currentUser.name ||
-                    (Boolean(currentUser.nickname) &&
-                      p.author.nickname === currentUser.nickname))
-              ).length
-            }
-            mySchoolPostCount={
-              schoolPosts.filter(
-                (p) =>
-                  p.author === currentUser.name ||
-                  (Boolean(currentUser.nickname) && p.author === currentUser.nickname)
-              ).length
-            }
+            myMajorPostCount={myMajorPostsList.length}
+            mySchoolPostCount={mySchoolPostsList.length}
+            myMajorPosts={myMajorPostsList}
+            mySchoolPosts={mySchoolPostsList}
+            scrappedMajorPosts={scrappedMajorPostsList}
+            onSelectMajorPost={handleSelectPost}
             myCommentCount={majorPosts.reduce((acc, p) => acc + p.commentCount, 0)}
             chatRoomCount={chatRooms.length}
             onUpdateProfile={handleUpdateProfile}
@@ -1544,6 +1578,7 @@ export default function App() {
             onLogout={handleLogout}
           />
         );
+      }
     }
   };
 
@@ -1683,6 +1718,7 @@ export default function App() {
           setSelectedPost(null);
         }}
         onToggleLike={handleToggleLike}
+        onToggleScrap={handleToggleScrap}
         onDeletePost={handleDeleteMajorPost}
         onAddComment={handleAddComment}
         onDeleteComment={handleDeleteComment}

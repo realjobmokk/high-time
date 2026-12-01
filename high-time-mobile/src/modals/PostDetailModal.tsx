@@ -25,6 +25,7 @@ interface PostDetailModalProps {
   currentSchool: School;
   onClose: () => void;
   onToggleLike: (postId: string) => void;
+  onToggleScrap?: (postId: string) => void;
   onDeletePost: (postId: string, skipConfirm?: boolean) => void;
   onAddComment: (postId: string, comment: PostComment) => void;
   onDeleteComment: (postId: string, commentId: string) => void;
@@ -38,6 +39,7 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
   currentSchool,
   onClose,
   onToggleLike,
+  onToggleScrap,
   onDeletePost,
   onAddComment,
   onDeleteComment,
@@ -105,7 +107,7 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
           {/* 상단 바 */}
           <View style={styles.header}>
             <TouchableOpacity onPress={onClose} style={styles.backBtn}>
-              <Ionicons name="arrow-back" size={22} color="#0f172a" />
+              <Ionicons name="arrow-back" size={22} color={COLORS.ink} />
             </TouchableOpacity>
             <View style={styles.headerCenter}>
               <Text style={styles.headerTitle}>{post.majorName}</Text>
@@ -114,12 +116,14 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
             <View style={styles.headerRight}>
               {isPostMine ? (
                 <TouchableOpacity onPress={handleConfirmDeletePost} style={styles.deleteHeaderBtn}>
-                  <Ionicons name="trash-outline" size={18} color="#dc2626" />
+                  <Ionicons name="trash-outline" size={18} color={COLORS.accent} />
+                </TouchableOpacity>
+              ) : !post.author.isAnonymous && post.author.nickname !== '익명' ? (
+                <TouchableOpacity onPress={() => onQuickAsk(post)} style={styles.askHeaderBtn}>
+                  <Ionicons name="chatbubble-ellipses-outline" size={18} color={COLORS.accent} />
                 </TouchableOpacity>
               ) : (
-                <TouchableOpacity onPress={() => onQuickAsk(post)} style={styles.askHeaderBtn}>
-                  <Ionicons name="help-circle-outline" size={18} color="#2563eb" />
-                </TouchableOpacity>
+                <View style={{ width: 26 }} />
               )}
             </View>
           </View>
@@ -164,8 +168,8 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
                   style={styles.directAskBtn}
                   onPress={() => onQuickAsk(post)}
                 >
-                  <Ionicons name="chatbubbles-outline" size={14} color="#2563eb" />
-                  <Text style={styles.directAskText}>1:1 채팅 신청</Text>
+                  <Ionicons name="chatbubbles-outline" size={14} color={COLORS.accent} />
+                  <Text style={styles.directAskText}>1:1 채팅</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -183,7 +187,7 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
                 <Ionicons
                   name={post.isLikedByUser ? 'heart' : 'heart-outline'}
                   size={16}
-                  color={post.isLikedByUser ? '#dc2626' : '#64748b'}
+                  color={post.isLikedByUser ? COLORS.accent : COLORS.muted}
                 />
                 <Text
                   style={[
@@ -196,14 +200,29 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
               </TouchableOpacity>
 
               <View style={styles.reactionItem}>
-                <Ionicons name="chatbubble-outline" size={15} color="#64748b" />
+                <Ionicons name="chatbubble-outline" size={15} color={COLORS.muted} />
                 <Text style={styles.reactionText}>{post.comments?.length || 0}</Text>
               </View>
 
-              <View style={styles.reactionItem}>
-                <Ionicons name="bookmark-outline" size={15} color="#64748b" />
-                <Text style={styles.reactionText}>{post.scraps}</Text>
-              </View>
+              <TouchableOpacity
+                style={[styles.reactionBtn, post.isScrappedByUser && styles.reactionBtnActive]}
+                onPress={() => onToggleScrap?.(post.id)}
+                activeOpacity={0.75}
+              >
+                <Ionicons
+                  name={post.isScrappedByUser ? 'bookmark' : 'bookmark-outline'}
+                  size={15}
+                  color={post.isScrappedByUser ? COLORS.accent : COLORS.muted}
+                />
+                <Text
+                  style={[
+                    styles.reactionText,
+                    post.isScrappedByUser && styles.reactionTextActive,
+                  ]}
+                >
+                  {post.scraps}
+                </Text>
+              </TouchableOpacity>
             </View>
 
             <View style={styles.divider} />
@@ -502,10 +521,10 @@ const styles = StyleSheet.create({
   authorNick: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0f172a',
+    color: COLORS.ink,
   },
   mineBadge: {
-    backgroundColor: '#fee2e2',
+    backgroundColor: '#f6e8e0',
     paddingHorizontal: 5,
     paddingVertical: 1.5,
     borderRadius: 4,
@@ -513,28 +532,28 @@ const styles = StyleSheet.create({
   mineBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#dc2626',
+    color: COLORS.accent,
   },
   authorSub: {
     fontSize: 11,
-    color: '#64748b',
+    color: COLORS.muted,
     marginTop: 2,
   },
   directAskBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#eff6ff',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    backgroundColor: COLORS.sageButton,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
+    borderColor: COLORS.border,
   },
   directAskText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#2563eb',
+    color: COLORS.accent,
   },
   postTitle: {
     fontSize: 19,
