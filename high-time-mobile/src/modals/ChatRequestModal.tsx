@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   container: {
-    backgroundColor: '#faf9f9',
+    backgroundColor: '#fafafa',
     borderRadius: 20,
     padding: 20,
     maxWidth: 440,
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#ebe8e8',
+    borderBottomColor: '#e5e5e7',
     marginBottom: 14,
   },
   headerLeft: {
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   targetBox: {
-    backgroundColor: '#f4f2f2',
+    backgroundColor: '#f3f3f4',
     borderRadius: 12,
     padding: 12,
     marginBottom: 14,
