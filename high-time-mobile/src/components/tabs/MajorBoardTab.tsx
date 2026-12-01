@@ -320,7 +320,9 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
               size={18}
               color={COLORS.accent}
             />
-            <Text style={styles.allMajorsTitle}>{activeMajorObj?.name || '전체 전공'}</Text>
+            <Text style={styles.allMajorsTitle}>
+              {activeMajorId === 'all' ? '전공 선택' : activeMajorObj?.name || '전공 선택'}
+            </Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Text style={styles.allMajorsCount}>{filteredPosts.length}</Text>
