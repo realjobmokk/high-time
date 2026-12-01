@@ -39,6 +39,7 @@ interface HomeTabProps {
   customTimetable: CustomTimetableBlock[];
   onAddOrUpdateTimetableBlock: (block: CustomTimetableBlock) => void;
   onDeleteTimetableBlock: (blockId: string) => void;
+  onReplaceTimetableBlocks: (blocks: CustomTimetableBlock[]) => void;
   onNavigateTab: (tab: 'board' | 'major' | 'school' | 'home' | 'counseling' | 'chat' | 'profile') => void;
   onOpenWriteModal: (targetBoard: 'major' | 'school') => void;
   onSelectPost: (post: MajorPost) => void;
@@ -56,6 +57,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   customTimetable,
   onAddOrUpdateTimetableBlock,
   onDeleteTimetableBlock,
+  onReplaceTimetableBlocks,
   onNavigateTab,
   onOpenWriteModal,
   onSelectPost,
@@ -529,6 +531,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         onClose={() => setIsTimetableModalOpen(false)}
         onAddOrUpdateBlock={onAddOrUpdateTimetableBlock}
         onDeleteBlock={onDeleteTimetableBlock}
+        onReplaceBlocks={onReplaceTimetableBlocks}
       />
 
       {/* 학사일정 달력 모달 */}

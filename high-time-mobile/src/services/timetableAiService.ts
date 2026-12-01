@@ -1,0 +1,188 @@
+// =============================================================================
+// HighTime - 시간표 사진 AI 자동 인식 서비스 (Gemini Vision 연동)
+// - 1순위: Supabase Edge Function('parse-timetable') 호출 (배포 시 API 키 보안 유지)
+// - 2순위: EXPO_PUBLIC_GEMINI_API_KEY가 설정된 경우 Gemini REST API 직접 호출
+// =============================================================================
+
+import { CustomTimetableBlock, WeekdayKey } from '../types';
+import { supabase } from './supabaseService';
+
+export interface ParsedTimetableItem {
+  day: WeekdayKey;
+  period: number; // 1 ~ 10교시
+  subject: string;
+  room?: string;
+}
+
+const VALID_DAYS = new Set<WeekdayKey>(['월', '화', '수', '목', '금']);
+
+const TIMETABLE_PROMPT = `당신은 한국 고등학교 주간 시간표 이미지를 정확하게 판독하는 AI입니다.
+첨부된 시간표 이미지에서 월요일~금요일(월, 화, 수, 목, 금)과 1교시~10교시까지의 수업 과목명 및 강의실(표시된 경우)을 모두 추출하세요.
+
+규칙:
+1. day는 반드시 "월", "화", "수", "목", "금" 중 하나여야 합니다.
+2. period는 1부터 10 사이의 정수(교시 번호)여야 합니다.
+3. 빈 칸, 점심시간, 공강은 제외하고 실제 수업이 있는 칸만 포함하세요.
+4. subject에는 과목명을 간결하고 정확하게 적으세요(예: "문학", "수학Ⅰ", "영어", "통합과학").
+5. 교실/장소 정보가 없으면 room은 빈 문자열("")로 두세요.
+6. 시간표가 아닌 이미지이거나 판독이 불가능하면 items를 빈 배열([])로 반환하세요.`;
+
+/** AI가 반환한 원시 배열을 검증 및 정제 */
+function sanitizeParsedItems(rawItems: any[]): ParsedTimetableItem[] {
+  if (!Array.isArray(rawItems)) return [];
+  const dedup = new Map<string, ParsedTimetableItem>();
+
+  for (const item of rawItems) {
+    const day = String(item?.day || '').trim() as WeekdayKey;
+    const period = Number(item?.period);
+    const subject = String(item?.subject || '').trim();
+    const room = String(item?.room || '').trim();
+
+    if (!VALID_DAYS.has(day)) continue;
+    if (!Number.isInteger(period) || period < 1 || period > 10) continue;
+    if (!subject) continue;
+
+    // 동일 요일·교시 중복 방지
+    dedup.set(`${day}-${period}`, { day, period, subject, room });
+  }
+
+  const dayOrder: Record<WeekdayKey, number> = { 월: 1, 화: 2, 수: 3, 목: 4, 금: 5 };
+  return Array.from(dedup.values()).sort(
+    (a, b) => dayOrder[a.day] - dayOrder[b.day] || a.period - b.period
+  );
+}
+
+/** Gemini REST API 직접 호출 (로컬 테스트/EXPO_PUBLIC_GEMINI_API_KEY 설정 시 사용) */
+async function callGeminiDirect(
+  apiKey: string,
+  imageBase64: string,
+  mimeType: string
+): Promise<ParsedTimetableItem[]> {
+  const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, '');
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+      apiKey
+    )}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: TIMETABLE_PROMPT },
+              {
+                inlineData: {
+                  mimeType: mimeType || 'image/jpeg',
+                  data: cleanBase64,
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              items: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    day: { type: 'STRING' },
+                    period: { type: 'INTEGER' },
+                    subject: { type: 'STRING' },
+                    room: { type: 'STRING' },
+                  },
+                  required: ['day', 'period', 'subject'],
+                },
+              },
+            },
+            required: ['items'],
+          },
+        },
+      }),
+    }
+  );
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Gemini API 호출 실패 (${res.status}): ${errText}`);
+  }
+
+  const json = await res.json();
+  const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{"items":[]}';
+  const parsed = JSON.parse(rawText);
+  return sanitizeParsedItems(parsed?.items || []);
+}
+
+/** 시간표 이미지를 AI로 분석해 요일·교시·과목 목록 반환 */
+export async function parseTimetableImageWithAi(
+  imageBase64: string,
+  mimeType = 'image/jpeg'
+): Promise<ParsedTimetableItem[]> {
+  const publicGeminiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim();
+
+  // 1) Supabase Edge Function 우선 시도
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.functions.invoke('parse-timetable', {
+        body: { imageBase64, mimeType },
+      });
+      if (!error && data && Array.isArray(data.items)) {
+        return sanitizeParsedItems(data.items);
+      }
+      if (error && !publicGeminiKey) {
+        throw new Error(
+          error.message ||
+            'Supabase Edge Function(parse-timetable)이 배포되지 않았거나 GEMINI_API_KEY가 설정되지 않았습니다.'
+        );
+      }
+    } catch (fnErr: any) {
+      if (!publicGeminiKey) {
+        throw new Error(
+          fnErr?.message ||
+            'AI 시간표 분석 서버에 연결할 수 없습니다. Supabase Edge Function(parse-timetable) 또는 EXPO_PUBLIC_GEMINI_API_KEY를 설정해 주세요.'
+        );
+      }
+    }
+  }
+
+  // 2) 로컬/환경변수 Gemini API 키 직접 호출 (개발·테스트용)
+  if (publicGeminiKey) {
+    return callGeminiDirect(publicGeminiKey, imageBase64, mimeType);
+  }
+
+  throw new Error(
+    'Gemini API 키가 설정되지 않았습니다. Supabase Edge Function(GEMINI_API_KEY)을 배포하거나 .env에 EXPO_PUBLIC_GEMINI_API_KEY를 추가해 주세요.'
+  );
+}
+
+/** 파싱된 시간표 항목을 HighTime 시간표 블록(CustomTimetableBlock) 배열로 변환 */
+export function convertParsedItemsToBlocks(
+  items: ParsedTimetableItem[],
+  palette: string[]
+): CustomTimetableBlock[] {
+  const colorBySubject = new Map<string, string>();
+  let colorIdx = 0;
+
+  return items.map((item, idx) => {
+    const key = item.subject.trim();
+    if (!colorBySubject.has(key)) {
+      colorBySubject.set(key, palette[colorIdx % palette.length]);
+      colorIdx += 1;
+    }
+    const hourKey = item.period + 8; // 1교시 -> hourKey 9
+    return {
+      id: `ai-tt-${Date.now()}-${idx}-${item.day}-${item.period}`,
+      day: item.day,
+      startHour: hourKey,
+      endHour: hourKey + 1,
+      subject: key,
+      room: item.room?.trim() || '',
+      color: colorBySubject.get(key) || palette[0],
+    };
+  });
+}

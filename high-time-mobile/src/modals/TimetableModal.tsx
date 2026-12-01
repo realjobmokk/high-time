@@ -20,11 +20,18 @@ import {
   Animated,
   Easing,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { PhoneModal } from '../components/PhoneModal';
 import { CustomTimetableBlock, WeekdayKey } from '../types';
 import { COLORS } from '../theme/colors';
+import {
+  parseTimetableImageWithAi,
+  convertParsedItemsToBlocks,
+  ParsedTimetableItem,
+} from '../services/timetableAiService';
 
 interface TimetableModalProps {
   visible: boolean;
@@ -32,6 +39,7 @@ interface TimetableModalProps {
   onClose: () => void;
   onAddOrUpdateBlock: (block: CustomTimetableBlock) => void;
   onDeleteBlock: (blockId: string) => void;
+  onReplaceBlocks?: (blocks: CustomTimetableBlock[]) => void;
 }
 
 const DAYS: WeekdayKey[] = ['월', '화', '수', '목', '금'];
@@ -104,6 +112,7 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
   onClose,
   onAddOrUpdateBlock,
   onDeleteBlock,
+  onReplaceBlocks,
 }) => {
   // 수업 추가/수정 폼 모달 상태
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -114,6 +123,122 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
   const [subject, setSubject] = useState<string>('');
   const [room, setRoom] = useState<string>('');
   const [color, setColor] = useState<string>(BLOCK_COLORS[0]);
+
+  // AI 사진 시간표 인식 상태
+  const [isAiParsing, setIsAiParsing] = useState(false);
+  const [aiPreviewItems, setAiPreviewItems] = useState<ParsedTimetableItem[] | null>(null);
+
+  // 갤러리에서 시간표 사진 선택 후 Gemini AI 분석 실행
+  const handlePickTimetableImage = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('권한 필요', '시간표 사진을 불러오려면 사진 라이브러리 접근 권한이 필요합니다.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.75,
+        base64: true,
+      });
+
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+
+      let base64Data = asset.base64 || '';
+      const mimeType = asset.mimeType || 'image/jpeg';
+
+      // 웹 등 일부 환경에서 asset.base64가 비어 있는 경우 data URI 또는 Blob에서 추출
+      if (!base64Data && asset.uri) {
+        if (asset.uri.startsWith('data:')) {
+          base64Data = asset.uri.split(',')[1] || '';
+        } else {
+          const resp = await fetch(asset.uri);
+          const blob = await resp.blob();
+          base64Data = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const out = typeof reader.result === 'string' ? reader.result : '';
+              resolve(out.split(',')[1] || '');
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+        }
+      }
+
+      if (!base64Data) {
+        Alert.alert('오류', '선택한 이미지 데이터를 읽을 수 없습니다.');
+        return;
+      }
+
+      setIsAiParsing(true);
+      const parsedItems = await parseTimetableImageWithAi(base64Data, mimeType);
+
+      if (parsedItems.length === 0) {
+        Alert.alert(
+          '인식된 수업 없음',
+          '사진에서 시간표 격자나 과목을 찾지 못했습니다. 글자가 선명하게 나온 시간표 사진으로 다시 시도해 주세요.'
+        );
+        return;
+      }
+
+      setAiPreviewItems(parsedItems);
+    } catch (err: any) {
+      Alert.alert(
+        'AI 시간표 분석 안내',
+        err?.message || '시간표 사진을 분석하는 중 오류가 발생했습니다.'
+      );
+    } finally {
+      setIsAiParsing(false);
+    }
+  };
+
+  // AI 미리보기 목록에서 과목명 수정
+  const handleUpdateAiItemSubject = (index: number, nextSubject: string) => {
+    setAiPreviewItems((prev) =>
+      prev ? prev.map((item, idx) => (idx === index ? { ...item, subject: nextSubject } : item)) : prev
+    );
+  };
+
+  // AI 미리보기 목록에서 특정 항목 제외
+  const handleRemoveAiItem = (index: number) => {
+    setAiPreviewItems((prev) =>
+      prev ? prev.filter((_, idx) => idx !== index) : prev
+    );
+  };
+
+  // AI 인식 시간표 최종 반영 (덮어쓰기 또는 기존 시간표 빈 칸에 추가)
+  const handleApplyAiTimetable = (mode: 'replace' | 'merge') => {
+    if (!aiPreviewItems || aiPreviewItems.length === 0) {
+      setAiPreviewItems(null);
+      return;
+    }
+
+    const validItems = aiPreviewItems.filter((item) => item.subject.trim().length > 0);
+    const newBlocks = convertParsedItemsToBlocks(validItems, BLOCK_COLORS);
+
+    if (mode === 'replace') {
+      if (onReplaceBlocks) {
+        onReplaceBlocks(newBlocks);
+      } else {
+        newBlocks.forEach((b) => onAddOrUpdateBlock(b));
+      }
+    } else {
+      const occupied = new Set(blocks.map((b) => `${b.day}-${b.startHour}`));
+      const toAdd = newBlocks.filter((b) => !occupied.has(`${b.day}-${b.startHour}`));
+      if (onReplaceBlocks) {
+        onReplaceBlocks([...blocks, ...toAdd]);
+      } else {
+        toAdd.forEach((b) => onAddOrUpdateBlock(b));
+      }
+    }
+
+    setAiPreviewItems(null);
+    Alert.alert('완료', `${newBlocks.length}개의 수업이 시간표에 반영되었습니다.`);
+  };
 
   // 빈 셀이나 [+] 버튼을 눌러 새 수업 추가 창 열기
   const handleOpenNewForm = (defaultDay: WeekdayKey = '월', defaultStart = 9) => {
@@ -252,6 +377,17 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
           </View>
 
           <View style={styles.headerIcons}>
+            {/* AI 사진으로 시간표 자동 등록 버튼 */}
+            <TouchableOpacity
+              style={styles.aiPhotoBtn}
+              onPress={handlePickTimetableImage}
+              disabled={isAiParsing}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="sparkles-outline" size={14} color="#ffffff" />
+              <Text style={styles.aiPhotoBtnText}>사진 AI 등록</Text>
+            </TouchableOpacity>
+
             {/* [+] 수업 추가 버튼 */}
             <TouchableOpacity
               style={styles.iconBtn}
@@ -493,6 +629,85 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
                 </TouchableOpacity>
               </View>
             </Animated.View>
+          </View>
+        </PhoneModal>
+
+        {/* AI 사진 분석 중 로딩 오버레이 */}
+        {isAiParsing && (
+          <View style={styles.aiLoadingOverlay}>
+            <View style={styles.aiLoadingCard}>
+              <ActivityIndicator size="large" color={COLORS.accent} />
+              <Text style={styles.aiLoadingTitle}>AI가 시간표를 분석하고 있어요</Text>
+              <Text style={styles.aiLoadingDesc}>
+                요일과 교시별 과목을 자동으로 추출 중입니다...
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* AI 인식 결과 확인 및 수정 모달 */}
+        <PhoneModal
+          visible={aiPreviewItems !== null}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setAiPreviewItems(null)}
+        >
+          <View style={styles.aiPreviewOverlay}>
+            <View style={styles.aiPreviewCard}>
+              <View style={styles.aiPreviewHeader}>
+                <View style={styles.aiPreviewTitleRow}>
+                  <Ionicons name="sparkles" size={18} color={COLORS.accent} />
+                  <Text style={styles.aiPreviewTitle}>
+                    AI 인식 시간표 ({aiPreviewItems?.length || 0}건)
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setAiPreviewItems(null)}>
+                  <Ionicons name="close" size={22} color="#64748b" />
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.aiPreviewSub}>
+                잘못 인식된 과목명은 직접 수정하거나 삭제한 뒤 반영하세요.
+              </Text>
+
+              <ScrollView style={styles.aiPreviewList} showsVerticalScrollIndicator={false}>
+                {(aiPreviewItems || []).map((item, idx) => (
+                  <View key={`${item.day}-${item.period}-${idx}`} style={styles.aiPreviewRow}>
+                    <View style={styles.aiPreviewBadge}>
+                      <Text style={styles.aiPreviewBadgeText}>
+                        {item.day} {item.period}교시
+                      </Text>
+                    </View>
+                    <TextInput
+                      style={styles.aiPreviewInput}
+                      value={item.subject}
+                      onChangeText={(txt) => handleUpdateAiItemSubject(idx, txt)}
+                      placeholder="과목명"
+                    />
+                    <TouchableOpacity
+                      style={styles.aiPreviewRemoveBtn}
+                      onPress={() => handleRemoveAiItem(idx)}
+                    >
+                      <Ionicons name="trash-outline" size={16} color="#94a3b8" />
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </ScrollView>
+
+              <View style={styles.aiPreviewActions}>
+                <TouchableOpacity
+                  style={styles.aiMergeBtn}
+                  onPress={() => handleApplyAiTimetable('merge')}
+                >
+                  <Text style={styles.aiMergeBtnText}>빈 칸에만 추가</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.aiReplaceBtn}
+                  onPress={() => handleApplyAiTimetable('replace')}
+                >
+                  <Text style={styles.aiReplaceBtnText}>전체 덮어쓰기</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
           </View>
         </PhoneModal>
       </SafeAreaView>
@@ -790,6 +1005,158 @@ const styles = StyleSheet.create({
   },
   saveBtnText: {
     fontSize: 14,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  aiPhotoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  aiPhotoBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  aiLoadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  aiLoadingCard: {
+    width: '100%',
+    maxWidth: 300,
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+    gap: 10,
+  },
+  aiLoadingTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.ink,
+    marginTop: 4,
+  },
+  aiLoadingDesc: {
+    fontSize: 12,
+    color: COLORS.muted,
+    textAlign: 'center',
+  },
+  aiPreviewOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  aiPreviewCard: {
+    width: '100%',
+    maxHeight: '80%',
+    backgroundColor: COLORS.bg,
+    borderRadius: 18,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  aiPreviewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  aiPreviewTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  aiPreviewTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  aiPreviewSub: {
+    fontSize: 12,
+    color: COLORS.muted,
+    marginBottom: 12,
+  },
+  aiPreviewList: {
+    maxHeight: 320,
+    marginBottom: 14,
+  },
+  aiPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  aiPreviewBadge: {
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    minWidth: 68,
+    alignItems: 'center',
+  },
+  aiPreviewBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  aiPreviewInput: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.ink,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  aiPreviewRemoveBtn: {
+    padding: 6,
+  },
+  aiPreviewActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  aiMergeBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+  },
+  aiMergeBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  aiReplaceBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+  },
+  aiReplaceBtnText: {
+    fontSize: 13,
     fontWeight: '700',
     color: '#ffffff',
   },

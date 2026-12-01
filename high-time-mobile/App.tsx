@@ -461,6 +461,35 @@ export default function App() {
     });
   };
 
+  // AI 사진 인식으로 생성된 시간표 전체 교체/일괄 반영 핸들러 (로컬 + DB 동시 반영)
+  const handleReplaceTimetableBlocks = (blocks: CustomTimetableBlock[]) => {
+    setCustomTimetable(blocks);
+    try {
+      if (!isPreviewMode && typeof localStorage !== 'undefined' && currentUser.name) {
+        const key = getUserTimetableStorageKey(
+          currentUser.name,
+          currentSchool.name,
+          currentUser.username
+        );
+        localStorage.setItem(key, JSON.stringify(blocks));
+      }
+    } catch {}
+    if (!isPreviewMode && currentUser.name && isSupabaseConfigured()) {
+      const userKey = buildUserChatKey(
+        currentUser.username,
+        currentUser.name,
+        currentSchool.name
+      );
+      saveUserTimetableToDb(
+        userKey,
+        blocks,
+        currentUser.username,
+        currentUser.name,
+        currentSchool.name
+      );
+    }
+  };
+
   // 읽지 않은 알림 카운트
   const unreadNotiCount = notifications.filter((n) => !n.isRead).length;
   // 읽지 않은 채팅 카운트
@@ -1594,6 +1623,7 @@ export default function App() {
             customTimetable={customTimetable}
             onAddOrUpdateTimetableBlock={handleAddOrUpdateTimetableBlock}
             onDeleteTimetableBlock={handleDeleteTimetableBlock}
+            onReplaceTimetableBlocks={handleReplaceTimetableBlocks}
             onNavigateTab={handleNavigateTab}
             onOpenWriteModal={handleOpenWriteModal}
             onSelectPost={handleSelectPost}
