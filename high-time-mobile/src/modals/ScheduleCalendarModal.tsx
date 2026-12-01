@@ -397,7 +397,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                           colIdx === 0 && { color: COLORS.accent },
                           colIdx === 6 && { color: COLORS.muted },
                           hasHoliday && colIdx !== 6 && { color: COLORS.accent },
-                          isSelected && { color: '#ffffff', fontWeight: '900' },
+                          isSelected && { fontWeight: '800' },
                         ]}
                       >
                         {day}
@@ -409,9 +409,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                               style={[
                                 styles.eventDot,
                                 {
-                                  backgroundColor: isSelected
-                                    ? '#ffffff'
-                                    : hasHoliday
+                                  backgroundColor: hasHoliday
                                     ? COLORS.accent
                                     : '#9ca3af',
                                 },
@@ -423,7 +421,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                               style={[
                                 styles.eventDot,
                                 {
-                                  backgroundColor: isSelected ? '#d1d5db' : COLORS.ink,
+                                  backgroundColor: COLORS.ink,
                                 },
                               ]}
                             />
@@ -432,10 +430,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
                       )}
                       {hasEvents && (
                         <Text
-                          style={[
-                            styles.dayEventMini,
-                            isSelected && { color: COLORS.sageCard },
-                          ]}
+                          style={styles.dayEventMini}
                           numberOfLines={1}
                         >
                           {firstTitle}
@@ -841,7 +836,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accentSoft,
   },
   dayCellSelected: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: '#e6e8ec',
   },
   dayNum: {
     fontSize: 15,
