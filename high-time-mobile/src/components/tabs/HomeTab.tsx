@@ -613,12 +613,13 @@ const styles = StyleSheet.create({
   greetingTitle: {
     flex: 1,
     fontSize: 25,
-    fontWeight: '800',
+    fontWeight: '700',
     color: COLORS.ink,
     letterSpacing: -0.5,
   },
   greetingNameHighlight: {
-    color: COLORS.accent,
+    color: COLORS.ink,
+    fontWeight: '900',
   },
   suneungBadge: {
     backgroundColor: COLORS.accentSoft,
