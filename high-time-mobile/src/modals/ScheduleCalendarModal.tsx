@@ -831,12 +831,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   dayCellToday: {
-    borderWidth: 1,
-    borderColor: COLORS.accent,
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: '#e6e8ec',
   },
   dayCellSelected: {
-    backgroundColor: '#e6e8ec',
+    borderWidth: 1,
+    borderColor: COLORS.accent,
   },
   dayNum: {
     fontSize: 15,
