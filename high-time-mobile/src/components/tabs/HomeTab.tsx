@@ -245,7 +245,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         </View>
       </View>
 
-      {/* 2. 오늘의 학교생활 (세이지 그린 카드 + 오늘의 급식 내부 카드) */}
+      {/* 2. 오늘의 학교생활 (단일 화이트 카드: 상단 수업 상태 + 하단 2열 급식 식단) */}
       <View style={styles.schoolLifeCard}>
         <View style={styles.schoolLifeHeader}>
           <View style={styles.schoolLifeStatusRow}>
@@ -272,12 +272,11 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               )}
             </Text>
           </View>
-          <View style={styles.weekdayChip}>
-            <Text style={styles.schoolLifeWeekday}>{todayWeekdayLabel}</Text>
-          </View>
         </View>
 
-        <View style={styles.mealCard}>
+        <View style={styles.cardInnerDivider} />
+
+        <View style={styles.mealSection}>
           <View style={styles.mealHeader}>
             <Text style={styles.mealTitle}>오늘의 급식</Text>
             <View style={styles.mealMetaRow}>
@@ -295,11 +294,14 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               <ActivityIndicator size="small" color={COLORS.accent} />
             </View>
           ) : mealLines.length > 0 ? (
-            <View style={styles.mealMenuBox}>
+            <View style={styles.mealMenuGrid}>
               {mealLines.map((line, idx) => (
-                <Text key={idx} style={styles.mealMenuLine}>
-                  {line}
-                </Text>
+                <View key={idx} style={styles.mealMenuItem}>
+                  <View style={styles.mealMenuBullet} />
+                  <Text style={styles.mealMenuLine} numberOfLines={1}>
+                    {line}
+                  </Text>
+                </View>
               ))}
             </View>
           ) : (
@@ -378,7 +380,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   />
                   <View style={styles.timetableTimeCol}>
                     <Text style={styles.timetableTimeText}>{sched.label}</Text>
-                    <Text style={styles.timetableDaySub}>{block.day}요일</Text>
                   </View>
                   <View style={styles.timetableSubjectCol}>
                     <View style={styles.timetableSubjectRow}>
@@ -391,9 +392,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                         </View>
                       )}
                     </View>
-                    <Text style={styles.timetableDuration}>
-                      {sched.label} · {sched.timeRange}
-                    </Text>
+                    <Text style={styles.timetableDuration}>{sched.timeRange}</Text>
                   </View>
                   {!!block.room?.trim() && (
                     <View style={styles.timetableRoomPill}>
@@ -431,9 +430,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           </TouchableOpacity>
         )}
       </View>
-
-      {/* 구분선 */}
-      <View style={styles.divider} />
 
       {/* 4. 다가오는 일정 */}
       <View style={styles.sectionBlock}>
@@ -567,15 +563,15 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   dateText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.ink,
-    letterSpacing: -0.3,
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.muted,
+    letterSpacing: -0.2,
   },
   schoolNameText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.ink,
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.muted,
     letterSpacing: -0.2,
     maxWidth: '55%',
   },
@@ -641,12 +637,21 @@ const styles = StyleSheet.create({
     letterSpacing: -0.26,
   },
 
-  // 2. 오늘의 학교생활
+  // 2. 오늘의 학교생활 (단일 순백 카드)
   schoolLifeCard: {
-    backgroundColor: COLORS.sageSurface,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     borderRadius: 16,
     padding: 18,
     gap: 14,
+  },
+  cardInnerDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+  },
+  mealSection: {
+    gap: 10,
   },
   schoolLifeHeader: {
     flexDirection: 'row',
@@ -667,32 +672,14 @@ const styles = StyleSheet.create({
   },
   schoolLifeTitle: {
     flex: 1,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
     color: COLORS.ink,
-    letterSpacing: -0.34,
+    letterSpacing: -0.32,
   },
   activeSubjectHighlight: {
     color: COLORS.accent,
     fontWeight: '900',
-  },
-  weekdayChip: {
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  schoolLifeWeekday: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.muted,
-    letterSpacing: -0.22,
-  },
-  mealCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 12,
-    padding: 15,
-    gap: 8,
   },
   mealHeader: {
     flexDirection: 'row',
@@ -702,7 +689,7 @@ const styles = StyleSheet.create({
   },
   mealTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: COLORS.ink,
     letterSpacing: -0.28,
   },
@@ -726,22 +713,37 @@ const styles = StyleSheet.create({
   calorieChipText: {
     fontSize: 10,
     fontWeight: '700',
-    color: COLORS.ink,
+    color: COLORS.muted,
   },
   mealLoading: {
     paddingVertical: 12,
     alignItems: 'center',
   },
-  mealMenuBox: {
-    gap: 3,
-    paddingVertical: 2,
+  mealMenuGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 7,
+  },
+  mealMenuItem: {
+    width: '50%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingRight: 8,
+  },
+  mealMenuBullet: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.border,
   },
   mealMenuLine: {
-    fontSize: 15,
-    fontWeight: '600',
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '500',
     color: COLORS.ink,
-    lineHeight: 23,
-    letterSpacing: -0.3,
+    lineHeight: 20,
+    letterSpacing: -0.25,
   },
   mealEmptyText: {
     fontSize: 13,
@@ -970,8 +972,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   scheduleCardPrimary: {
-    backgroundColor: COLORS.accentSoft,
-    borderColor: '#edd2c5',
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.border,
   },
   scheduleTopRow: {
     flexDirection: 'row',
