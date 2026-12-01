@@ -142,7 +142,7 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
           {/* 헤더 */}
           <View style={styles.header}>
             <View>
-              <Text style={styles.headerTitle}>글쓰기</Text>
+              <Text style={styles.headerTitle}>✍️ 글쓰기</Text>
               <Text style={styles.headerSub} numberOfLines={1}>
                 {targetBoard === 'major' ? '전국 전공게시판' : `${currentSchool.name} 게시판`}
               </Text>

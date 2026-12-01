@@ -1,10 +1,9 @@
-// 1:1 질문 및 입시 컨설팅 신청 모달
-import React, { useState } from 'react';
+// 입시 질문 게시판 글쓰기 및 입시 컨설팅 신청 모달
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
   Text,
-  Modal,
   TouchableOpacity,
   ScrollView,
   TextInput,
@@ -28,6 +27,11 @@ interface AskQuestionModalProps {
   onSubmitConsult: (consult: AdmissionConsult) => void;
 }
 
+const QUESTION_CATEGORIES = ['수시/학종', '정시/수능', '생기부/세특', '내신/공부법', '대학/학과선택'];
+const CONSULT_CATEGORIES = ['학생부종합(학종)', '교과/수능최저', '논술/면접'];
+const TITLE_MAX = 60;
+const CONTENT_MAX = 1500;
+
 export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
   visible,
   mode,
@@ -42,9 +46,7 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
   const [target, setTarget] = useState(defaultTarget || '수시/학종');
   const [topic, setTopic] = useState(defaultTopic);
   const [questionText, setQuestionText] = useState('');
-  const [isPublic, setIsPublic] = useState(true);
-
-  const QUESTION_CATEGORIES = ['수시/학종', '정시/수능', '생기부/세특', '내신/공부법', '대학/학과선택'];
+  const [isPublic] = useState(true);
 
   // 입시 상담 폼 상태
   const [consultCategory, setConsultCategory] = useState('학생부종합(학종)');
@@ -54,14 +56,31 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
   const [consultTitle, setConsultTitle] = useState('');
   const [consultContent, setConsultContent] = useState('');
 
-  // 1:1 질문 등록
+  // 인라인 입력 오류 상태 (웹/모바일 공통 표시)
+  const [formError, setFormError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<'title' | 'content' | null>(null);
+
+  useEffect(() => {
+    if (visible) {
+      setFormError(null);
+      setErrorField(null);
+      if (defaultTarget) setTarget(defaultTarget);
+      if (defaultTopic) setTopic(defaultTopic);
+    }
+  }, [visible, defaultTarget, defaultTopic]);
+
+  // 입시 질문 등록
   const handleSubmitDirect = () => {
+    setFormError(null);
+    setErrorField(null);
     if (!topic.trim()) {
-      Alert.alert('알림', '질문 주제를 입력해주세요.');
+      setErrorField('title');
+      setFormError('질문 제목을 입력해 주세요.');
       return;
     }
     if (!questionText.trim()) {
-      Alert.alert('알림', '질문 내용을 입력해주세요.');
+      setErrorField('content');
+      setFormError('질문 내용을 입력해 주세요.');
       return;
     }
 
@@ -78,38 +97,51 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
     };
 
     onSubmitQuestion(newQuestion);
+    setTopic('');
+    setQuestionText('');
     onClose();
-    Alert.alert('등록 완료', '입시 질문 게시판에 질문이 등록되었습니다.');
+    if (Platform.OS !== 'web') {
+      Alert.alert('등록 완료', '입시 질문 게시판에 질문이 등록되었습니다.');
+    }
   };
 
   // 입시 상담 등록
   const handleSubmitAdmission = () => {
+    setFormError(null);
+    setErrorField(null);
     if (!consultTitle.trim()) {
-      Alert.alert('알림', '상담 제목을 입력해주세요.');
+      setErrorField('title');
+      setFormError('상담 제목을 입력해 주세요.');
       return;
     }
     if (!consultContent.trim()) {
-      Alert.alert('알림', '고민 내용을 입력해주세요.');
+      setErrorField('content');
+      setFormError('고민 내용을 입력해 주세요.');
       return;
     }
 
     const newConsult: AdmissionConsult = {
       id: `ac-${Date.now()}`,
       category: consultCategory,
-      targetMajor: targetMajor.trim() || '컴퓨터공학 / AI',
+      targetMajor: targetMajor.trim() || currentUser.targetMajor || '컴퓨터공학 / AI',
       targetSchool: targetSchool.trim() || '수도권 주요 대학',
       gradeAverage: gradeAverage.trim(),
       title: consultTitle.trim(),
       content: consultContent.trim(),
-      expertAdvice: '전문 입시 컨설턴트가 학생부 기재 내용과 전형 유불리를 정밀 검토 중입니다. 곧 맞춤 피드백이 등록됩니다.',
+      expertAdvice:
+        '전문 입시 컨설턴트가 학생부 기재 내용과 전형 유불리를 정밀 검토 중입니다. 곧 맞춤 피드백이 등록됩니다.',
       expertName: '대치동 입시센터 전문위원',
       status: '검토중',
       createdAt: '방금 전',
     };
 
     onSubmitConsult(newConsult);
+    setConsultTitle('');
+    setConsultContent('');
     onClose();
-    Alert.alert('성공', '입시 상담 신청이 접수되었습니다.');
+    if (Platform.OS !== 'web') {
+      Alert.alert('성공', '입시 상담 신청이 접수되었습니다.');
+    }
   };
 
   return (
@@ -119,146 +151,193 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.modalContainer}>
-          {/* 헤더 */}
+          {/* 헤더 (이모지 포함) */}
           <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <Ionicons
-                name={mode === 'direct' ? 'help-buoy' : 'school'}
-                size={18}
-                color="#dc2626"
-              />
+            <View>
               <Text style={styles.headerTitle}>
-                {mode === 'direct' ? '입시 질문 게시판 글쓰기' : '전문 입시 컨설팅 신청'}
+                {mode === 'direct' ? '💬 입시 질문 쓰기' : '🎓 입시 컨설팅 신청'}
+              </Text>
+              <Text style={styles.headerSub} numberOfLines={1}>
+                {mode === 'direct' ? '입시 질문 게시판' : '맞춤형 전형 · 생기부 상담'}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color="#64748b" />
+              <Ionicons name="close" size={22} color={COLORS.muted} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={{ paddingBottom: 12 }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             {mode === 'direct' ? (
               <View>
-                <Text style={styles.sectionLabel}>입시 질문 카테고리 선택</Text>
-                <View style={[styles.categoryRow, { flexWrap: 'wrap', marginBottom: 12 }]}>
+                <Text style={styles.sectionLabel}>질문 분야</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.chipScroll}
+                >
                   {QUESTION_CATEGORIES.map((cat) => (
                     <TouchableOpacity
                       key={cat}
-                      style={[styles.catBtn, target === cat && styles.catBtnActive]}
+                      style={[styles.chip, target === cat && styles.chipActive]}
                       onPress={() => setTarget(cat)}
+                      activeOpacity={0.75}
                     >
-                      <Text
-                        style={[
-                          styles.catBtnText,
-                          target === cat && styles.catBtnTextActive,
-                        ]}
-                      >
+                      <Text style={[styles.chipText, target === cat && styles.chipTextActive]}>
                         {cat}
                       </Text>
                     </TouchableOpacity>
                   ))}
-                </View>
+                </ScrollView>
 
-                <Text style={styles.sectionLabel}>질문 제목</Text>
+                <View style={styles.labelRow}>
+                  <Text style={styles.sectionLabel}>질문 제목</Text>
+                  <Text style={styles.counterText}>
+                    {topic.length}/{TITLE_MAX}
+                  </Text>
+                </View>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.titleInput, errorField === 'title' && styles.inputError]}
                   value={topic}
-                  onChangeText={setTopic}
-                  placeholder="예: 일반고 내신 2.1등급 컴공 학종 vs 교과 어디가 유리할까요?"
-                  placeholderTextColor="#94a3b8"
+                  maxLength={TITLE_MAX}
+                  onChangeText={(t) => {
+                    setTopic(t);
+                    if (errorField === 'title') setErrorField(null);
+                    setFormError(null);
+                  }}
+                  placeholder="질문 제목을 입력하세요"
+                  placeholderTextColor={COLORS.muted}
                 />
 
-                <Text style={[styles.sectionLabel, { marginTop: 12 }]}>입시 질문 상세 내용</Text>
+                <View style={styles.labelRow}>
+                  <Text style={styles.sectionLabel}>상세 내용</Text>
+                  <Text style={styles.counterText}>
+                    {questionText.length}/{CONTENT_MAX}
+                  </Text>
+                </View>
                 <TextInput
-                  style={[styles.input, styles.textArea]}
+                  style={[styles.contentInput, errorField === 'content' && styles.inputError]}
                   value={questionText}
-                  onChangeText={setQuestionText}
-                  placeholder="수시/정시 전형 고민, 생기부 세특 방향, 내신 등급별 지원 대학 등 궁금한 입시 질문을 자유롭게 작성해주세요."
-                  placeholderTextColor="#94a3b8"
+                  maxLength={CONTENT_MAX}
+                  onChangeText={(t) => {
+                    setQuestionText(t);
+                    if (errorField === 'content') setErrorField(null);
+                    setFormError(null);
+                  }}
+                  placeholder="수시/정시 전형 고민, 생기부 세특 방향, 내신별 지원 전략 등 궁금한 점을 자유롭게 적어주세요."
+                  placeholderTextColor={COLORS.muted}
                   multiline
                   textAlignVertical="top"
                 />
-
-                <TouchableOpacity
-                  style={[styles.submitBtn, { marginTop: 16 }]}
-                  onPress={handleSubmitDirect}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="create" size={16} color="#ffffff" />
-                  <Text style={styles.submitBtnText}>입시 질문 게시판에 등록하기</Text>
-                </TouchableOpacity>
               </View>
             ) : (
               <View>
                 <Text style={styles.sectionLabel}>상담 희망 전형</Text>
-                <View style={styles.categoryRow}>
-                  {['학생부종합(학종)', '교과/수능최저', '논술/면접'].map((cat) => (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.chipScroll}
+                >
+                  {CONSULT_CATEGORIES.map((cat) => (
                     <TouchableOpacity
                       key={cat}
-                      style={[styles.catBtn, consultCategory === cat && styles.catBtnActive]}
+                      style={[styles.chip, consultCategory === cat && styles.chipActive]}
                       onPress={() => setConsultCategory(cat)}
+                      activeOpacity={0.75}
                     >
                       <Text
-                        style={[
-                          styles.catBtnText,
-                          consultCategory === cat && styles.catBtnTextActive,
-                        ]}
+                        style={[styles.chipText, consultCategory === cat && styles.chipTextActive]}
                       >
                         {cat}
                       </Text>
                     </TouchableOpacity>
                   ))}
-                </View>
+                </ScrollView>
 
-                <Text style={[styles.sectionLabel, { marginTop: 12 }]}>목표 전공 & 희망 대학</Text>
+                <Text style={[styles.sectionLabel, { marginTop: 18 }]}>목표 전공 & 희망 대학</Text>
                 <TextInput
-                  style={styles.input}
+                  style={styles.titleInput}
                   value={targetMajor}
                   onChangeText={setTargetMajor}
-                  placeholder="예: 컴퓨터공학 / 서울대, 카이스트, 고려대"
-                  placeholderTextColor="#94a3b8"
+                  placeholder="예: 컴퓨터공학 / 서울대, 고려대"
+                  placeholderTextColor={COLORS.muted}
                 />
 
-                <Text style={[styles.sectionLabel, { marginTop: 12 }]}>현재 내신 및 모의고사 성적</Text>
+                <Text style={[styles.sectionLabel, { marginTop: 16 }]}>현재 내신 · 모의고사</Text>
                 <TextInput
-                  style={styles.input}
+                  style={styles.titleInput}
                   value={gradeAverage}
                   onChangeText={setGradeAverage}
-                  placeholder="예: 일반고 내신 1.6 / 국어2 수학1 영어1 과탐2"
-                  placeholderTextColor="#94a3b8"
+                  placeholder="예: 일반고 내신 1.6 / 국2 수1 영1"
+                  placeholderTextColor={COLORS.muted}
                 />
 
-                <Text style={[styles.sectionLabel, { marginTop: 12 }]}>상담 제목</Text>
+                <View style={styles.labelRow}>
+                  <Text style={styles.sectionLabel}>상담 제목</Text>
+                  <Text style={styles.counterText}>
+                    {consultTitle.length}/{TITLE_MAX}
+                  </Text>
+                </View>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.titleInput, errorField === 'title' && styles.inputError]}
                   value={consultTitle}
-                  onChangeText={setConsultTitle}
+                  maxLength={TITLE_MAX}
+                  onChangeText={(t) => {
+                    setConsultTitle(t);
+                    if (errorField === 'title') setErrorField(null);
+                    setFormError(null);
+                  }}
                   placeholder="제목을 입력하세요"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={COLORS.muted}
                 />
 
-                <Text style={[styles.sectionLabel, { marginTop: 12 }]}>상세 고민 내용</Text>
+                <View style={styles.labelRow}>
+                  <Text style={styles.sectionLabel}>상세 고민 내용</Text>
+                  <Text style={styles.counterText}>
+                    {consultContent.length}/{CONTENT_MAX}
+                  </Text>
+                </View>
                 <TextInput
-                  style={[styles.input, styles.textArea]}
+                  style={[styles.contentInput, errorField === 'content' && styles.inputError]}
                   value={consultContent}
-                  onChangeText={setConsultContent}
+                  maxLength={CONTENT_MAX}
+                  onChangeText={(t) => {
+                    setConsultContent(t);
+                    if (errorField === 'content') setErrorField(null);
+                    setFormError(null);
+                  }}
                   placeholder="생기부 세특 상황, 수능 최저 충족 가능성, 전형 선택 고민 등을 적어주세요."
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={COLORS.muted}
                   multiline
                   textAlignVertical="top"
                 />
+              </View>
+            )}
 
-                <TouchableOpacity
-                  style={styles.submitBtn}
-                  onPress={handleSubmitAdmission}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="school" size={16} color="#ffffff" />
-                  <Text style={styles.submitBtnText}>입시 컨설팅 신청하기</Text>
-                </TouchableOpacity>
+            {formError && (
+              <View style={styles.errorBox}>
+                <Ionicons name="alert-circle" size={16} color={COLORS.accent} />
+                <Text style={styles.errorText}>{formError}</Text>
               </View>
             )}
           </ScrollView>
+
+          {/* 하단 고정 등록 버튼 */}
+          <View style={styles.footer}>
+            <TouchableOpacity
+              style={styles.submitBtn}
+              onPress={mode === 'direct' ? handleSubmitDirect : handleSubmitAdmission}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.submitBtnText}>
+                {mode === 'direct' ? '질문 등록하기' : '컨설팅 신청하기'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </PhoneModal>
@@ -268,131 +347,145 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(34, 39, 34, 0.45)',
+    backgroundColor: 'rgba(28, 28, 30, 0.45)',
     justifyContent: 'flex-end',
   },
   modalContainer: {
-    backgroundColor: COLORS.bg,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    maxHeight: '90%',
-    paddingBottom: 24,
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '94%',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 15,
+    paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   headerTitle: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '800',
     color: COLORS.ink,
-    letterSpacing: -0.34,
+    letterSpacing: -0.4,
   },
-  closeBtn: {
-    padding: 4,
-  },
-  body: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-  },
-  mentorBadgeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: COLORS.sageSurface,
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 14,
-  },
-  mentorName: {
+  headerSub: {
     fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  mentorSub: {
-    fontSize: 11,
+    fontWeight: '500',
     color: COLORS.muted,
     marginTop: 2,
   },
+  closeBtn: {
+    padding: 6,
+  },
+  body: {
+    paddingHorizontal: 20,
+    paddingTop: 18,
+  },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
+    color: COLORS.ink,
+    marginBottom: 8,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: 18,
+  },
+  counterText: {
+    fontSize: 12,
+    fontWeight: '500',
     color: COLORS.muted,
     marginBottom: 8,
   },
-  input: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 13.5,
-    color: COLORS.ink,
-    backgroundColor: COLORS.surface,
-  },
-  textArea: {
-    minHeight: 110,
-  },
-  anonToggle: {
+  chipScroll: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 12,
-    marginBottom: 16,
+    flexGrow: 0,
   },
-  anonText: {
-    fontSize: 12,
-    color: COLORS.ink,
-    fontWeight: '600',
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  catBtn: {
-    flex: 1,
+  chip: {
+    paddingHorizontal: 15,
     paddingVertical: 9,
-    alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: 999,
     backgroundColor: COLORS.sageCard,
+    marginRight: 8,
   },
-  catBtnActive: {
+  chipActive: {
     backgroundColor: COLORS.ink,
   },
-  catBtnText: {
-    fontSize: 11,
+  chipText: {
+    fontSize: 14,
     fontWeight: '500',
     color: COLORS.muted,
   },
-  catBtnTextActive: {
+  chipTextActive: {
     color: '#ffffff',
+    fontWeight: '700',
+  },
+  titleInput: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
     fontWeight: '600',
+    color: COLORS.ink,
+    backgroundColor: COLORS.bg,
+  },
+  contentInput: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 15,
+    lineHeight: 22,
+    color: COLORS.ink,
+    backgroundColor: COLORS.bg,
+    minHeight: 190,
+  },
+  inputError: {
+    borderColor: COLORS.accent,
+    backgroundColor: COLORS.surface,
+  },
+  errorBox: {
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  errorText: {
+    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: '700',
+    flex: 1,
+  },
+  footer: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 22,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    backgroundColor: COLORS.surface,
   },
   submitBtn: {
     backgroundColor: COLORS.ink,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 10,
-    marginTop: 8,
-    marginBottom: 16,
+    paddingVertical: 16,
+    borderRadius: 12,
   },
   submitBtnText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
   },
 });
-
