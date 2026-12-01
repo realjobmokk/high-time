@@ -236,29 +236,46 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </View>
       )}
 
-      {/* 2. 내 활동 요약 (클릭 시 작성한 글 / 스크랩한 글 모아보기) */}
+      {/* 2. 내 활동 요약 (아이콘 + 텍스트 가로형 직관 리스트) */}
       <View style={styles.sectionBlock}>
         <Text style={styles.sectionTitle}>내 활동</Text>
-        <View style={styles.statsRow}>
+        <View style={styles.activityListCard}>
           <TouchableOpacity
-            style={styles.statCard}
+            style={styles.activityRow}
             onPress={() => openActivityModal('my')}
-            activeOpacity={0.75}
+            activeOpacity={0.7}
           >
-            <Text style={styles.statNumber}>{totalMyPosts}</Text>
-            <Text style={styles.statLabel}>작성한 글</Text>
+            <View style={styles.activityIconWrap}>
+              <Ionicons name="document-text-outline" size={18} color={COLORS.ink} />
+            </View>
+            <Text style={styles.activityRowLabel}>작성한 글</Text>
+            <Text style={styles.activityRowCount}>{totalMyPosts}</Text>
+            <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
           </TouchableOpacity>
+
+          <View style={styles.activityDivider} />
+
           <TouchableOpacity
-            style={styles.statCard}
+            style={styles.activityRow}
             onPress={() => openActivityModal('scrap')}
-            activeOpacity={0.75}
+            activeOpacity={0.7}
           >
-            <Text style={styles.statNumber}>{scrappedMajorPosts.length}</Text>
-            <Text style={styles.statLabel}>저장한 글</Text>
+            <View style={styles.activityIconWrap}>
+              <Ionicons name="bookmark-outline" size={18} color={COLORS.accent} />
+            </View>
+            <Text style={styles.activityRowLabel}>저장한 글</Text>
+            <Text style={styles.activityRowCount}>{scrappedMajorPosts.length}</Text>
+            <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
           </TouchableOpacity>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{chatRoomCount}</Text>
-            <Text style={styles.statLabel}>1:1 채팅</Text>
+
+          <View style={styles.activityDivider} />
+
+          <View style={styles.activityRow}>
+            <View style={styles.activityIconWrap}>
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={COLORS.ink} />
+            </View>
+            <Text style={styles.activityRowLabel}>1:1 채팅</Text>
+            <Text style={styles.activityRowCount}>{chatRoomCount}</Text>
           </View>
         </View>
       </View>
@@ -374,19 +391,6 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         >
           <Ionicons name="pencil-outline" size={19} color={COLORS.ink} />
           <Text style={styles.menuText}>프로필 및 희망 전공 수정</Text>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.menuRow}
-          onPress={() => openActivityModal('scrap')}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="bookmark-outline" size={19} color={COLORS.ink} />
-          <Text style={styles.menuText}>저장한 게시글</Text>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.accent }}>
-            {scrappedMajorPosts.length}
-          </Text>
           <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
         </TouchableOpacity>
 
@@ -727,7 +731,7 @@ const styles = StyleSheet.create({
 
   // 2. 내 활동
   sectionBlock: {
-    gap: 14,
+    gap: 12,
   },
   sectionTitle: {
     fontSize: 17,
@@ -735,30 +739,44 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
     letterSpacing: -0.34,
   },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  statCard: {
-    flex: 1,
+  activityListCard: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 12,
-    padding: 16,
-    gap: 5,
+    borderRadius: 14,
+    overflow: 'hidden',
   },
-  statNumber: {
-    fontSize: 25,
-    fontWeight: '800',
+  activityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 14,
+  },
+  activityIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: COLORS.sageCard,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activityRowLabel: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
     color: COLORS.ink,
-    letterSpacing: -0.5,
+    letterSpacing: -0.25,
   },
-  statLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: COLORS.muted,
-    letterSpacing: -0.24,
+  activityRowCount: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.accent,
+  },
+  activityDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginHorizontal: 15,
   },
 
   // 수정 폼
