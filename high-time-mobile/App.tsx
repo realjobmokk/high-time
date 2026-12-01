@@ -475,6 +475,33 @@ export default function App() {
   const getSeenCommentStorageKey = (userKey: string) =>
     `hightime_seen_comment_notis_${userKey}`;
 
+  // 사용자별 저장(스크랩)한 게시글 ID 영구 저장/조회
+  const getMyScrapsStorageKey = (userKey: string) => `hightime_my_scraps_${userKey}`;
+
+  const loadMyScrapIds = (userKey: string): Set<string> => {
+    try {
+      if (typeof localStorage !== 'undefined' && userKey) {
+        const raw = localStorage.getItem(getMyScrapsStorageKey(userKey));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return new Set(parsed.map(String));
+        }
+      }
+    } catch {}
+    return new Set();
+  };
+
+  const toggleMyScrapIdStorage = (userKey: string, postId: string, nextScrapped: boolean) => {
+    try {
+      if (typeof localStorage !== 'undefined' && userKey && postId) {
+        const ids = loadMyScrapIds(userKey);
+        if (nextScrapped) ids.add(postId);
+        else ids.delete(postId);
+        localStorage.setItem(getMyScrapsStorageKey(userKey), JSON.stringify(Array.from(ids)));
+      }
+    } catch {}
+  };
+
   const loadSeenCommentIds = (userKey: string): Set<string> => {
     try {
       if (typeof localStorage !== 'undefined' && userKey) {
@@ -609,9 +636,12 @@ export default function App() {
     const dbMajorRaw = await fetchMajorPostsFromDb();
     if (!dbMajorRaw) return;
     const myPostIds = loadMyPostIds(myChatKey);
-    const dbMajor = dbMajorRaw.map((post) =>
-      myPostIds.has(post.id) ? { ...post, isMine: true } : post
-    );
+    const myScrapIds = loadMyScrapIds(myChatKey);
+    const dbMajor = dbMajorRaw.map((post) => ({
+      ...post,
+      isMine: myPostIds.has(post.id) ? true : post.isMine,
+      isScrappedByUser: myScrapIds.has(post.id),
+    }));
     setMajorPosts(dbMajor);
 
     if (!isLoggedIn || !currentUser.name) return;
@@ -1120,18 +1150,22 @@ export default function App() {
     }
   };
 
-  /** 스크랩(북마크) 토글 */
+  /** 스크랩(북마크) 토글 (로컬 영구 저장 + DB 동기화) */
   const handleToggleScrap = (postId: string) => {
     setMajorPosts((prev) =>
       prev.map((post) => {
         if (post.id !== postId) return post;
         const scrapped = Boolean(post.isScrappedByUser);
+        const nextScrapped = !scrapped;
         const nextScraps = Math.max(0, post.scraps + (scrapped ? -1 : 1));
-        if (!isPreviewMode) updateMajorPostInDb(postId, { scraps: nextScraps });
+        if (!isPreviewMode) {
+          toggleMyScrapIdStorage(myChatKey, postId, nextScrapped);
+          updateMajorPostInDb(postId, { scraps: nextScraps });
+        }
         return {
           ...post,
           scraps: nextScraps,
-          isScrappedByUser: !scrapped,
+          isScrappedByUser: nextScrapped,
         };
       })
     );

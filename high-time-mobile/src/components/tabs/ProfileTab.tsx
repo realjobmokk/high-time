@@ -248,7 +248,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             activeOpacity={0.75}
           >
             <Text style={styles.statNumber}>{scrappedMajorPosts.length}</Text>
-            <Text style={styles.statLabel}>스크랩</Text>
+            <Text style={styles.statLabel}>저장한 글</Text>
           </TouchableOpacity>
           <View style={styles.statCard}>
             <Text style={styles.statNumber}>{chatRoomCount}</Text>
@@ -368,6 +368,19 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         >
           <Ionicons name="pencil-outline" size={19} color={COLORS.ink} />
           <Text style={styles.menuText}>프로필 및 희망 전공 수정</Text>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.menuRow}
+          onPress={() => setActivityModalType('scrap')}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="bookmark-outline" size={19} color={COLORS.ink} />
+          <Text style={styles.menuText}>저장한 게시글</Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.accent }}>
+            {scrappedMajorPosts.length}
+          </Text>
           <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
         </TouchableOpacity>
 
