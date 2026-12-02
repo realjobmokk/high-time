@@ -1,4 +1,4 @@
-// 입시 질문 게시판 글쓰기 모달
+// 입시 질문 게시판 글쓰기 모달 (미니멀 메모장 & 2열 그리드 드롭다운 UI)
 import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
@@ -42,7 +42,7 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
   const [target, setTarget] = useState(defaultTarget || '수시/학종');
   const [topic, setTopic] = useState(defaultTopic);
   const [questionText, setQuestionText] = useState('');
-  const [isPublic] = useState(true);
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
 
   // 인라인 입력 오류 상태 (웹/모바일 공통 표시)
   const [formError, setFormError] = useState<string | null>(null);
@@ -50,6 +50,7 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
 
   useEffect(() => {
     if (visible) {
+      setIsPickerOpen(false);
       setFormError(null);
       setErrorField(null);
       if (defaultTarget) setTarget(defaultTarget);
@@ -61,6 +62,8 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
   const handleSubmitDirect = () => {
     setFormError(null);
     setErrorField(null);
+    setIsPickerOpen(false);
+
     if (!topic.trim()) {
       setErrorField('title');
       setFormError('질문 제목을 입력해 주세요.');
@@ -81,12 +84,13 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
       status: '답변대기중',
       createdAt: '방금 전',
       answeredAt: null,
-      isPublic,
+      isPublic: true,
     };
 
     onSubmitQuestion(newQuestion);
     setTopic('');
     setQuestionText('');
+    setIsPickerOpen(false);
     onClose();
     if (Platform.OS !== 'web') {
       Alert.alert('등록 완료', '입시 질문 게시판에 질문이 등록되었습니다.');
@@ -126,116 +130,151 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
           style={{ flex: 1, justifyContent: 'flex-end' }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} />
+          <TouchableOpacity style={{ height: 34 }} activeOpacity={1} onPress={onClose} />
           <Animated.View
             style={[styles.modalContainer, { transform: [{ translateY: sheetSlideY }] }]}
           >
-          {/* 헤더 (깔끔한 단색 아이콘 포함) */}
-          <View style={styles.header}>
-            <View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <Ionicons
-                  name="chatbubble-ellipses-outline"
-                  size={20}
-                  color={COLORS.accent}
-                />
-                <Text style={styles.headerTitle}>입시 질문 쓰기</Text>
-              </View>
-              <Text style={styles.headerSub} numberOfLines={1}>
-                입시 질문 게시판
-              </Text>
-            </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={22} color={COLORS.muted} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            style={styles.body}
-            contentContainerStyle={{ paddingBottom: 12 }}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View>
-              <Text style={styles.sectionLabel}>질문 분야</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.chipScroll}
+            {/* 1. 상단 1줄 헤더: [✕]   입시 질문   [등록] */}
+            <View style={styles.header}>
+              <TouchableOpacity
+                onPress={onClose}
+                style={styles.closeBtn}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                {QUESTION_CATEGORIES.map((cat) => (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[styles.chip, target === cat && styles.chipActive]}
-                    onPress={() => setTarget(cat)}
-                    activeOpacity={0.75}
-                  >
-                    <Text style={[styles.chipText, target === cat && styles.chipTextActive]}>
-                      {cat}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                <Ionicons name="close" size={24} color={COLORS.ink} />
+              </TouchableOpacity>
+
+              <Text style={styles.headerTitle}>입시 질문</Text>
+
+              <TouchableOpacity
+                style={styles.headerSubmitBtn}
+                onPress={handleSubmitDirect}
+                activeOpacity={0.82}
+              >
+                <Text style={styles.headerSubmitText}>등록</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* 2. 상단 1줄 분야 드롭다운 필 (가로 스크롤 제거) */}
+            <View style={styles.pickerBar}>
+              <TouchableOpacity
+                style={[styles.pickerPill, isPickerOpen && styles.pickerPillActive]}
+                onPress={() => setIsPickerOpen((prev) => !prev)}
+                activeOpacity={0.75}
+              >
+                <Text
+                  style={[
+                    styles.pickerPillText,
+                    isPickerOpen && styles.pickerPillTextActive,
+                  ]}
+                >
+                  {target}
+                </Text>
+                <Ionicons
+                  name={isPickerOpen ? 'chevron-up' : 'chevron-down'}
+                  size={14}
+                  color={isPickerOpen ? COLORS.accent : COLORS.ink}
+                />
+              </TouchableOpacity>
+            </View>
+
+            {/* 3. 메모장 스타일 작성 영역 + 2열 그리드 드롭다운 */}
+            <View style={styles.editorArea}>
+              <ScrollView
+                style={styles.body}
+                contentContainerStyle={styles.bodyContent}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                <TextInput
+                  style={[styles.titleInput, errorField === 'title' && styles.titleInputError]}
+                  value={topic}
+                  maxLength={TITLE_MAX}
+                  onChangeText={(t) => {
+                    setTopic(t);
+                    if (errorField === 'title') setErrorField(null);
+                    setFormError(null);
+                  }}
+                  placeholder="질문 제목을 입력하세요"
+                  placeholderTextColor="#9ca198"
+                />
+
+                <View style={styles.titleDivider} />
+
+                <TextInput
+                  style={[styles.contentInput, errorField === 'content' && styles.contentInputError]}
+                  value={questionText}
+                  maxLength={CONTENT_MAX}
+                  onChangeText={(t) => {
+                    setQuestionText(t);
+                    if (errorField === 'content') setErrorField(null);
+                    setFormError(null);
+                  }}
+                  placeholder="수시·정시 고민, 생기부 세특 방향 등 궁금한 점을 자유롭게 적어주세요."
+                  placeholderTextColor="#9ca198"
+                  multiline
+                  textAlignVertical="top"
+                />
+
+                {formError && (
+                  <View style={styles.errorBox}>
+                    <Ionicons name="alert-circle" size={16} color={COLORS.accent} />
+                    <Text style={styles.errorText}>{formError}</Text>
+                  </View>
+                )}
               </ScrollView>
 
-              <View style={styles.labelRow}>
-                <Text style={styles.sectionLabel}>질문 제목</Text>
-                <Text style={styles.counterText}>
-                  {topic.length}/{TITLE_MAX}
-                </Text>
-              </View>
-              <TextInput
-                style={[styles.titleInput, errorField === 'title' && styles.inputError]}
-                value={topic}
-                maxLength={TITLE_MAX}
-                onChangeText={(t) => {
-                  setTopic(t);
-                  if (errorField === 'title') setErrorField(null);
-                  setFormError(null);
-                }}
-                placeholder="질문 제목을 입력하세요"
-                placeholderTextColor={COLORS.muted}
-              />
-
-              <View style={styles.labelRow}>
-                <Text style={styles.sectionLabel}>상세 내용</Text>
-                <Text style={styles.counterText}>
-                  {questionText.length}/{CONTENT_MAX}
-                </Text>
-              </View>
-              <TextInput
-                style={[styles.contentInput, errorField === 'content' && styles.inputError]}
-                value={questionText}
-                maxLength={CONTENT_MAX}
-                onChangeText={(t) => {
-                  setQuestionText(t);
-                  if (errorField === 'content') setErrorField(null);
-                  setFormError(null);
-                }}
-                placeholder="수시/정시 전형 고민, 생기부 세특 방향, 내신별 지원 전략 등 궁금한 점을 자유롭게 적어주세요."
-                placeholderTextColor={COLORS.muted}
-                multiline
-                textAlignVertical="top"
-              />
+              {isPickerOpen && (
+                <View style={styles.dropdownBackdrop}>
+                  <TouchableOpacity
+                    style={StyleSheet.absoluteFill}
+                    activeOpacity={1}
+                    onPress={() => setIsPickerOpen(false)}
+                  />
+                  <View style={styles.dropdownCard}>
+                    <View style={styles.dropdownGrid}>
+                      {QUESTION_CATEGORIES.map((cat) => {
+                        const active = target === cat;
+                        return (
+                          <TouchableOpacity
+                            key={cat}
+                            style={[styles.gridOption, active && styles.gridOptionActive]}
+                            onPress={() => {
+                              setTarget(cat);
+                              setIsPickerOpen(false);
+                            }}
+                            activeOpacity={0.78}
+                          >
+                            <Text
+                              style={[
+                                styles.gridOptionText,
+                                active && styles.gridOptionTextActive,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {cat}
+                            </Text>
+                            {active && (
+                              <View style={styles.checkBadge}>
+                                <Ionicons name="checkmark" size={10} color="#ffffff" />
+                              </View>
+                            )}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                </View>
+              )}
             </View>
 
-            {formError && (
-              <View style={styles.errorBox}>
-                <Ionicons name="alert-circle" size={16} color={COLORS.accent} />
-                <Text style={styles.errorText}>{formError}</Text>
-              </View>
-            )}
-          </ScrollView>
-
-          {/* 하단 고정 등록 버튼 */}
-          <View style={styles.footer}>
-            <TouchableOpacity
-              style={styles.submitBtn}
-              onPress={handleSubmitDirect}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.submitBtnText}>질문 등록하기</Text>
-            </TouchableOpacity>
-          </View>
+            {/* 4. 하단 얇은 상태 바 */}
+            <View style={styles.bottomBar}>
+              <Text style={styles.bottomHint}>전국 고등학생에게 공개 질문으로 등록됩니다</Text>
+              <Text style={styles.counterText}>
+                {questionText.length} / {CONTENT_MAX}
+              </Text>
+            </View>
           </Animated.View>
         </KeyboardAvoidingView>
       </Animated.View>
@@ -250,141 +289,219 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContainer: {
-    backgroundColor: COLORS.surface,
+    flex: 1,
+    backgroundColor: COLORS.bg,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '94%',
+    overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    backgroundColor: COLORS.bg,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
   headerTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: COLORS.ink,
+    letterSpacing: -0.3,
+  },
+  headerSubmitBtn: {
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 99,
+  },
+  headerSubmitText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  pickerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    backgroundColor: COLORS.bg,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  pickerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.sageCard,
+    borderWidth: 1,
+    borderColor: '#dfe2d8',
+    borderRadius: 99,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  pickerPillActive: {
+    backgroundColor: '#f8ebe6',
+    borderColor: COLORS.accent,
+  },
+  pickerPillText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: COLORS.ink,
+    letterSpacing: -0.2,
+  },
+  pickerPillTextActive: {
+    color: COLORS.accent,
+  },
+  editorArea: {
+    flex: 1,
+    position: 'relative',
+  },
+  body: {
+    flex: 1,
+  },
+  bodyContent: {
+    paddingHorizontal: 22,
+    paddingTop: 20,
+    paddingBottom: 24,
+    flexGrow: 1,
+  },
+  titleInput: {
     fontSize: 20,
     fontWeight: '800',
     color: COLORS.ink,
+    paddingVertical: 6,
     letterSpacing: -0.4,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
-  headerSub: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: COLORS.muted,
-    marginTop: 2,
+  titleInputError: {
+    color: COLORS.accent,
   },
-  closeBtn: {
-    padding: 6,
-  },
-  body: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-  },
-  sectionLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.ink,
-    marginBottom: 8,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    marginTop: 18,
-  },
-  counterText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: COLORS.muted,
-    marginBottom: 8,
-  },
-  chipScroll: {
-    flexDirection: 'row',
-    flexGrow: 0,
-  },
-  chip: {
-    paddingHorizontal: 15,
-    paddingVertical: 9,
-    borderRadius: 999,
-    backgroundColor: COLORS.sageCard,
-    marginRight: 8,
-  },
-  chipActive: {
-    backgroundColor: COLORS.ink,
-  },
-  chipText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: COLORS.muted,
-  },
-  chipTextActive: {
-    color: '#ffffff',
-    fontWeight: '700',
-  },
-  titleInput: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.ink,
-    backgroundColor: COLORS.bg,
+  titleDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginTop: 10,
+    marginBottom: 16,
   },
   contentInput: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    flex: 1,
+    minHeight: 260,
     fontSize: 15,
-    lineHeight: 22,
+    lineHeight: 24,
     color: COLORS.ink,
-    backgroundColor: COLORS.bg,
-    minHeight: 190,
+    paddingTop: 0,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
-  inputError: {
-    borderColor: COLORS.accent,
-    backgroundColor: COLORS.surface,
+  contentInputError: {
+    color: COLORS.accent,
   },
   errorBox: {
-    borderWidth: 1,
-    borderColor: COLORS.accent,
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    backgroundColor: '#f8ebe6',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginTop: 12,
   },
   errorText: {
-    color: COLORS.accent,
     fontSize: 13,
-    fontWeight: '700',
-    flex: 1,
+    fontWeight: '600',
+    color: COLORS.accent,
   },
-  footer: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 22,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+  dropdownBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(34, 39, 34, 0.22)',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    zIndex: 20,
+  },
+  dropdownCard: {
     backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.12,
+    shadowRadius: 22,
+    elevation: 8,
   },
-  submitBtn: {
-    backgroundColor: COLORS.ink,
+  dropdownGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  gridOption: {
+    width: '48%',
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: '#e2e5dc',
+    borderRadius: 99,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
-    borderRadius: 12,
+    position: 'relative',
   },
-  submitBtnText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '700',
+  gridOptionActive: {
+    backgroundColor: '#f8ebe6',
+    borderColor: COLORS.accent,
+  },
+  gridOptionText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: COLORS.ink,
+    letterSpacing: -0.2,
+  },
+  gridOptionTextActive: {
+    color: COLORS.accent,
+    fontWeight: '800',
+  },
+  checkBadge: {
+    position: 'absolute',
+    top: -5,
+    right: 4,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 13,
+    backgroundColor: COLORS.bg,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  bottomHint: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: COLORS.muted,
+  },
+  counterText: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: COLORS.muted,
   },
 });
