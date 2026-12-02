@@ -597,6 +597,52 @@ export default function App() {
     } catch {}
   };
 
+  // 내 게시글별 마지막 확인 좋아요 수 및 인기글 알림 발송 이력 저장/조회
+  const getSeenLikeCountsKey = (userKey: string) => `hightime_seen_post_likes_${userKey}`;
+  const getSeenHotPostsKey = (userKey: string) => `hightime_seen_hot_posts_${userKey}`;
+
+  const loadSeenLikeCounts = (userKey: string): Record<string, number> => {
+    try {
+      if (typeof localStorage !== 'undefined' && userKey) {
+        const raw = localStorage.getItem(getSeenLikeCountsKey(userKey));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') return parsed;
+        }
+      }
+    } catch {}
+    return {};
+  };
+
+  const saveSeenLikeCounts = (userKey: string, counts: Record<string, number>) => {
+    try {
+      if (typeof localStorage !== 'undefined' && userKey) {
+        localStorage.setItem(getSeenLikeCountsKey(userKey), JSON.stringify(counts));
+      }
+    } catch {}
+  };
+
+  const loadSeenHotPostIds = (userKey: string): Set<string> => {
+    try {
+      if (typeof localStorage !== 'undefined' && userKey) {
+        const raw = localStorage.getItem(getSeenHotPostsKey(userKey));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return new Set(parsed.map(String));
+        }
+      }
+    } catch {}
+    return new Set();
+  };
+
+  const saveSeenHotPostIds = (userKey: string, ids: Set<string>) => {
+    try {
+      if (typeof localStorage !== 'undefined' && userKey) {
+        localStorage.setItem(getSeenHotPostsKey(userKey), JSON.stringify(Array.from(ids)));
+      }
+    } catch {}
+  };
+
   // 본인이 작성한 게시글 ID(익명 글 포함)를 사용자별로 저장/조회
   const getMyPostIdsStorageKey = (userKey: string) => `hightime_my_post_ids_${userKey}`;
 
@@ -768,12 +814,20 @@ export default function App() {
     setMajorPosts(dbMajor);
 
     if (!isLoggedIn || !currentUser.name) return;
-    // 스토리지에 저장된 이미 확인한 댓글 ID 동기화 (로그인/새로고침 시 재알림 방지)
+    // 스토리지에 저장된 이미 확인한 댓글/좋아요/인기글 상태 동기화 (재알림 방지)
     const storedSeen = loadSeenCommentIds(myChatKey);
     storedSeen.forEach((id) => seenCommentNotiIdsRef.current.add(id));
+    const seenLikeCounts = loadSeenLikeCounts(myChatKey);
+    const seenHotIds = loadSeenHotPostIds(myChatKey);
 
-    const incomingCommentNotis: NotificationItem[] = [];
-    let addedSeen = false;
+    // 전체 전공 게시글 중 실시간 인기 1위(좋아요 3개 이상 최다) 계산
+    const maxMajorLikes = dbMajor.reduce((max, p) => Math.max(max, p.likes || 0), 0);
+
+    const incomingPostNotis: NotificationItem[] = [];
+    let addedSeenComment = false;
+    let updatedLikeCounts = false;
+    let updatedHotIds = false;
+
     for (const post of dbMajor) {
       const isMyPost =
         Boolean(post.isMine) ||
@@ -782,6 +836,7 @@ export default function App() {
             (Boolean(currentUser.nickname) && post.author.nickname === currentUser.nickname)));
       if (!isMyPost) continue;
 
+      // 1) 내 게시글에 새 댓글이 달렸을 때
       for (const c of post.comments || []) {
         const commentAuthorName = c.author?.nickname || '';
         const isMyComment =
@@ -792,8 +847,8 @@ export default function App() {
         if (seenCommentNotiIdsRef.current.has(c.id)) continue;
 
         seenCommentNotiIdsRef.current.add(c.id);
-        addedSeen = true;
-        incomingCommentNotis.push({
+        addedSeenComment = true;
+        incomingPostNotis.push({
           id: `comment-noti-${c.id}`,
           type: 'comment',
           title: `${commentAuthorName || '학생'}님이 내 글에 댓글을 남겼어요`,
@@ -801,18 +856,68 @@ export default function App() {
           time: c.createdAt || '방금 전',
           isRead: false,
           postId: post.id,
+          boardType: 'major',
+        });
+      }
+
+      // 2) 내 게시글에 좋아요가 새로 달렸을 때
+      const currentLikes = post.likes || 0;
+      const prevLikes = seenLikeCounts[post.id];
+      if (prevLikes === undefined) {
+        seenLikeCounts[post.id] = currentLikes;
+        updatedLikeCounts = true;
+      } else if (currentLikes > prevLikes) {
+        const diff = currentLikes - prevLikes;
+        seenLikeCounts[post.id] = currentLikes;
+        updatedLikeCounts = true;
+        incomingPostNotis.push({
+          id: `like-noti-${post.id}-${currentLikes}`,
+          type: 'like',
+          title: '내 게시글에 좋아요가 달렸어요',
+          message: `"${post.title}" 글에 좋아요 ${diff > 1 ? `+${diff}` : '1개'}가 추가됐어요 (총 ${currentLikes}개)`,
+          time: '방금 전',
+          isRead: false,
+          postId: post.id,
+          boardType: 'major',
+        });
+      } else if (currentLikes < prevLikes) {
+        seenLikeCounts[post.id] = currentLikes;
+        updatedLikeCounts = true;
+      }
+
+      // 3) 내 게시글이 인기 게시글(좋아요 5개 이상 또는 실시간 인기 1위)이 되었을 때
+      const isHotPost =
+        currentLikes >= 5 || (maxMajorLikes >= 3 && currentLikes === maxMajorLikes);
+      if (isHotPost && !seenHotIds.has(post.id)) {
+        seenHotIds.add(post.id);
+        updatedHotIds = true;
+        incomingPostNotis.push({
+          id: `hot-noti-${post.id}`,
+          type: 'hot',
+          title: '내 글이 인기 게시글에 올랐어요!',
+          message: `"${post.title}" 글이 많은 친구들의 공감을 받고 있어요.`,
+          time: '방금 전',
+          isRead: false,
+          postId: post.id,
+          boardType: 'major',
         });
       }
     }
 
-    if (addedSeen) {
+    if (addedSeenComment) {
       saveSeenCommentIds(myChatKey, seenCommentNotiIdsRef.current);
     }
+    if (updatedLikeCounts) {
+      saveSeenLikeCounts(myChatKey, seenLikeCounts);
+    }
+    if (updatedHotIds) {
+      saveSeenHotPostIds(myChatKey, seenHotIds);
+    }
 
-    if (incomingCommentNotis.length > 0) {
+    if (incomingPostNotis.length > 0) {
       setNotifications((prev) => {
         const existingIds = new Set(prev.map((n) => n.id));
-        const fresh = incomingCommentNotis.filter((n) => !existingIds.has(n.id));
+        const fresh = incomingPostNotis.filter((n) => !existingIds.has(n.id));
         return fresh.length > 0 ? [...fresh.reverse(), ...prev] : prev;
       });
     }
@@ -838,7 +943,105 @@ export default function App() {
 
     const refreshSchoolPosts = async () => {
       const dbSchool = await fetchSchoolPostsFromDb(currentSchool.id);
-      if (dbSchool) setSchoolPosts(markMySchoolPosts(dbSchool));
+      if (!dbSchool) return;
+      const marked = markMySchoolPosts(dbSchool);
+      setSchoolPosts(marked);
+
+      if (!isLoggedIn || !currentUser.name) return;
+      const storedSeen = loadSeenCommentIds(myChatKey);
+      storedSeen.forEach((id) => seenCommentNotiIdsRef.current.add(id));
+      const seenLikeCounts = loadSeenLikeCounts(myChatKey);
+      const seenHotIds = loadSeenHotPostIds(myChatKey);
+      const maxSchoolLikes = marked.reduce((max, p) => Math.max(max, p.likes || 0), 0);
+
+      const incomingSchoolNotis: NotificationItem[] = [];
+      let addedSeenComment = false;
+      let updatedLikeCounts = false;
+      let updatedHotIds = false;
+
+      for (const post of marked) {
+        const isMyPost =
+          Boolean(post.isMine) ||
+          post.author === currentUser.name ||
+          (Boolean(currentUser.nickname) && post.author === currentUser.nickname);
+        if (!isMyPost) continue;
+
+        // 1) 우리학교 내 글에 새 댓글
+        for (const c of post.comments || []) {
+          const isMyComment =
+            c.author === currentUser.name ||
+            (Boolean(currentUser.nickname) && c.author === currentUser.nickname);
+          if (isMyComment) continue;
+          if (seenCommentNotiIdsRef.current.has(c.id)) continue;
+          seenCommentNotiIdsRef.current.add(c.id);
+          addedSeenComment = true;
+          incomingSchoolNotis.push({
+            id: `school-comment-noti-${c.id}`,
+            type: 'comment',
+            title: `${c.isAnonymous ? '익명' : c.author || '학생'}님이 내 글에 댓글을 남겼어요`,
+            message: c.content,
+            time: c.createdAt || '방금 전',
+            isRead: false,
+            postId: post.id,
+            boardType: 'school',
+          });
+        }
+
+        // 2) 우리학교 내 글에 새 좋아요
+        const currentLikes = post.likes || 0;
+        const prevLikes = seenLikeCounts[post.id];
+        if (prevLikes === undefined) {
+          seenLikeCounts[post.id] = currentLikes;
+          updatedLikeCounts = true;
+        } else if (currentLikes > prevLikes) {
+          const diff = currentLikes - prevLikes;
+          seenLikeCounts[post.id] = currentLikes;
+          updatedLikeCounts = true;
+          incomingSchoolNotis.push({
+            id: `school-like-noti-${post.id}-${currentLikes}`,
+            type: 'like',
+            title: '우리학교 내 글에 좋아요가 달렸어요',
+            message: `"${post.title}" 글에 좋아요 ${diff > 1 ? `+${diff}` : '1개'}가 추가됐어요 (총 ${currentLikes}개)`,
+            time: '방금 전',
+            isRead: false,
+            postId: post.id,
+            boardType: 'school',
+          });
+        } else if (currentLikes < prevLikes) {
+          seenLikeCounts[post.id] = currentLikes;
+          updatedLikeCounts = true;
+        }
+
+        // 3) 우리학교 인기 게시글 달성
+        const isHotSchoolPost =
+          currentLikes >= 5 || (maxSchoolLikes >= 3 && currentLikes === maxSchoolLikes);
+        if (isHotSchoolPost && !seenHotIds.has(post.id)) {
+          seenHotIds.add(post.id);
+          updatedHotIds = true;
+          incomingSchoolNotis.push({
+            id: `school-hot-noti-${post.id}`,
+            type: 'hot',
+            title: '우리학교 인기 게시글에 올랐어요!',
+            message: `"${post.title}" 글이 많은 친구들의 공감을 받고 있어요.`,
+            time: '방금 전',
+            isRead: false,
+            postId: post.id,
+            boardType: 'school',
+          });
+        }
+      }
+
+      if (addedSeenComment) saveSeenCommentIds(myChatKey, seenCommentNotiIdsRef.current);
+      if (updatedLikeCounts) saveSeenLikeCounts(myChatKey, seenLikeCounts);
+      if (updatedHotIds) saveSeenHotPostIds(myChatKey, seenHotIds);
+
+      if (incomingSchoolNotis.length > 0) {
+        setNotifications((prev) => {
+          const existingIds = new Set(prev.map((n) => n.id));
+          const fresh = incomingSchoolNotis.filter((n) => !existingIds.has(n.id));
+          return fresh.length > 0 ? [...fresh.reverse(), ...prev] : prev;
+        });
+      }
     };
 
     (async () => {
@@ -1156,6 +1359,9 @@ export default function App() {
   /** 전공게시판 글 등록 */
   const handleSubmitMajorPost = (post: MajorPost) => {
     addMyPostId(myChatKey, post.id);
+    const counts = loadSeenLikeCounts(myChatKey);
+    counts[post.id] = 0;
+    saveSeenLikeCounts(myChatKey, counts);
     setMajorPosts((prev) => [{ ...post, isMine: true }, ...prev]);
     if (!isPreviewMode) insertMajorPostToDb(post);
   };
@@ -1163,6 +1369,9 @@ export default function App() {
   /** 우리학교 글 등록 */
   const handleSubmitSchoolPost = (post: SchoolPost) => {
     addMyPostId(myChatKey, post.id);
+    const counts = loadSeenLikeCounts(myChatKey);
+    counts[post.id] = 0;
+    saveSeenLikeCounts(myChatKey, counts);
     setSchoolPosts((prev) => [{ ...post, isMine: true }, ...prev]);
     if (!isPreviewMode) insertSchoolPostToDb(post, currentSchool.id);
   };
@@ -1176,6 +1385,9 @@ export default function App() {
         const nextLikes = Math.max(0, post.likes + (nextLiked ? 1 : -1));
         if (!isPreviewMode) {
           toggleMyLikeIdStorage(myChatKey, postId, nextLiked);
+          const counts = loadSeenLikeCounts(myChatKey);
+          counts[postId] = nextLikes;
+          saveSeenLikeCounts(myChatKey, counts);
           updateSchoolPostInteractionInDb(
             postId,
             nextLikes,
@@ -1303,6 +1515,9 @@ export default function App() {
         const nextLikes = Math.max(0, post.likes + (liked ? -1 : 1));
         if (!isPreviewMode) {
           toggleMyLikeIdStorage(myChatKey, postId, nextLiked);
+          const counts = loadSeenLikeCounts(myChatKey);
+          counts[postId] = nextLikes;
+          saveSeenLikeCounts(myChatKey, counts);
           updateMajorPostInDb(postId, { likes: nextLikes });
         }
         return {
@@ -1892,11 +2107,19 @@ export default function App() {
           if (item.type === 'chat' && item.roomId) {
             setActiveChatRoomId(item.roomId);
             setActiveTab('chat');
-          } else if (item.type === 'comment' && item.postId) {
-            const targetPost = majorPosts.find((p) => p.id === item.postId);
-            if (targetPost) {
-              setSelectedPost(targetPost);
-              setIsPostDetailOpen(true);
+          } else if (
+            (item.type === 'comment' || item.type === 'like' || item.type === 'hot') &&
+            item.postId
+          ) {
+            if (item.boardType === 'school') {
+              setBoardSubTab('school');
+              setActiveTab('board');
+            } else {
+              const targetPost = majorPosts.find((p) => p.id === item.postId);
+              if (targetPost) {
+                setSelectedPost(targetPost);
+                setIsPostDetailOpen(true);
+              }
             }
           }
         }}

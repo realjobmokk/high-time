@@ -208,13 +208,14 @@ export interface DaySchedule {
 // 알림 아이템
 export interface NotificationItem {
   id: string;
-  type: 'comment' | 'question' | 'like' | 'notice' | 'chat';
+  type: 'comment' | 'question' | 'like' | 'hot' | 'notice' | 'chat';
   title: string;
   message: string;
   time: string;
   isRead: boolean;
   roomId?: string;
   postId?: string;
+  boardType?: 'major' | 'school';
 }
 
 // 사용자가 직접 추가/편집하는 주간 시간표 수업 블록 아이템 (에브리타임 스타일)

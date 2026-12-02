@@ -37,7 +37,9 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       case 'question':
         return { name: 'heart', color: COLORS.accent, bg: COLORS.accentSoft };
       case 'like':
-        return { name: 'thumbs-up', color: COLORS.success, bg: COLORS.sageSurface };
+        return { name: 'heart', color: COLORS.accent, bg: COLORS.accentSoft };
+      case 'hot':
+        return { name: 'flame', color: COLORS.accent, bg: COLORS.accentSoft };
       case 'notice':
       default:
         return { name: 'shield-checkmark', color: COLORS.ink, bg: COLORS.sageCard };
