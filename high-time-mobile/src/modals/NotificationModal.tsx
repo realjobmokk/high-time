@@ -1,12 +1,14 @@
 // 알림 센터 모달 컴포넌트
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   StyleSheet,
   View,
   Text,
-  Modal,
   TouchableOpacity,
   ScrollView,
+  Animated,
+  Easing,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NotificationItem } from '../types';
@@ -46,10 +48,39 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
     }
   };
 
+  const overlayFade = useRef(new Animated.Value(0)).current;
+  const sheetSlideY = useRef(new Animated.Value(360)).current;
+
+  useEffect(() => {
+    if (visible) {
+      overlayFade.setValue(0);
+      sheetSlideY.setValue(360);
+      const raf = requestAnimationFrame(() => {
+        Animated.parallel([
+          Animated.timing(overlayFade, {
+            toValue: 1,
+            duration: 200,
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+          Animated.timing(sheetSlideY, {
+            toValue: 0,
+            duration: 260,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+        ]).start();
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+  }, [visible]);
+
   return (
-    <PhoneModal visible={visible} animationType="slide" transparent>
-      <View style={styles.overlay}>
-        <View style={styles.modalContainer}>
+    <PhoneModal visible={visible} animationType="none" transparent onRequestClose={onClose}>
+      <Animated.View style={[styles.overlay, { opacity: overlayFade }]}>
+        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} />
+        <Animated.View
+          style={[styles.modalContainer, { transform: [{ translateY: sheetSlideY }] }]}
+        >
           {/* 헤더 */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
@@ -100,8 +131,8 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
               })
             )}
           </ScrollView>
-        </View>
-      </View>
+        </Animated.View>
+      </Animated.View>
     </PhoneModal>
   );
 };

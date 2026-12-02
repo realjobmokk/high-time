@@ -1,16 +1,17 @@
 // 게시글 작성 모달 (전공게시판 & 우리학교 게시판 공용)
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   View,
   Text,
-  Modal,
   TouchableOpacity,
   ScrollView,
   TextInput,
   Alert,
   KeyboardAvoidingView,
   Platform,
+  Animated,
+  Easing,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PhoneModal } from '../components/PhoneModal';
@@ -131,14 +132,43 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
 
   const TITLE_MAX = 60;
   const CONTENT_MAX = 2000;
+  const overlayFade = useRef(new Animated.Value(0)).current;
+  const sheetSlideY = useRef(new Animated.Value(400)).current;
+
+  useEffect(() => {
+    if (visible) {
+      overlayFade.setValue(0);
+      sheetSlideY.setValue(400);
+      const raf = requestAnimationFrame(() => {
+        Animated.parallel([
+          Animated.timing(overlayFade, {
+            toValue: 1,
+            duration: 200,
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+          Animated.timing(sheetSlideY, {
+            toValue: 0,
+            duration: 260,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+        ]).start();
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+  }, [visible]);
 
   return (
-    <PhoneModal visible={visible} animationType="slide" transparent>
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.modalContainer}>
+    <PhoneModal visible={visible} animationType="none" transparent onRequestClose={onClose}>
+      <Animated.View style={[styles.overlay, { opacity: overlayFade }]}>
+        <KeyboardAvoidingView
+          style={{ flex: 1, justifyContent: 'flex-end' }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} />
+          <Animated.View
+            style={[styles.modalContainer, { transform: [{ translateY: sheetSlideY }] }]}
+          >
           {/* 헤더 */}
           <View style={styles.header}>
             <View>
@@ -297,8 +327,9 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
               <Text style={styles.submitBtnText}>등록하기</Text>
             </TouchableOpacity>
           </View>
-        </View>
-      </KeyboardAvoidingView>
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </Animated.View>
     </PhoneModal>
   );
 };

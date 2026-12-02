@@ -11,14 +11,25 @@ export const PhoneModal: React.FC<ModalProps> = ({ children, ...props }) => {
   const { width } = useWindowDimensions();
 
   if (Platform.OS !== 'web') {
-    return <Modal {...props}>{children}</Modal>;
+    return (
+      <Modal statusBarTranslucent {...props}>
+        {children}
+      </Modal>
+    );
   }
 
-  // 실제 모바일 브라우저(<=520px)에서는 가짜 프레임 없이 전체 화면 끝까지 모달 배경을 꽉 채움
+  // 실제 모바일 브라우저(<=520px)에서는 가짜 프레임 없이 전체 화면(상단 노치/다이나믹아일랜드 포함)을 꽉 채움
   if (width <= 520) {
     return (
-      <Modal {...props} transparent>
-        <View style={{ flex: 1, width: '100%', minHeight: '100dvh' as any }}>
+      <Modal statusBarTranslucent {...props} transparent>
+        <View
+          style={{
+            flex: 1,
+            width: '100%',
+            height: '100%' as any,
+            minHeight: '100dvh' as any,
+          }}
+        >
           {children}
         </View>
       </Modal>
