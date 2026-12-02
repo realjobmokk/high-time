@@ -329,7 +329,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           <View style={styles.timetableTitleRow}>
             <Text style={styles.sectionTitle}>내 시간표</Text>
             <Text style={[styles.sectionTitle, { color: COLORS.muted }]}>-</Text>
-            <Text style={[styles.sectionTitle, { color: COLORS.accent }]}>
+            <Text style={[styles.sectionTitle, { color: COLORS.ink }]}>
               {isWeekend
                 ? '주말'
                 : isPreviewMode
@@ -343,7 +343,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             activeOpacity={0.75}
             accessibilityLabel="시간표 편집"
           >
-            <Ionicons name="create-outline" size={16} color={COLORS.accent} />
+            <Ionicons name="create-outline" size={16} color={COLORS.ink} />
           </TouchableOpacity>
         </View>
 
