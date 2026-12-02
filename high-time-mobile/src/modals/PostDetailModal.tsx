@@ -112,20 +112,16 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
   return (
     <PhoneModal visible={visible} animationType="none" transparent onRequestClose={closeWithSlide}>
       <Animated.View style={[styles.overlay, { opacity: overlayFade }]}>
-        <TouchableOpacity
-          style={StyleSheet.absoluteFill}
-          activeOpacity={1}
-          onPress={closeWithSlide}
-        />
         <KeyboardAvoidingView
           style={{ flex: 1, justifyContent: 'flex-end' }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <TouchableOpacity style={{ height: 34 }} activeOpacity={1} onPress={closeWithSlide} />
+          <TouchableOpacity style={{ height: 42 }} activeOpacity={1} onPress={closeWithSlide} />
           <Animated.View
             style={[
               styles.modalContainer,
               {
+                marginTop: 0,
                 borderTopLeftRadius: 24,
                 borderTopRightRadius: 24,
                 overflow: 'hidden',

@@ -13,24 +13,29 @@ export function useSwipeDownDismiss(visible: boolean, onClose: () => void) {
 
   useEffect(() => {
     if (visible) {
-      overlayFade.setValue(0);
-      sheetSlideY.setValue(360);
-      const raf = requestAnimationFrame(() => {
-        Animated.parallel([
-          Animated.timing(overlayFade, {
-            toValue: 1,
-            duration: 190,
-            useNativeDriver: Platform.OS !== 'web',
-          }),
-          Animated.timing(sheetSlideY, {
-            toValue: 0,
-            duration: 240,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: Platform.OS !== 'web',
-          }),
-        ]).start();
-      });
-      return () => cancelAnimationFrame(raf);
+      overlayFade.stopAnimation();
+      sheetSlideY.stopAnimation();
+      overlayFade.setValue(0.2);
+      sheetSlideY.setValue(240);
+      Animated.parallel([
+        Animated.timing(overlayFade, {
+          toValue: 1,
+          duration: 180,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(sheetSlideY, {
+          toValue: 0,
+          duration: 220,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ]).start();
+      // 안전장치: 애니메이션이 중단되더라도 모달이 투명하거나 내려간 채 멈추지 않도록 보장
+      const safetyTimer = setTimeout(() => {
+        overlayFade.setValue(1);
+        sheetSlideY.setValue(0);
+      }, 320);
+      return () => clearTimeout(safetyTimer);
     }
   }, [visible]);
 

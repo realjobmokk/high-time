@@ -330,16 +330,15 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
       {/* 우리학교 게시글 상세 & 좋아요/댓글 모달 (아래로 쓸어내리면 닫힘) */}
       <PhoneModal visible={Boolean(selectedPost)} animationType="none" transparent onRequestClose={closeDetailWithSlide}>
         <Animated.View style={[styles.detailOverlay, { opacity: detailOverlayFade }]}>
-          <TouchableOpacity
-            style={StyleSheet.absoluteFill}
-            activeOpacity={1}
-            onPress={closeDetailWithSlide}
-          />
           <KeyboardAvoidingView
             style={{ flex: 1, justifyContent: 'flex-end' }}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
-            <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={closeDetailWithSlide} />
+            <TouchableOpacity
+              style={StyleSheet.absoluteFill}
+              activeOpacity={1}
+              onPress={closeDetailWithSlide}
+            />
             <Animated.View
               style={[styles.detailModal, { transform: [{ translateY: detailSlideY }] }]}
             >
