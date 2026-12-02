@@ -1863,12 +1863,17 @@ export default function App() {
     insertDirectQuestionToDb(question);
   };
 
-  /** 입시 질문 댓글(답변) 등록 */
-  const handleAddQuestionComment = (questionId: string, content: string) => {
+  /** 입시 질문 댓글(답변) 등록 (익명 지원) */
+  const handleAddQuestionComment = (
+    questionId: string,
+    content: string,
+    isAnonymous = false
+  ) => {
     const newComment = {
       id: `qc-${Date.now()}`,
       author: currentUser.name || '학생',
       grade: currentUser.grade || '고2',
+      isAnonymous,
       content,
       createdAt: '방금 전',
     };
@@ -1897,6 +1902,49 @@ export default function App() {
         };
       })
     );
+  };
+
+  /** 입시 질문 댓글(답변) 삭제 (확인 모달 + DB 동기화) */
+  const handleDeleteQuestionComment = (questionId: string, commentId: string) => {
+    setDeleteConfirmModal({
+      title: '댓글 삭제',
+      message: '이 댓글을 삭제하시겠습니까?',
+      confirmLabel: '삭제',
+      onConfirm: () => {
+        setDirectQuestions((prev) =>
+          prev.map((q) => {
+            if (q.id !== questionId) return q;
+            let existing: any[] = [];
+            if (q.answer) {
+              try {
+                const parsed = JSON.parse(q.answer);
+                existing = Array.isArray(parsed) ? parsed : [];
+              } catch {
+                existing = [];
+              }
+            }
+            const nextComments = existing.filter((c) => c.id !== commentId);
+            const nextAnswerJson = nextComments.length > 0 ? JSON.stringify(nextComments) : '';
+            const nextStatus: '답변완료' | '답변대기중' =
+              nextComments.length > 0 ? '답변완료' : '답변대기중';
+            if (!isPreviewMode) {
+              updateDirectQuestionAnswerInDb(
+                questionId,
+                nextAnswerJson,
+                nextStatus,
+                nextComments.length > 0 ? q.answeredAt || '방금 전' : ''
+              );
+            }
+            return {
+              ...q,
+              answer: nextComments.length > 0 ? nextAnswerJson : null,
+              status: nextStatus,
+              answeredAt: nextComments.length > 0 ? q.answeredAt : null,
+            };
+          })
+        );
+      },
+    });
   };
 
   /** 채팅방 메시지 전송 및 실시간 DB 저장 */
@@ -2055,11 +2103,13 @@ export default function App() {
               )}
               {boardSubTab === 'counseling' && (
                 <CounselingTab
+                  currentUser={currentUser}
                   directQuestions={directQuestions}
                   myQuestionIds={loadMyPostIds(myChatKey)}
                   onOpenAskDirect={() => handleOpenAskModal()}
                   onAddQuestionComment={handleAddQuestionComment}
                   onDeleteQuestion={handleDeleteDirectQuestion}
+                  onDeleteQuestionComment={handleDeleteQuestionComment}
                 />
               )}
             </View>

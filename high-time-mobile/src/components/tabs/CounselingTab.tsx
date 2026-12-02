@@ -11,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { DirectQuestion } from '../../types';
+import { CurrentUser, DirectQuestion } from '../../types';
 import { PhoneModal } from '../PhoneModal';
 import { COLORS } from '../../theme/colors';
 
@@ -19,6 +19,7 @@ interface QuestionCommentItem {
   id: string;
   author: string;
   grade?: string;
+  isAnonymous?: boolean;
   content: string;
   createdAt: string;
 }
@@ -40,25 +41,30 @@ function parseQuestionComments(answer: string | null, fallbackTime?: string | nu
 }
 
 interface CounselingTabProps {
+  currentUser: CurrentUser;
   directQuestions: DirectQuestion[];
   myQuestionIds?: Set<string>;
   onOpenAskDirect: () => void;
-  onAddQuestionComment: (questionId: string, content: string) => void;
+  onAddQuestionComment: (questionId: string, content: string, isAnonymous?: boolean) => void;
   onDeleteQuestion?: (questionId: string) => void;
+  onDeleteQuestionComment?: (questionId: string, commentId: string) => void;
 }
 
 export const CounselingTab: React.FC<CounselingTabProps> = ({
+  currentUser,
   directQuestions,
   myQuestionIds,
   onOpenAskDirect,
   onAddQuestionComment,
   onDeleteQuestion,
+  onDeleteQuestionComment,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('전체');
   const [isCategoryOpen, setIsCategoryOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [modalCommentText, setModalCommentText] = useState('');
+  const [isCommentAnon, setIsCommentAnon] = useState(false);
 
   const selectedQuestion = directQuestions.find((q) => q.id === selectedQuestionId) || null;
 
@@ -252,9 +258,12 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
 
                 <View style={styles.qaFooterRow}>
                   <Text style={styles.qaTime}>{item.createdAt}</Text>
-                  <Text style={styles.qaCommentCount}>
-                    💬 댓글 {parseQuestionComments(item.answer, item.answeredAt).length}개
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Ionicons name="chatbubble-outline" size={13} color={COLORS.muted} />
+                    <Text style={styles.qaCommentCount}>
+                      {parseQuestionComments(item.answer, item.answeredAt).length}
+                    </Text>
+                  </View>
                 </View>
               </TouchableOpacity>
               ))
@@ -294,7 +303,16 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
               <Text style={styles.detailHeaderTitle}>
                 입시 질문 · {selectedQuestion?.targetAuthor}
               </Text>
-              <View style={{ width: 22 }} />
+              {selectedQuestion && myQuestionIds?.has(selectedQuestion.id) && onDeleteQuestion ? (
+                <TouchableOpacity
+                  onPress={() => onDeleteQuestion(selectedQuestion.id)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Ionicons name="trash-outline" size={20} color={COLORS.accent} />
+                </TouchableOpacity>
+              ) : (
+                <View style={{ width: 22 }} />
+              )}
             </View>
 
             {selectedQuestion && (() => {
@@ -305,7 +323,7 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
               const submitModalComment = () => {
                 const trimmed = modalCommentText.trim();
                 if (!trimmed) return;
-                onAddQuestionComment(selectedQuestion.id, trimmed);
+                onAddQuestionComment(selectedQuestion.id, trimmed, isCommentAnon);
                 setModalCommentText('');
               };
 
@@ -348,23 +366,58 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
                       </Text>
                     ) : (
                       <View style={{ gap: 10, paddingBottom: 16 }}>
-                        {comments.map((c) => (
-                          <View key={c.id} style={styles.detailCommentCard}>
-                            <View style={styles.detailCommentTop}>
-                              <Text style={styles.detailCommentAuthor}>
-                                {c.author}
-                                {c.grade ? ` · ${c.grade}` : ''}
-                              </Text>
-                              <Text style={styles.qaTime}>{c.createdAt}</Text>
+                        {comments.map((c) => {
+                          const isMyComment =
+                            c.author === currentUser.name ||
+                            (Boolean(currentUser.nickname) && c.author === currentUser.nickname);
+                          return (
+                            <View key={c.id} style={styles.detailCommentCard}>
+                              <View style={styles.detailCommentTop}>
+                                <Text style={styles.detailCommentAuthor}>
+                                  {c.isAnonymous ? '익명' : c.author}
+                                  {c.grade ? ` · ${c.grade}` : ''}
+                                </Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                  <Text style={styles.qaTime}>{c.createdAt}</Text>
+                                  {isMyComment && onDeleteQuestionComment && (
+                                    <TouchableOpacity
+                                      onPress={() =>
+                                        onDeleteQuestionComment(selectedQuestion.id, c.id)
+                                      }
+                                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    >
+                                      <Ionicons
+                                        name="trash-outline"
+                                        size={13}
+                                        color={COLORS.accent}
+                                      />
+                                    </TouchableOpacity>
+                                  )}
+                                </View>
+                              </View>
+                              <Text style={styles.detailCommentBody}>{c.content}</Text>
                             </View>
-                            <Text style={styles.detailCommentBody}>{c.content}</Text>
-                          </View>
-                        ))}
+                          );
+                        })}
                       </View>
                     )}
                   </ScrollView>
 
                   <View style={styles.detailInputBar}>
+                    <TouchableOpacity
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 4 }}
+                      onPress={() => setIsCommentAnon((prev) => !prev)}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons
+                        name={isCommentAnon ? 'checkbox' : 'square-outline'}
+                        size={16}
+                        color={isCommentAnon ? COLORS.accent : '#94a3b8'}
+                      />
+                      <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.muted }}>
+                        익명
+                      </Text>
+                    </TouchableOpacity>
                     <TextInput
                       style={styles.detailInput}
                       value={modalCommentText}
