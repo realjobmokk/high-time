@@ -204,16 +204,13 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* 1. 오늘의 인사 (날짜 좌측 + 학교명 우측 배치) */}
+      {/* 1. 오늘의 인사 (학교명 좌측 배치) */}
       <View style={styles.greetingSection}>
-        <View style={styles.dateRow}>
-          <Text style={styles.dateText}>{fullDateLabel}</Text>
-          {!!currentSchool?.name && (
-            <Text style={styles.schoolNameText} numberOfLines={1}>
-              {currentSchool.name}
-            </Text>
-          )}
-        </View>
+        {!!currentSchool?.name && (
+          <Text style={styles.schoolNameText} numberOfLines={1}>
+            {currentSchool.name}
+          </Text>
+        )}
         <View style={styles.greetingRow}>
           <TouchableOpacity
             style={styles.greetingUserWrap}
@@ -582,7 +579,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.muted,
     letterSpacing: -0.2,
-    maxWidth: '55%',
   },
   greetingRow: {
     flexDirection: 'row',
