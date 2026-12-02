@@ -15,6 +15,7 @@ import { COLORS } from '../theme/colors';
 import { useSwipeDownDismiss } from '../hooks/useSwipeDismiss';
 import {
   getPushPermissionStatus,
+  getPushPermissionStatusAsync,
   requestPushPermission,
   PushPermissionState,
 } from '../services/pushNotificationService';
@@ -60,7 +61,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
 
   useEffect(() => {
     if (visible) {
-      setPushPerm(getPushPermissionStatus());
+      getPushPermissionStatusAsync().then((status) => setPushPerm(status));
     }
   }, [visible]);
 

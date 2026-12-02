@@ -2,6 +2,11 @@
 // 🗄️ HighTime (고교타임) - Supabase (PostgreSQL on AWS) 데이터베이스 연동 서비스
 // =============================================================================
 
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ExpoCrypto from 'expo-crypto';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import {
   MajorPost,
@@ -33,9 +38,22 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
-// Supabase 클라이언트 인스턴스 (설정되어 있을 때만 생성)
+// Supabase 클라이언트 인스턴스 (네이티브에서는 AsyncStorage 세션 유지 적용)
 export const supabase: SupabaseClient | null = isSupabaseConfigured()
-  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  ? createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY,
+      Platform.OS !== 'web'
+        ? {
+            auth: {
+              storage: AsyncStorage,
+              autoRefreshToken: true,
+              persistSession: true,
+              detectSessionInUrl: false,
+            },
+          }
+        : undefined
+    )
   : null;
 
 // =============================================================================
@@ -895,10 +913,17 @@ export async function checkUsernameAvailable(username: string): Promise<boolean>
   return !data || data.length === 0;
 }
 
-/** 비밀번호 SHA-256 해싱 (평문 저장 방지, Web Crypto API + JS 폴백) */
+/** 비밀번호 SHA-256 해싱 (웹 Web Crypto + 네이티브 expo-crypto 동일 해시 호환) */
 export async function hashPassword(raw: string): Promise<string> {
   const salted = `hightime_v1:${raw}`;
   try {
+    if (Platform.OS !== 'web') {
+      const hex = await ExpoCrypto.digestStringAsync(
+        ExpoCrypto.CryptoDigestAlgorithm.SHA256,
+        salted
+      );
+      if (hex) return `sha256:${hex}`;
+    }
     if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
       const data = new TextEncoder().encode(salted);
       const buf = await crypto.subtle.digest('SHA-256', data);
@@ -1292,13 +1317,74 @@ export interface GoogleOAuthUserInfo {
   avatarUrl?: string;
 }
 
-/** Google OAuth 로그인 시작 (브라우저에서 구글 계정 선택 창으로 이동) */
+/** 네이티브(iOS/Android) OAuth 브라우저 세션 완료 후 Supabase 세션 복원 헬퍼 */
+async function signInWithNativeOAuth(
+  provider: 'google' | 'kakao',
+  extraQueryParams?: Record<string, string>
+): Promise<{ ok: boolean; errorMessage?: string }> {
+  if (!supabase) {
+    return { ok: false, errorMessage: 'Supabase 연결 설정이 되어 있지 않습니다.' };
+  }
+
+  try {
+    const redirectTo = Linking.createURL('auth/callback');
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo,
+        skipBrowserRedirect: true,
+        queryParams: extraQueryParams,
+      },
+    });
+
+    if (error || !data?.url) {
+      return { ok: false, errorMessage: error?.message || '소셜 로그인 URL을 생성할 수 없습니다.' };
+    }
+
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    if (result.type !== 'success' || !result.url) {
+      return { ok: false, errorMessage: '로그인이 취소되었습니다.' };
+    }
+
+    // 콜백 URL에서 access_token/refresh_token 또는 PKCE code 추출
+    const urlObj = new URL(result.url);
+    const hashParams = new URLSearchParams(urlObj.hash.replace(/^#/, ''));
+    const accessToken = hashParams.get('access_token') || urlObj.searchParams.get('access_token');
+    const refreshToken = hashParams.get('refresh_token') || urlObj.searchParams.get('refresh_token');
+    const authCode = urlObj.searchParams.get('code');
+
+    if (accessToken && refreshToken) {
+      const { error: sessErr } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+      if (sessErr) return { ok: false, errorMessage: sessErr.message };
+      return { ok: true };
+    }
+
+    if (authCode) {
+      const { error: codeErr } = await supabase.auth.exchangeCodeForSession(authCode);
+      if (codeErr) return { ok: false, errorMessage: codeErr.message };
+      return { ok: true };
+    }
+
+    return { ok: false, errorMessage: '소셜 로그인 인증 토큰을 확인하지 못했습니다.' };
+  } catch (err: any) {
+    return { ok: false, errorMessage: err?.message || '네이티브 소셜 로그인 중 오류가 발생했습니다.' };
+  }
+}
+
+/** Google OAuth 로그인 시작 (웹/네이티브 공용) */
 export async function signInWithGoogleOAuth(): Promise<{
   ok: boolean;
   errorMessage?: string;
 }> {
   if (!supabase) {
     return { ok: false, errorMessage: 'Supabase 연결 설정이 되어 있지 않습니다.' };
+  }
+
+  if (Platform.OS !== 'web') {
+    return signInWithNativeOAuth('google', { prompt: 'select_account' });
   }
 
   const redirectTo =
@@ -1322,13 +1408,17 @@ export async function signInWithGoogleOAuth(): Promise<{
   return { ok: true };
 }
 
-/** 카카오 OAuth 로그인 시작 (카카오톡 계정 로그인 창으로 이동) */
+/** 카카오 OAuth 로그인 시작 (웹/네이티브 공용) */
 export async function signInWithKakaoOAuth(): Promise<{
   ok: boolean;
   errorMessage?: string;
 }> {
   if (!supabase) {
     return { ok: false, errorMessage: 'Supabase 연결 설정이 되어 있지 않습니다.' };
+  }
+
+  if (Platform.OS !== 'web') {
+    return signInWithNativeOAuth('kakao');
   }
 
   const redirectTo =
