@@ -51,7 +51,6 @@ export const DirectChatTab: React.FC<DirectChatTabProps> = ({
   onNavigateBoard,
 }) => {
   const [openRoomId, setOpenRoomId] = useState<string | null>(initialOpenRoomId);
-  const [chatFilter, setChatFilter] = useState<'all' | 'unread'>('all');
   const [inputText, setInputText] = useState('');
   const [blockError, setBlockError] = useState<string | null>(null);
 
@@ -143,14 +142,8 @@ export const DirectChatTab: React.FC<DirectChatTabProps> = ({
     }, 50);
   };
 
-  // 1. 채팅 목록 화면 (Figma v2.0 에디토리얼 디자인 적용)
+  // 1. 채팅 목록 화면
   if (!openRoomId || !activeRoom) {
-    const unreadRoomsCount = chatRooms.filter((r) => r.unreadCount > 0).length;
-    const displayedRooms =
-      chatFilter === 'unread'
-        ? chatRooms.filter((r) => r.unreadCount > 0)
-        : chatRooms;
-
     return (
       <ScrollView
         style={styles.container}
@@ -163,51 +156,15 @@ export const DirectChatTab: React.FC<DirectChatTabProps> = ({
           <Text style={styles.safetyText}>안심 1:1 멘토링 채팅</Text>
         </View>
 
-        {/* 대화 필터 (전체 / 안 읽음) */}
-        <View style={styles.filterRow}>
-          <TouchableOpacity
-            style={[styles.filterChip, chatFilter === 'all' && styles.filterChipActive]}
-            onPress={() => setChatFilter('all')}
-            activeOpacity={0.75}
-          >
-            <Text
-              style={[
-                styles.filterChipText,
-                chatFilter === 'all' && styles.filterChipTextActive,
-              ]}
-            >
-              전체 {chatRooms.length}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterChip, chatFilter === 'unread' && styles.filterChipActive]}
-            onPress={() => setChatFilter('unread')}
-            activeOpacity={0.75}
-          >
-            <Text
-              style={[
-                styles.filterChipText,
-                chatFilter === 'unread' && styles.filterChipTextActive,
-              ]}
-            >
-              안 읽음 {unreadRoomsCount}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
         {/* 대화 목록 */}
-        {displayedRooms.length === 0 ? (
+        {chatRooms.length === 0 ? (
           <View style={styles.emptyWrap}>
             <Ionicons name="chatbubbles-outline" size={40} color={COLORS.muted} />
-            <Text style={styles.emptyText}>
-              {chatFilter === 'unread'
-                ? '안 읽은 대화가 없습니다.'
-                : '진행 중인 1:1 대화가 없습니다.'}
-            </Text>
+            <Text style={styles.emptyText}>진행 중인 1:1 대화가 없습니다.</Text>
           </View>
         ) : (
           <View style={styles.roomListWrap}>
-            {displayedRooms.map((room, idx) => {
+            {chatRooms.map((room, idx) => {
               const isWarm = idx % 2 === 1;
               return (
                 <TouchableOpacity
