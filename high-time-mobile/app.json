@@ -41,7 +41,13 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "HighTime",
+      "shortName": "HighTime",
+      "display": "standalone",
+      "backgroundColor": "#fafaf6",
+      "themeColor": "#fafaf6",
+      "barStyle": "default"
     }
   }
 }

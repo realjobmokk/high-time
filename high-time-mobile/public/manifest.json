@@ -1,0 +1,24 @@
+{
+  "name": "HighTime",
+  "short_name": "HighTime",
+  "description": "고등학생을 위한 학교생활 & 커뮤니티 플랫폼",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fafaf6",
+  "theme_color": "#fafaf6",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

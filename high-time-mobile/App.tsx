@@ -2377,14 +2377,61 @@ export default function App() {
   // =========================================================
   //  6. 앱 최종 렌더링 (로그인 전에는 전용 4단계 로그인 화면부터 시작)
   // =========================================================
+  // 아이폰 홈 화면 추가 시 사파리 주소창 없는 독립 앱(Standalone PWA)처럼 실행되도록 head 메타 태그 주입
+  React.useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+
+    const ensureMeta = (name: string, content: string) => {
+      let el = document.querySelector(`meta[name="${name}"]`) as HTMLMetaElement | null;
+      if (!el) {
+        el = document.createElement('meta');
+        el.name = name;
+        document.head.appendChild(el);
+      }
+      el.content = content;
+    };
+
+    const ensureLink = (rel: string, href: string) => {
+      let el = document.querySelector(`link[rel="${rel}"]`) as HTMLLinkElement | null;
+      if (!el) {
+        el = document.createElement('link');
+        el.rel = rel;
+        document.head.appendChild(el);
+      }
+      el.href = href;
+    };
+
+    ensureMeta('apple-mobile-web-app-capable', 'yes');
+    ensureMeta('mobile-web-app-capable', 'yes');
+    ensureMeta('apple-mobile-web-app-status-bar-style', 'default');
+    ensureMeta('apple-mobile-web-app-title', 'HighTime');
+    ensureMeta('theme-color', '#fafaf6');
+    ensureMeta(
+      'viewport',
+      'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
+    );
+    ensureLink('manifest', '/manifest.json');
+    ensureLink('apple-touch-icon', '/apple-touch-icon.png');
+    document.title = 'HighTime';
+  }, []);
+
   // PC 웹 브라우저(8081)에서 볼 때도 스마트폰 화면 비율(430px)로 깔끔하게 보이도록 래핑
   // (실제 iOS/Android 앱에서는 전체 화면 그대로 동작)
   const renderWithWebPhoneFrame = (content: React.ReactNode) => {
     if (Platform.OS !== 'web') return <>{content}</>;
-    // 실제 모바일 브라우저(<=520px)로 접속한 경우 가짜 폰 프레임 없이 화면 전체를 100% 채움
+    // 실제 모바일 브라우저(<=520px) 및 홈 화면 독립 앱(PWA)에서 노치·홈바 안전 여백 포함 전체 화면 채움
     if (isSmallMobileWeb) {
       return (
-        <View style={{ flex: 1, width: '100%', minHeight: '100dvh' as any, backgroundColor: COLORS.bg }}>
+        <View
+          style={{
+            flex: 1,
+            width: '100%',
+            minHeight: '100dvh' as any,
+            backgroundColor: COLORS.bg,
+            paddingTop: 'env(safe-area-inset-top)' as any,
+            paddingBottom: 'env(safe-area-inset-bottom)' as any,
+          }}
+        >
           {content}
         </View>
       );
