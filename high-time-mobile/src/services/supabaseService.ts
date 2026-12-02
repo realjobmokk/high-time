@@ -1011,7 +1011,7 @@ export async function saveVerifiedUserToDb(
 ): Promise<boolean> {
   if (!supabase) return false;
 
-  const { error } = await supabase.from('users').insert({
+  const payload = {
     name: user.name,
     grade: user.grade,
     school_id: school.id,
@@ -1019,8 +1019,60 @@ export async function saveVerifiedUserToDb(
     pass_verified: user.passVerified,
     cert_verified: user.certVerified,
     verified_at: user.verifiedAt,
-  });
+  };
 
+  const trimmedLoginId = user.username?.trim().toLowerCase();
+
+  // login_id가 있는 계정(구글/카카오/일반 가입)은 새 행을 중복 INSERT하지 않고 기존 행만 UPDATE
+  if (trimmedLoginId) {
+    const { data: existing, error: selectErr } = await supabase
+      .from('users')
+      .select('user_id')
+      .eq('login_id', trimmedLoginId)
+      .limit(1);
+
+    if (!selectErr && existing && existing.length > 0) {
+      const { error: updateErr } = await supabase
+        .from('users')
+        .update(payload)
+        .eq('login_id', trimmedLoginId);
+      if (updateErr) {
+        console.warn('사용자 정보 DB 업데이트 오류:', updateErr.message);
+        return false;
+      }
+      return true;
+    }
+
+    // 기존 행이 없을 때만 login_id를 포함해 1회 INSERT
+    const { error: insertErr } = await supabase.from('users').insert({
+      login_id: trimmedLoginId,
+      ...payload,
+    });
+    if (insertErr && insertErr.code !== '23505') {
+      console.warn('사용자 인증 정보 DB 저장 오류:', insertErr.message);
+      return false;
+    }
+    return true;
+  }
+
+  // login_id가 없는 예외 케이스도 동일 이름+학교 행이 있으면 UPDATE로 중복 생성 방지
+  const { data: sameUser } = await supabase
+    .from('users')
+    .select('user_id')
+    .is('login_id', null)
+    .eq('name', user.name)
+    .eq('school_id', school.id)
+    .limit(1);
+
+  if (sameUser && sameUser.length > 0) {
+    const { error: updateErr } = await supabase
+      .from('users')
+      .update(payload)
+      .eq('user_id', sameUser[0].user_id);
+    return !updateErr;
+  }
+
+  const { error } = await supabase.from('users').insert(payload);
   if (error) {
     console.warn('사용자 인증 정보 DB 저장 오류:', error.message);
     return false;
