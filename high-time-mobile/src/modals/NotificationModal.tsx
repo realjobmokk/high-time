@@ -1,5 +1,5 @@
 // 알림 센터 모달 컴포넌트
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -13,6 +13,11 @@ import { NotificationItem } from '../types';
 import { PhoneModal } from '../components/PhoneModal';
 import { COLORS } from '../theme/colors';
 import { useSwipeDownDismiss } from '../hooks/useSwipeDismiss';
+import {
+  getPushPermissionStatus,
+  requestPushPermission,
+  PushPermissionState,
+} from '../services/pushNotificationService';
 
 interface NotificationModalProps {
   visible: boolean;
@@ -51,6 +56,18 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
     visible,
     onClose
   );
+  const [pushPerm, setPushPerm] = useState<PushPermissionState>(() => getPushPermissionStatus());
+
+  useEffect(() => {
+    if (visible) {
+      setPushPerm(getPushPermissionStatus());
+    }
+  }, [visible]);
+
+  const handleEnablePush = async () => {
+    const next = await requestPushPermission();
+    setPushPerm(next);
+  };
 
   return (
     <PhoneModal visible={visible} animationType="none" transparent onRequestClose={closeWithSlide}>
@@ -79,6 +96,42 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
               </View>
             </View>
           </View>
+
+          {/* 브라우저/OS 푸시 알림 권한 요청 배너 (미허용 시 표시) */}
+          {pushPerm === 'default' && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: COLORS.sageCard,
+                paddingHorizontal: 16,
+                paddingVertical: 11,
+                borderBottomWidth: 1,
+                borderBottomColor: COLORS.border,
+                gap: 10,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Ionicons name="notifications" size={16} color={COLORS.accent} />
+                <Text style={{ fontSize: 12.5, fontWeight: '600', color: COLORS.ink, flex: 1 }}>
+                  일정·댓글·인기글 푸시 알림 받기
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={handleEnablePush}
+                style={{
+                  backgroundColor: COLORS.accent,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 99,
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#ffffff' }}>허용</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
           {/* 알림 목록 */}
           <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>

@@ -92,6 +92,7 @@ import {
   fetchLatestVerifiedUserFromDb,
   fetchUserTimetableFromDb,
   saveUserTimetableToDb,
+  fetchUserCalendarEventsFromDb,
   fetchChatRoomsFromDb,
   upsertChatMessageToDb,
   markChatRoomReadInDb,
@@ -105,6 +106,7 @@ import {
   fetchUserByLoginId,
 } from './src/services/supabaseService';
 import { searchNeisHighSchools } from './src/services/neisService';
+import { sendBrowserPushNotification } from './src/services/pushNotificationService';
 
 export default function App() {
   // 랜딩페이지 임베드(?preview=1) 시 로그인 화면 없이 바로 체험 모드로 진입
@@ -346,6 +348,50 @@ export default function App() {
     isPreviewMode ? PREVIEW_NOTIFICATIONS : INITIAL_NOTIFICATIONS
   );
   const notificationsLoadedKeyRef = React.useRef<string>('');
+  const [pushToast, setPushToast] = useState<NotificationItem | null>(null);
+  const pushToastY = React.useRef(new Animated.Value(-110)).current;
+  const pushToastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 인앱 상단 푸시 배너 + OS/브라우저 시스템 푸시 알림 통합 발송
+  const dispatchPushNotifications = React.useCallback(
+    (incoming: NotificationItem[]) => {
+      if (isPreviewMode || incoming.length === 0) return;
+
+      let newlyAdded: NotificationItem[] = [];
+      setNotifications((prev) => {
+        const existingIds = new Set(prev.map((n) => n.id));
+        const fresh = incoming.filter((n) => !existingIds.has(n.id));
+        if (fresh.length === 0) return prev;
+        newlyAdded = fresh;
+        return [...fresh.reverse(), ...prev];
+      });
+
+      // 상태 업데이트 이후 신규 알림에 대해서만 시스템 푸시 및 상단 배너 표시
+      setTimeout(() => {
+        if (newlyAdded.length === 0) return;
+        const latest = newlyAdded[newlyAdded.length - 1];
+        sendBrowserPushNotification(latest.title, latest.message, latest.id);
+
+        setPushToast(latest);
+        pushToastY.setValue(-110);
+        Animated.spring(pushToastY, {
+          toValue: 0,
+          bounciness: 6,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+
+        if (pushToastTimerRef.current) clearTimeout(pushToastTimerRef.current);
+        pushToastTimerRef.current = setTimeout(() => {
+          Animated.timing(pushToastY, {
+            toValue: -110,
+            duration: 220,
+            useNativeDriver: Platform.OS !== 'web',
+          }).start(() => setPushToast(null));
+        }, 4200);
+      }, 0);
+    },
+    [isPreviewMode, pushToastY]
+  );
 
   // 로그인한 사용자별 알림 내역 로컬 저장소 복원 (새로고침 시에도 읽음/알림 유지)
   React.useEffect(() => {
@@ -776,11 +822,7 @@ export default function App() {
       }
 
       if (incomingNotis.length > 0) {
-        setNotifications((prev) => {
-          const existingIds = new Set(prev.map((n) => n.id));
-          const fresh = incomingNotis.filter((n) => !existingIds.has(n.id));
-          return fresh.length > 0 ? [...fresh.reverse(), ...prev] : prev;
-        });
+        dispatchPushNotifications(incomingNotis);
       }
     }
   }, [
@@ -950,11 +992,7 @@ export default function App() {
     }
 
     if (incomingPostNotis.length > 0) {
-      setNotifications((prev) => {
-        const existingIds = new Set(prev.map((n) => n.id));
-        const fresh = incomingPostNotis.filter((n) => !existingIds.has(n.id));
-        return fresh.length > 0 ? [...fresh.reverse(), ...prev] : prev;
-      });
+      dispatchPushNotifications(incomingPostNotis);
     }
   }, [isLoggedIn, myChatKey, currentUser.name, currentUser.nickname, currentSchool.name]);
 
@@ -1071,11 +1109,7 @@ export default function App() {
       if (updatedHotIds) saveSeenHotPostIds(myChatKey, seenHotIds);
 
       if (incomingSchoolNotis.length > 0) {
-        setNotifications((prev) => {
-          const existingIds = new Set(prev.map((n) => n.id));
-          const fresh = incomingSchoolNotis.filter((n) => !existingIds.has(n.id));
-          return fresh.length > 0 ? [...fresh.reverse(), ...prev] : prev;
-        });
+        dispatchPushNotifications(incomingSchoolNotis);
       }
     };
 
@@ -1099,13 +1133,176 @@ export default function App() {
       syncMajorRef.current();
       refreshSchoolPosts();
       const dbQuestions = await fetchDirectQuestionsFromDb();
-      if (dbQuestions) setDirectQuestions(dbQuestions);
+      if (dbQuestions) {
+        setDirectQuestions(dbQuestions);
+        // 내가 올린 입시 질문에 새 댓글이 달렸을 때 푸시 알림 발송
+        const myPostIds = loadMyPostIds(myChatKey);
+        const incomingQNotis: NotificationItem[] = [];
+        let addedQSeen = false;
+        for (const q of dbQuestions) {
+          if (!myPostIds.has(q.id) || !q.answer) continue;
+          let parsedComments: any[] = [];
+          try {
+            const p = JSON.parse(q.answer);
+            if (Array.isArray(p)) parsedComments = p;
+          } catch {}
+          for (const c of parsedComments) {
+            if (!c?.id || seenCommentNotiIdsRef.current.has(c.id)) continue;
+            const isSelf =
+              c.author === currentUser.name ||
+              (Boolean(currentUser.nickname) && c.author === currentUser.nickname);
+            if (isSelf) {
+              seenCommentNotiIdsRef.current.add(c.id);
+              addedQSeen = true;
+              continue;
+            }
+            seenCommentNotiIdsRef.current.add(c.id);
+            addedQSeen = true;
+            incomingQNotis.push({
+              id: `q-comment-noti-${c.id}`,
+              type: 'comment',
+              title: '내 입시 질문에 새 답변이 달렸어요',
+              message: `${c.isAnonymous ? '익명' : c.author}: ${c.content}`,
+              time: c.createdAt || '방금 전',
+              isRead: false,
+            });
+          }
+        }
+        if (addedQSeen) saveSeenCommentIds(myChatKey, seenCommentNotiIdsRef.current);
+        if (incomingQNotis.length > 0) dispatchPushNotifications(incomingQNotis);
+      }
     }, 3500);
     return () => {
       unsubscribePosts();
       clearInterval(poll);
     };
   }, [currentSchool.id, isLoggedIn]);
+
+  // 설정한 개인 캘린더 일정이 다가올 때(D-1 / 오늘 / 시작 30분 전) 푸시 알림 자동 발송
+  React.useEffect(() => {
+    if (isPreviewMode || !isLoggedIn) return;
+
+    const checkUpcomingCalendarEvents = async () => {
+      const storageKey = `hightime_custom_calendar_${currentSchool.id}_${currentUser.name || 'student'}`;
+      let events: any[] = [];
+
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const raw = localStorage.getItem(storageKey);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) events = parsed;
+          }
+        }
+      } catch {}
+
+      if (events.length === 0 && myChatKey) {
+        const dbEvents = await fetchUserCalendarEventsFromDb(myChatKey);
+        if (dbEvents && dbEvents.length > 0) events = dbEvents;
+      }
+      if (events.length === 0) return;
+
+      const sentKey = `hightime_sent_schedule_notis_${encodeURIComponent(myChatKey)}`;
+      const sentSet = new Set<string>();
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const rawSent = localStorage.getItem(sentKey);
+          if (rawSent) {
+            const parsed = JSON.parse(rawSent);
+            if (Array.isArray(parsed)) parsed.forEach((id) => sentSet.add(String(id)));
+          }
+        }
+      } catch {}
+
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+        now.getDate()
+      ).padStart(2, '0')}`;
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(
+        2,
+        '0'
+      )}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+      const upcomingNotis: NotificationItem[] = [];
+      let changedSent = false;
+
+      for (const ev of events) {
+        if (!ev?.id || !ev?.date || !ev?.title) continue;
+
+        // 1) 내일 예정된 일정 (D-1)
+        if (ev.date === tomorrowStr) {
+          const notiId = `sched-d1-${ev.id}-${tomorrowStr}`;
+          if (!sentSet.has(notiId)) {
+            sentSet.add(notiId);
+            changedSent = true;
+            upcomingNotis.push({
+              id: notiId,
+              type: 'notice',
+              title: '내일 예정된 일정이 있어요 (D-1)',
+              message: `"${ev.title}" 일정이 내일(${ev.date.slice(5).replace('-', '/')}) 예정되어 있습니다.`,
+              time: '방금 전',
+              isRead: false,
+            });
+          }
+        }
+
+        // 2) 오늘 예정된 일정 (D-Day & 시작 30분 전)
+        if (ev.date === todayStr) {
+          if (!ev.isAllDay && typeof ev.startTime === 'string' && ev.startTime.includes(':')) {
+            const [hh, mm] = ev.startTime.split(':').map(Number);
+            const evMinutes = hh * 60 + mm;
+            const diffMin = evMinutes - nowMinutes;
+            if (diffMin > 0 && diffMin <= 30) {
+              const soonId = `sched-soon-${ev.id}-${todayStr}`;
+              if (!sentSet.has(soonId)) {
+                sentSet.add(soonId);
+                changedSent = true;
+                upcomingNotis.push({
+                  id: soonId,
+                  type: 'notice',
+                  title: '곧 시작하는 일정이 있어요',
+                  message: `"${ev.title}" 일정이 약 ${diffMin}분 뒤(${ev.startTime}) 시작됩니다.`,
+                  time: '방금 전',
+                  isRead: false,
+                });
+              }
+            }
+          }
+
+          const ddayId = `sched-d0-${ev.id}-${todayStr}`;
+          if (!sentSet.has(ddayId)) {
+            sentSet.add(ddayId);
+            changedSent = true;
+            upcomingNotis.push({
+              id: ddayId,
+              type: 'notice',
+              title: '오늘 예정된 일정이 있어요 (D-Day)',
+              message: `"${ev.title}"${!ev.isAllDay && ev.startTime ? ` (${ev.startTime})` : ''} 일정이 오늘입니다!`,
+              time: '방금 전',
+              isRead: false,
+            });
+          }
+        }
+      }
+
+      if (changedSent) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(sentKey, JSON.stringify(Array.from(sentSet).slice(-120)));
+          }
+        } catch {}
+      }
+      if (upcomingNotis.length > 0) {
+        dispatchPushNotifications(upcomingNotis);
+      }
+    };
+
+    checkUpcomingCalendarEvents();
+    const timer = setInterval(checkUpcomingCalendarEvents, 60000);
+    return () => clearInterval(timer);
+  }, [isPreviewMode, isLoggedIn, currentSchool.id, currentUser.name, myChatKey, dispatchPushNotifications]);
 
   // =========================================================
   //  4. 핸들러 함수들
@@ -2221,6 +2418,86 @@ export default function App() {
   return renderWithWebPhoneFrame(
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
+
+      {/* 인앱 상단 푸시 알림 토스트 배너 (일정 다가옴 · 댓글 · 인기글 · 채팅) */}
+      {pushToast && (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            top: 10,
+            left: 14,
+            right: 14,
+            zIndex: 9999,
+            transform: [{ translateY: pushToastY }],
+          }}
+        >
+          <TouchableOpacity
+            activeOpacity={0.92}
+            onPress={() => {
+              const target = pushToast;
+              setPushToast(null);
+              if (target.type === 'chat' && target.roomId) {
+                setActiveChatRoomId(target.roomId);
+                setActiveTab('chat');
+              } else if (target.postId && target.boardType === 'school') {
+                setBoardSubTab('school');
+                setActiveTab('board');
+              } else if (target.postId) {
+                const found = majorPosts.find((p) => p.id === target.postId);
+                if (found) {
+                  setSelectedPost(found);
+                  setIsPostDetailOpen(true);
+                }
+              } else {
+                setIsNotiModalOpen(true);
+              }
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 11,
+              backgroundColor: COLORS.ink,
+              borderRadius: 16,
+              paddingHorizontal: 14,
+              paddingVertical: 12,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 8 },
+              shadowOpacity: 0.25,
+              shadowRadius: 16,
+              elevation: 10,
+            }}
+          >
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 10,
+                backgroundColor: COLORS.accent,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 15, color: '#ffffff', fontWeight: '800' }}>
+                {pushToast.type === 'hot' ? '🔥' : pushToast.type === 'notice' ? '📅' : '💬'}
+              </Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}
+                numberOfLines={1}
+              >
+                {pushToast.title}
+              </Text>
+              <Text
+                style={{ fontSize: 12, color: '#d4d8d0', marginTop: 2 }}
+                numberOfLines={1}
+              >
+                {pushToast.message}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </Animated.View>
+      )}
 
       {/* 상단 고정 헤더 (1:1 채팅방 전체화면 진입 시 숨김) */}
       {!(activeTab === 'chat' && isChatRoomFullOpen) && (
