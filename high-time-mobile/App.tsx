@@ -1725,8 +1725,9 @@ export default function App() {
     handleStartDirectChatFromPost(post);
   };
 
-  /** 1:1 질문 등록 */
+  /** 입시 질문 등록 (내가 작성한 글 ID 저장 + DB 저장) */
   const handleSubmitQuestion = (question: DirectQuestion) => {
+    addMyPostId(myChatKey, question.id);
     setDirectQuestions((prev) => [question, ...prev]);
     insertDirectQuestionToDb(question);
   };
@@ -1978,6 +1979,8 @@ export default function App() {
             (Boolean(currentUser.nickname) && p.author === currentUser.nickname)
         );
         const scrappedMajorPostsList = majorPosts.filter((p) => Boolean(p.isScrappedByUser));
+        const mySavedPostIds = loadMyPostIds(myChatKey);
+        const myDirectQuestionsList = directQuestions.filter((q) => mySavedPostIds.has(q.id));
         return (
           <ProfileTab
             currentUser={currentUser}
@@ -1986,8 +1989,14 @@ export default function App() {
             mySchoolPostCount={mySchoolPostsList.length}
             myMajorPosts={myMajorPostsList}
             mySchoolPosts={mySchoolPostsList}
+            myDirectQuestions={myDirectQuestionsList}
             scrappedMajorPosts={scrappedMajorPostsList}
             onSelectMajorPost={handleSelectPost}
+            onNavigateDirectQuestions={() => {
+              setCounselingSubTab('direct');
+              setBoardSubTab('counseling');
+              setActiveTab('board');
+            }}
             myCommentCount={majorPosts.reduce((acc, p) => acc + p.commentCount, 0)}
             chatRoomCount={chatRooms.length}
             onUpdateProfile={handleUpdateProfile}

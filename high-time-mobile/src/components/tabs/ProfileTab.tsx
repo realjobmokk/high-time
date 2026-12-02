@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { CurrentUser, School, MajorPost, SchoolPost } from '../../types';
+import { CurrentUser, School, MajorPost, SchoolPost, DirectQuestion } from '../../types';
 import { MAJOR_CATEGORIES } from '../../data/mockData';
 import { PhoneModal } from '../PhoneModal';
 import { COLORS } from '../../theme/colors';
@@ -24,8 +24,10 @@ interface ProfileTabProps {
   mySchoolPostCount: number;
   myMajorPosts?: MajorPost[];
   mySchoolPosts?: SchoolPost[];
+  myDirectQuestions?: DirectQuestion[];
   scrappedMajorPosts?: MajorPost[];
   onSelectMajorPost?: (post: MajorPost) => void;
+  onNavigateDirectQuestions?: () => void;
   myCommentCount?: number;
   chatRoomCount?: number;
   onUpdateProfile: (updated: {
@@ -49,8 +51,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   mySchoolPostCount,
   myMajorPosts = [],
   mySchoolPosts = [],
+  myDirectQuestions = [],
   scrappedMajorPosts = [],
   onSelectMajorPost,
+  onNavigateDirectQuestions,
   myCommentCount = 0,
   chatRoomCount = 0,
   onUpdateProfile,
@@ -154,7 +158,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     }
   };
 
-  const totalMyPosts = myMajorPostCount + mySchoolPostCount;
+  const totalMyPosts = myMajorPostCount + mySchoolPostCount + myDirectQuestions.length;
 
   return (
     <ScrollView
@@ -512,7 +516,9 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                     </TouchableOpacity>
                   ))
                 )
-              ) : myMajorPosts.length === 0 && mySchoolPosts.length === 0 ? (
+              ) : myMajorPosts.length === 0 &&
+                mySchoolPosts.length === 0 &&
+                myDirectQuestions.length === 0 ? (
                 <View style={{ alignItems: 'center', paddingVertical: 40, gap: 8 }}>
                   <Ionicons name="document-text-outline" size={32} color={COLORS.muted} />
                   <Text style={{ fontSize: 13, color: COLORS.muted }}>
@@ -587,6 +593,42 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                         {post.createdAt}
                       </Text>
                     </View>
+                  ))}
+                  {myDirectQuestions.map((q) => (
+                    <TouchableOpacity
+                      key={q.id}
+                      style={{
+                        backgroundColor: COLORS.surface,
+                        borderRadius: 12,
+                        padding: 14,
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                        marginBottom: 10,
+                      }}
+                      onPress={() => {
+                        setIsActivityModalOpen(false);
+                        onNavigateDirectQuestions?.();
+                      }}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.accent }}>
+                        입시질문 · {q.targetAuthor}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 14,
+                          fontWeight: '800',
+                          color: COLORS.ink,
+                          marginTop: 4,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {q.topic}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: COLORS.muted, marginTop: 4 }}>
+                        {q.createdAt}
+                      </Text>
+                    </TouchableOpacity>
                   ))}
                 </>
               )}
