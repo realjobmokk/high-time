@@ -1,4 +1,4 @@
-// 입시 질문 게시판 글쓰기 및 입시 컨설팅 신청 모달
+// 입시 질문 게시판 글쓰기 모달
 import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
@@ -15,48 +15,34 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PhoneModal } from '../components/PhoneModal';
-import { CurrentUser, DirectQuestion, AdmissionConsult } from '../types';
+import { CurrentUser, DirectQuestion } from '../types';
 import { COLORS } from '../theme/colors';
 
 interface AskQuestionModalProps {
   visible: boolean;
-  mode: 'direct' | 'admission';
   defaultTarget?: string;
   defaultTopic?: string;
   currentUser: CurrentUser;
   onClose: () => void;
   onSubmitQuestion: (question: DirectQuestion) => void;
-  onSubmitConsult: (consult: AdmissionConsult) => void;
 }
 
 const QUESTION_CATEGORIES = ['수시/학종', '정시/수능', '생기부/세특', '내신/공부법', '대학/학과선택'];
-const CONSULT_CATEGORIES = ['학생부종합(학종)', '교과/수능최저', '논술/면접'];
 const TITLE_MAX = 60;
 const CONTENT_MAX = 1500;
 
 export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
   visible,
-  mode,
   defaultTarget = '',
   defaultTopic = '',
-  currentUser,
   onClose,
   onSubmitQuestion,
-  onSubmitConsult,
 }) => {
   // 입시 질문 게시판 폼 상태 (targetAuthor 필드에 질문 분류 저장)
   const [target, setTarget] = useState(defaultTarget || '수시/학종');
   const [topic, setTopic] = useState(defaultTopic);
   const [questionText, setQuestionText] = useState('');
   const [isPublic] = useState(true);
-
-  // 입시 상담 폼 상태
-  const [consultCategory, setConsultCategory] = useState('학생부종합(학종)');
-  const [targetMajor, setTargetMajor] = useState('');
-  const [targetSchool, setTargetSchool] = useState('');
-  const [gradeAverage, setGradeAverage] = useState('내신 일반고 1.8등급');
-  const [consultTitle, setConsultTitle] = useState('');
-  const [consultContent, setConsultContent] = useState('');
 
   // 인라인 입력 오류 상태 (웹/모바일 공통 표시)
   const [formError, setFormError] = useState<string | null>(null);
@@ -107,45 +93,6 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
     }
   };
 
-  // 입시 상담 등록
-  const handleSubmitAdmission = () => {
-    setFormError(null);
-    setErrorField(null);
-    if (!consultTitle.trim()) {
-      setErrorField('title');
-      setFormError('상담 제목을 입력해 주세요.');
-      return;
-    }
-    if (!consultContent.trim()) {
-      setErrorField('content');
-      setFormError('고민 내용을 입력해 주세요.');
-      return;
-    }
-
-    const newConsult: AdmissionConsult = {
-      id: `ac-${Date.now()}`,
-      category: consultCategory,
-      targetMajor: targetMajor.trim() || currentUser.targetMajor || '컴퓨터공학 / AI',
-      targetSchool: targetSchool.trim() || '수도권 주요 대학',
-      gradeAverage: gradeAverage.trim(),
-      title: consultTitle.trim(),
-      content: consultContent.trim(),
-      expertAdvice:
-        '전문 입시 컨설턴트가 학생부 기재 내용과 전형 유불리를 정밀 검토 중입니다. 곧 맞춤 피드백이 등록됩니다.',
-      expertName: '대치동 입시센터 전문위원',
-      status: '검토중',
-      createdAt: '방금 전',
-    };
-
-    onSubmitConsult(newConsult);
-    setConsultTitle('');
-    setConsultContent('');
-    onClose();
-    if (Platform.OS !== 'web') {
-      Alert.alert('성공', '입시 상담 신청이 접수되었습니다.');
-    }
-  };
-
   const overlayFade = useRef(new Animated.Value(0)).current;
   const sheetSlideY = useRef(new Animated.Value(400)).current;
 
@@ -188,16 +135,14 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                 <Ionicons
-                  name={mode === 'direct' ? 'chatbubble-ellipses-outline' : 'school-outline'}
+                  name="chatbubble-ellipses-outline"
                   size={20}
                   color={COLORS.accent}
                 />
-                <Text style={styles.headerTitle}>
-                  {mode === 'direct' ? '입시 질문 쓰기' : '입시 컨설팅 신청'}
-                </Text>
+                <Text style={styles.headerTitle}>입시 질문 쓰기</Text>
               </View>
               <Text style={styles.headerSub} numberOfLines={1}>
-                {mode === 'direct' ? '입시 질문 게시판' : '맞춤형 전형 · 생기부 상담'}
+                입시 질문 게시판
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -211,151 +156,67 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {mode === 'direct' ? (
-              <View>
-                <Text style={styles.sectionLabel}>질문 분야</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.chipScroll}
-                >
-                  {QUESTION_CATEGORIES.map((cat) => (
-                    <TouchableOpacity
-                      key={cat}
-                      style={[styles.chip, target === cat && styles.chipActive]}
-                      onPress={() => setTarget(cat)}
-                      activeOpacity={0.75}
-                    >
-                      <Text style={[styles.chipText, target === cat && styles.chipTextActive]}>
-                        {cat}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
+            <View>
+              <Text style={styles.sectionLabel}>질문 분야</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.chipScroll}
+              >
+                {QUESTION_CATEGORIES.map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.chip, target === cat && styles.chipActive]}
+                    onPress={() => setTarget(cat)}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.chipText, target === cat && styles.chipTextActive]}>
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
 
-                <View style={styles.labelRow}>
-                  <Text style={styles.sectionLabel}>질문 제목</Text>
-                  <Text style={styles.counterText}>
-                    {topic.length}/{TITLE_MAX}
-                  </Text>
-                </View>
-                <TextInput
-                  style={[styles.titleInput, errorField === 'title' && styles.inputError]}
-                  value={topic}
-                  maxLength={TITLE_MAX}
-                  onChangeText={(t) => {
-                    setTopic(t);
-                    if (errorField === 'title') setErrorField(null);
-                    setFormError(null);
-                  }}
-                  placeholder="질문 제목을 입력하세요"
-                  placeholderTextColor={COLORS.muted}
-                />
-
-                <View style={styles.labelRow}>
-                  <Text style={styles.sectionLabel}>상세 내용</Text>
-                  <Text style={styles.counterText}>
-                    {questionText.length}/{CONTENT_MAX}
-                  </Text>
-                </View>
-                <TextInput
-                  style={[styles.contentInput, errorField === 'content' && styles.inputError]}
-                  value={questionText}
-                  maxLength={CONTENT_MAX}
-                  onChangeText={(t) => {
-                    setQuestionText(t);
-                    if (errorField === 'content') setErrorField(null);
-                    setFormError(null);
-                  }}
-                  placeholder="수시/정시 전형 고민, 생기부 세특 방향, 내신별 지원 전략 등 궁금한 점을 자유롭게 적어주세요."
-                  placeholderTextColor={COLORS.muted}
-                  multiline
-                  textAlignVertical="top"
-                />
+              <View style={styles.labelRow}>
+                <Text style={styles.sectionLabel}>질문 제목</Text>
+                <Text style={styles.counterText}>
+                  {topic.length}/{TITLE_MAX}
+                </Text>
               </View>
-            ) : (
-              <View>
-                <Text style={styles.sectionLabel}>상담 희망 전형</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.chipScroll}
-                >
-                  {CONSULT_CATEGORIES.map((cat) => (
-                    <TouchableOpacity
-                      key={cat}
-                      style={[styles.chip, consultCategory === cat && styles.chipActive]}
-                      onPress={() => setConsultCategory(cat)}
-                      activeOpacity={0.75}
-                    >
-                      <Text
-                        style={[styles.chipText, consultCategory === cat && styles.chipTextActive]}
-                      >
-                        {cat}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
+              <TextInput
+                style={[styles.titleInput, errorField === 'title' && styles.inputError]}
+                value={topic}
+                maxLength={TITLE_MAX}
+                onChangeText={(t) => {
+                  setTopic(t);
+                  if (errorField === 'title') setErrorField(null);
+                  setFormError(null);
+                }}
+                placeholder="질문 제목을 입력하세요"
+                placeholderTextColor={COLORS.muted}
+              />
 
-                <Text style={[styles.sectionLabel, { marginTop: 18 }]}>목표 전공 & 희망 대학</Text>
-                <TextInput
-                  style={styles.titleInput}
-                  value={targetMajor}
-                  onChangeText={setTargetMajor}
-                  placeholder="예: 컴퓨터공학 / 서울대, 고려대"
-                  placeholderTextColor={COLORS.muted}
-                />
-
-                <Text style={[styles.sectionLabel, { marginTop: 16 }]}>현재 내신 · 모의고사</Text>
-                <TextInput
-                  style={styles.titleInput}
-                  value={gradeAverage}
-                  onChangeText={setGradeAverage}
-                  placeholder="예: 일반고 내신 1.6 / 국2 수1 영1"
-                  placeholderTextColor={COLORS.muted}
-                />
-
-                <View style={styles.labelRow}>
-                  <Text style={styles.sectionLabel}>상담 제목</Text>
-                  <Text style={styles.counterText}>
-                    {consultTitle.length}/{TITLE_MAX}
-                  </Text>
-                </View>
-                <TextInput
-                  style={[styles.titleInput, errorField === 'title' && styles.inputError]}
-                  value={consultTitle}
-                  maxLength={TITLE_MAX}
-                  onChangeText={(t) => {
-                    setConsultTitle(t);
-                    if (errorField === 'title') setErrorField(null);
-                    setFormError(null);
-                  }}
-                  placeholder="제목을 입력하세요"
-                  placeholderTextColor={COLORS.muted}
-                />
-
-                <View style={styles.labelRow}>
-                  <Text style={styles.sectionLabel}>상세 고민 내용</Text>
-                  <Text style={styles.counterText}>
-                    {consultContent.length}/{CONTENT_MAX}
-                  </Text>
-                </View>
-                <TextInput
-                  style={[styles.contentInput, errorField === 'content' && styles.inputError]}
-                  value={consultContent}
-                  maxLength={CONTENT_MAX}
-                  onChangeText={(t) => {
-                    setConsultContent(t);
-                    if (errorField === 'content') setErrorField(null);
-                    setFormError(null);
-                  }}
-                  placeholder="생기부 세특 상황, 수능 최저 충족 가능성, 전형 선택 고민 등을 적어주세요."
-                  placeholderTextColor={COLORS.muted}
-                  multiline
-                  textAlignVertical="top"
-                />
+              <View style={styles.labelRow}>
+                <Text style={styles.sectionLabel}>상세 내용</Text>
+                <Text style={styles.counterText}>
+                  {questionText.length}/{CONTENT_MAX}
+                </Text>
               </View>
-            )}
+              <TextInput
+                style={[styles.contentInput, errorField === 'content' && styles.inputError]}
+                value={questionText}
+                maxLength={CONTENT_MAX}
+                onChangeText={(t) => {
+                  setQuestionText(t);
+                  if (errorField === 'content') setErrorField(null);
+                  setFormError(null);
+                }}
+                placeholder="수시/정시 전형 고민, 생기부 세특 방향, 내신별 지원 전략 등 궁금한 점을 자유롭게 적어주세요."
+                placeholderTextColor={COLORS.muted}
+                multiline
+                textAlignVertical="top"
+              />
+            </View>
 
             {formError && (
               <View style={styles.errorBox}>
@@ -369,12 +230,10 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
           <View style={styles.footer}>
             <TouchableOpacity
               style={styles.submitBtn}
-              onPress={mode === 'direct' ? handleSubmitDirect : handleSubmitAdmission}
+              onPress={handleSubmitDirect}
               activeOpacity={0.8}
             >
-              <Text style={styles.submitBtnText}>
-                {mode === 'direct' ? '질문 등록하기' : '컨설팅 신청하기'}
-              </Text>
+              <Text style={styles.submitBtnText}>질문 등록하기</Text>
             </TouchableOpacity>
           </View>
           </Animated.View>

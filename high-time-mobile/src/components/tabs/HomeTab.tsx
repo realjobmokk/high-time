@@ -50,7 +50,6 @@ interface HomeTabProps {
   onOpenWriteModal: (targetBoard: 'major' | 'school') => void;
   onSelectPost: (post: MajorPost) => void;
   onOpenAskModal: () => void;
-  onOpenAdmissionConsult?: () => void;
 }
 
 const FULL_WEEKDAYS = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];

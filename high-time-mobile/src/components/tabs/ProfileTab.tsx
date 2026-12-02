@@ -39,7 +39,6 @@ interface ProfileTabProps {
     phone: string;
     profileImage?: string;
   }) => void;
-  onOpenAdmissionConsult?: () => void;
   onNavigateChat?: () => void;
   onLogout: () => void;
 }
@@ -58,7 +57,6 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   myCommentCount = 0,
   chatRoomCount = 0,
   onUpdateProfile,
-  onOpenAdmissionConsult,
   onNavigateChat,
   onLogout,
 }) => {
@@ -229,14 +227,6 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               {currentUser.targetMajor || '컴퓨터·IT·인공지능'}
             </Text>
           </View>
-          <TouchableOpacity
-            style={styles.consultLinkBtn}
-            onPress={onOpenAdmissionConsult}
-            activeOpacity={0.75}
-          >
-            <Text style={styles.consultLinkText}>입시 컨설팅</Text>
-            <Ionicons name="chevron-forward" size={14} color={COLORS.accent} />
-          </TouchableOpacity>
         </View>
       </View>
 

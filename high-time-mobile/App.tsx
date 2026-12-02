@@ -25,7 +25,6 @@ import {
   MajorPost,
   SchoolPost,
   DirectQuestion,
-  AdmissionConsult,
   ChatRoom,
   ChatMessage,
   NotificationItem,
@@ -38,7 +37,6 @@ import {
   INITIAL_MAJOR_POSTS,
   INITIAL_SCHOOL_POSTS,
   INITIAL_DIRECT_QUESTIONS,
-  INITIAL_ADMISSION_CONSULTS,
   INITIAL_CHAT_ROOMS,
   INITIAL_NOTIFICATIONS,
 } from './src/data/mockData';
@@ -90,8 +88,6 @@ import {
   deleteChatRoomFromDb,
   saveUserAvatarToDb,
   updateDirectQuestionAnswerInDb,
-  fetchAdmissionConsultsFromDb,
-  insertAdmissionConsultToDb,
   saveVerifiedUserToDb,
   fetchLatestVerifiedUserFromDb,
   fetchUserTimetableFromDb,
@@ -193,7 +189,6 @@ export default function App() {
   // =========================================================
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const [boardSubTab, setBoardSubTab] = useState<'major' | 'school' | 'counseling'>('major');
-  const [counselingSubTab, setCounselingSubTab] = useState<'direct' | 'admission'>('direct');
 
   // 메인 4탭 좌우 스와이프 및 부드러운 슬라이드/페이드 전환 애니메이션
   const TAB_ORDER: TabType[] = ['home', 'board', 'chat', 'profile'];
@@ -323,7 +318,6 @@ export default function App() {
   const [isPostDetailOpen, setIsPostDetailOpen] = useState(false);
   const [selectedPost, setSelectedPost] = useState<MajorPost | null>(null);
   const [isAskModalOpen, setIsAskModalOpen] = useState(false);
-  const [askMode, setAskMode] = useState<'direct' | 'admission'>('direct');
   const [askDefaultTarget, setAskDefaultTarget] = useState('');
   const [activeChatRoomId, setActiveChatRoomId] = useState<string | null>(null);
   const [chatRequestPost, setChatRequestPost] = useState<MajorPost | null>(null);
@@ -345,7 +339,6 @@ export default function App() {
     isPreviewMode ? PREVIEW_SCHOOL_POSTS : INITIAL_SCHOOL_POSTS
   );
   const [directQuestions, setDirectQuestions] = useState<DirectQuestion[]>(INITIAL_DIRECT_QUESTIONS);
-  const [admissionConsults, setAdmissionConsults] = useState<AdmissionConsult[]>(INITIAL_ADMISSION_CONSULTS);
   const [chatRooms, setChatRooms] = useState<ChatRoom[]>(
     isPreviewMode ? PREVIEW_CHAT_ROOMS : INITIAL_CHAT_ROOMS
   );
@@ -1087,16 +1080,14 @@ export default function App() {
     };
 
     (async () => {
-      const [, dbSchool, dbQuestions, dbConsults] = await Promise.all([
+      const [, dbSchool, dbQuestions] = await Promise.all([
         syncMajorRef.current(),
         fetchSchoolPostsFromDb(currentSchool.id),
         fetchDirectQuestionsFromDb(),
-        fetchAdmissionConsultsFromDb(),
       ]);
 
       if (dbSchool) setSchoolPosts(markMySchoolPosts(dbSchool));
       if (dbQuestions) setDirectQuestions(dbQuestions);
-      if (dbConsults) setAdmissionConsults(dbConsults);
     })();
 
     if (!isLoggedIn) return;
@@ -1369,7 +1360,7 @@ export default function App() {
           setGoogleLoginError(`소셜 로그인 오류: ${oauthErrDesc}`);
           window.history.replaceState({}, document.title, window.location.pathname);
         }
-      } catch {}
+      } catch { }
     }
 
     syncGoogleUser();
@@ -1757,9 +1748,8 @@ export default function App() {
     setIsPostDetailOpen(true);
   };
 
-  /** 1:1 질문 모달 열기 */
-  const handleOpenAskModal = (mode: 'direct' | 'admission' = 'direct', target = '') => {
-    setAskMode(mode);
+  /** 입시 질문 모달 열기 */
+  const handleOpenAskModal = (target = '') => {
     setAskDefaultTarget(target);
     setIsAskModalOpen(true);
   };
@@ -1909,12 +1899,6 @@ export default function App() {
     );
   };
 
-  /** 입시 상담 등록 */
-  const handleSubmitConsult = (consult: AdmissionConsult) => {
-    setAdmissionConsults((prev) => [consult, ...prev]);
-    insertAdmissionConsultToDb(consult);
-  };
-
   /** 채팅방 메시지 전송 및 실시간 DB 저장 */
   const handleUpdateChatRoom = (roomId: string, messages: ChatMessage[]) => {
     const targetRoom = chatRooms.find((r) => r.id === roomId);
@@ -2011,12 +1995,7 @@ export default function App() {
             onNavigateTab={handleNavigateTab}
             onOpenWriteModal={handleOpenWriteModal}
             onSelectPost={handleSelectPost}
-            onOpenAskModal={() => handleOpenAskModal('direct')}
-            onOpenAdmissionConsult={() => {
-              setCounselingSubTab('admission');
-              setBoardSubTab('counseling');
-              setActiveTab('board');
-            }}
+            onOpenAskModal={() => handleOpenAskModal()}
           />
         );
       case 'board':
@@ -2077,11 +2056,8 @@ export default function App() {
               {boardSubTab === 'counseling' && (
                 <CounselingTab
                   directQuestions={directQuestions}
-                  admissionConsults={admissionConsults}
-                  initialSubTab={counselingSubTab}
                   myQuestionIds={loadMyPostIds(myChatKey)}
-                  onOpenAskDirect={() => handleOpenAskModal('direct')}
-                  onOpenAskAdmission={() => handleOpenAskModal('admission')}
+                  onOpenAskDirect={() => handleOpenAskModal()}
                   onAddQuestionComment={handleAddQuestionComment}
                   onDeleteQuestion={handleDeleteDirectQuestion}
                 />
@@ -2137,7 +2113,6 @@ export default function App() {
             scrappedMajorPosts={scrappedMajorPostsList}
             onSelectMajorPost={handleSelectPost}
             onNavigateDirectQuestions={() => {
-              setCounselingSubTab('direct');
               setBoardSubTab('counseling');
               setActiveTab('board');
             }}
@@ -2145,11 +2120,6 @@ export default function App() {
             chatRoomCount={chatRooms.length}
             onUpdateProfile={handleUpdateProfile}
             onNavigateChat={() => setActiveTab('chat')}
-            onOpenAdmissionConsult={() => {
-              setCounselingSubTab('admission');
-              setBoardSubTab('counseling');
-              setActiveTab('board');
-            }}
             onLogout={handleLogout}
           />
         );
@@ -2309,15 +2279,13 @@ export default function App() {
         onQuickAsk={handleQuickAsk}
       />
 
-      {/* 1:1 질문 / 입시 상담 모달 */}
+      {/* 입시 질문 작성 모달 */}
       <AskQuestionModal
         visible={isAskModalOpen}
-        mode={askMode}
         defaultTarget={askDefaultTarget}
         currentUser={currentUser}
         onClose={() => setIsAskModalOpen(false)}
         onSubmitQuestion={handleSubmitQuestion}
-        onSubmitConsult={handleSubmitConsult}
       />
 
       {/* 전공게시판 1:1 채팅 신청 메시지 작성 모달 */}

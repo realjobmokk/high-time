@@ -1,5 +1,5 @@
-// 4번 탭: 입시·1:1질문 화면
-import React, { useState, useEffect } from 'react';
+// 4번 탭: 입시 질문 게시판 화면
+import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -11,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { DirectQuestion, AdmissionConsult } from '../../types';
+import { DirectQuestion } from '../../types';
 import { PhoneModal } from '../PhoneModal';
 import { COLORS } from '../../theme/colors';
 
@@ -41,36 +41,22 @@ function parseQuestionComments(answer: string | null, fallbackTime?: string | nu
 
 interface CounselingTabProps {
   directQuestions: DirectQuestion[];
-  admissionConsults: AdmissionConsult[];
-  initialSubTab?: SubTab;
   myQuestionIds?: Set<string>;
   onOpenAskDirect: () => void;
-  onOpenAskAdmission: () => void;
   onAddQuestionComment: (questionId: string, content: string) => void;
   onDeleteQuestion?: (questionId: string) => void;
 }
 
-type SubTab = 'direct' | 'admission';
-
 export const CounselingTab: React.FC<CounselingTabProps> = ({
   directQuestions,
-  admissionConsults,
-  initialSubTab = 'direct',
   myQuestionIds,
   onOpenAskDirect,
-  onOpenAskAdmission,
   onAddQuestionComment,
   onDeleteQuestion,
 }) => {
-  const [subTab, setSubTab] = useState<SubTab>(initialSubTab);
-
-  useEffect(() => {
-    setSubTab(initialSubTab);
-  }, [initialSubTab]);
   const [selectedCategory, setSelectedCategory] = useState<string>('전체');
   const [isCategoryOpen, setIsCategoryOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [modalCommentText, setModalCommentText] = useState('');
 
@@ -96,45 +82,16 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 서브 탭 전환 (세그먼트 필) */}
-        <View style={styles.subTabBar}>
-          <TouchableOpacity
-            style={[styles.subTab, subTab === 'direct' && styles.subTabActive]}
-            onPress={() => setSubTab('direct')}
-            activeOpacity={0.75}
-          >
-            <Text style={[styles.subTabText, subTab === 'direct' && styles.subTabTextActive]}>
-              입시 질문 게시판
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.subTab, subTab === 'admission' && styles.subTabActive]}
-            onPress={() => setSubTab('admission')}
-            activeOpacity={0.75}
-          >
-            <Text style={[styles.subTabText, subTab === 'admission' && styles.subTabTextActive]}>
-              전문 입시 컨설팅
-            </Text>
-          </TouchableOpacity>
-        </View>
-
         {/* 상단 에디토리얼 안내 카드 */}
         <View style={styles.banner}>
-          <Text style={styles.bannerTitle}>
-            {subTab === 'direct'
-              ? '입시 고민, 함께 풀어요.'
-              : '맞춤형 전문 입시 컨설팅'}
-          </Text>
+          <Text style={styles.bannerTitle}>입시 고민, 함께 풀어요.</Text>
           <Text style={styles.bannerSub}>
-            {subTab === 'direct'
-              ? '수시·정시·생기부 질문을 전국 친구·선배들과 나눠보세요.'
-              : '목표 대학과 성적을 입력하면 전문 컨설턴트의 조언을 받을 수 있어요.'}
+            수시·정시·생기부 질문을 전국 친구·선배들과 나눠보세요.
           </Text>
         </View>
 
         {/* 입시 질문 게시판 검색창 + 카테고리 드롭다운 버튼 + 아코디언 패널 */}
-        {subTab === 'direct' && (
-          <View style={{ gap: 10 }}>
+        <View style={{ gap: 10 }}>
             <View
               style={{
                 flexDirection: 'row',
@@ -225,10 +182,8 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
               </View>
             )}
           </View>
-        )}
         {/* 입시 질문 게시판 목록 */}
-        {subTab === 'direct' && (
-          <View style={styles.list}>
+        <View style={styles.list}>
             {filteredQuestions.length === 0 ? (
               <View style={{ paddingVertical: 40, alignItems: 'center' }}>
                 <Text style={{ fontSize: 13, color: '#64748b', fontWeight: '700' }}>
@@ -305,98 +260,17 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
               ))
             )}
           </View>
-        )}
-
-        {/* 입시 컨설팅 목록 */}
-        {subTab === 'admission' && (
-          <View style={styles.list}>
-            {admissionConsults.length === 0 ? (
-              <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-                <Text style={{ fontSize: 13, color: '#64748b', fontWeight: '700' }}>
-                  아직 등록된 입시 컨설팅 내역이 없습니다.
-                </Text>
-              </View>
-            ) : (
-              admissionConsults.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={styles.consultCard}
-                onPress={() => setExpandedId(expandedId === item.id ? null : item.id)}
-                activeOpacity={0.7}
-              >
-                {/* 컨설팅 카드 헤더 */}
-                <View style={styles.qaTop}>
-                  <View style={styles.qaTopLeft}>
-                    <View style={styles.consultCategoryBadge}>
-                      <Text style={styles.consultCategoryText}>{item.category}</Text>
-                    </View>
-                    <Text style={styles.consultMajor} numberOfLines={1}>
-                      {item.targetMajor}
-                    </Text>
-                  </View>
-                  <View style={styles.qaTopRight}>
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        item.status === '상담완료' ? styles.statusDone : styles.statusPending,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusText,
-                          item.status === '상담완료' ? styles.statusDoneText : styles.statusPendingText,
-                        ]}
-                      >
-                        {item.status}
-                      </Text>
-                    </View>
-                    <Ionicons
-                      name={expandedId === item.id ? 'chevron-up' : 'chevron-down'}
-                      size={16}
-                      color="#94a3b8"
-                    />
-                  </View>
-                </View>
-
-                <Text style={styles.consultTitle}>{item.title}</Text>
-                <View style={styles.consultMeta}>
-                  <Text style={styles.consultMetaText}>{item.gradeAverage}</Text>
-                  <Text style={styles.consultMetaText}>→ {item.targetSchool}</Text>
-                </View>
-
-                {/* 확장 시 상담 고민 & 전문가 조언 표시 */}
-                {expandedId === item.id && (
-                  <View>
-                    <Text style={styles.consultContent}>{item.content}</Text>
-                    <View style={styles.expertBox}>
-                      <View style={styles.expertHeader}>
-                        <Ionicons name="ribbon" size={13} color="#6366f1" />
-                        <Text style={styles.expertHeaderText}>{item.expertName} 조언</Text>
-                      </View>
-                      <Text style={styles.expertAdvice}>{item.expertAdvice}</Text>
-                    </View>
-                  </View>
-                )}
-
-                <Text style={styles.qaTime}>{item.createdAt}</Text>
-              </TouchableOpacity>
-              ))
-            )}
-          </View>
-        )}
       </ScrollView>
 
-      {/* 하단 고정 글쓰기 / 신청하기 바 */}
+      {/* 하단 고정 글쓰기 바 */}
       <View style={styles.bottomActionBar}>
         <TouchableOpacity
           style={styles.ctaBtn}
-          onPress={subTab === 'direct' ? onOpenAskDirect : onOpenAskAdmission}
+          onPress={onOpenAskDirect}
           activeOpacity={0.85}
         >
           <Ionicons name="pencil" size={16} color="#ffffff" />
-          <Text style={styles.ctaBtnText}>
-            {subTab === 'direct' ? '입시 질문 올리기' : '입시 컨설팅 신청하기'}
-          </Text>
+          <Text style={styles.ctaBtnText}>입시 질문 올리기</Text>
         </TouchableOpacity>
       </View>
 
