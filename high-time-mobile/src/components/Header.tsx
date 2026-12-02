@@ -115,10 +115,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerDateText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
     color: COLORS.ink,
-    letterSpacing: -0.25,
+    letterSpacing: -0.3,
+    marginTop: 3,
   },
   schoolButton: {
     flexDirection: 'row',
