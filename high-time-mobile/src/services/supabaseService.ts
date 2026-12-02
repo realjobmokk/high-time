@@ -1219,8 +1219,6 @@ export async function signInWithKakaoOAuth(): Promise<{
     provider: 'kakao',
     options: {
       redirectTo,
-      // 비즈앱이 아닌 개인 앱에서도 KOE205(account_email 미동의) 오류 없이 로그인되도록 닉네임·프로필만 요청
-      scopes: 'profile_nickname profile_image',
     },
   });
 

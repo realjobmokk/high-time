@@ -141,7 +141,7 @@ export default function App() {
           });
           localStorage.setItem('hightime_db_project_id', ACTIVE_PROJECT_TAG);
         }
-      } catch {}
+      } catch { }
     }
 
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -157,32 +157,32 @@ export default function App() {
     isPreviewMode
       ? PREVIEW_USER
       : {
-          socialProvider: 'kakao',
-          email: '',
-          name: '',
-          nickname: '',
-          bio: '',
-          targetMajor: '컴퓨터·IT·인공지능',
-          birthDate: '',
-          telecom: 'SKT',
-          phone: '',
-          grade: '고2',
-          certFileName: '',
-          isVerified: false,
-          passVerified: false,
-          certVerified: false,
-          verifiedAt: '',
-        }
+        socialProvider: 'kakao',
+        email: '',
+        name: '',
+        nickname: '',
+        bio: '',
+        targetMajor: '컴퓨터·IT·인공지능',
+        birthDate: '',
+        telecom: 'SKT',
+        phone: '',
+        grade: '고2',
+        certFileName: '',
+        isVerified: false,
+        passVerified: false,
+        certVerified: false,
+        verifiedAt: '',
+      }
   );
 
   const [currentSchool, setCurrentSchool] = useState<School>(
     isPreviewMode
       ? PREVIEW_SCHOOL
       : {
-          id: '',
-          name: '',
-          region: '',
-        }
+        id: '',
+        name: '',
+        region: '',
+      }
   );
 
   // =========================================================
@@ -251,7 +251,7 @@ export default function App() {
                 if (ox === 'auto' || ox === 'scroll') {
                   return false;
                 }
-              } catch {}
+              } catch { }
             }
             node = node.parentElement;
           }
@@ -359,8 +359,8 @@ export default function App() {
     username && username.trim()
       ? `hightime_user_timetable_id_${encodeURIComponent(username.trim())}`
       : `hightime_user_timetable_${encodeURIComponent(schoolName.trim())}_${encodeURIComponent(
-          userName.trim()
-        )}`;
+        userName.trim()
+      )}`;
 
   // 현재 로그인한 사용자가 직접 추가/편집하는 주간 시간표 블록 목록
   const [customTimetable, setCustomTimetable] = useState<CustomTimetableBlock[]>(
@@ -414,7 +414,7 @@ export default function App() {
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem(key, JSON.stringify(dbTimetable));
           }
-        } catch {}
+        } catch { }
       }
     })();
 
@@ -439,7 +439,7 @@ export default function App() {
           );
           localStorage.setItem(key, JSON.stringify(next));
         }
-      } catch {}
+      } catch { }
       if (!isPreviewMode && currentUser.name && isSupabaseConfigured()) {
         const userKey = buildUserChatKey(
           currentUser.username,
@@ -471,7 +471,7 @@ export default function App() {
           );
           localStorage.setItem(key, JSON.stringify(next));
         }
-      } catch {}
+      } catch { }
       if (!isPreviewMode && currentUser.name && isSupabaseConfigured()) {
         const userKey = buildUserChatKey(
           currentUser.username,
@@ -502,7 +502,7 @@ export default function App() {
         );
         localStorage.setItem(key, JSON.stringify(blocks));
       }
-    } catch {}
+    } catch { }
     if (!isPreviewMode && currentUser.name && isSupabaseConfigured()) {
       const userKey = buildUserChatKey(
         currentUser.username,
@@ -546,7 +546,7 @@ export default function App() {
           if (Array.isArray(parsed)) return new Set(parsed.map(String));
         }
       }
-    } catch {}
+    } catch { }
     return new Set();
   };
 
@@ -558,7 +558,7 @@ export default function App() {
         else ids.delete(postId);
         localStorage.setItem(storageKey, JSON.stringify(Array.from(ids)));
       }
-    } catch {}
+    } catch { }
   };
 
   const loadMyScrapIds = (userKey: string): Set<string> =>
@@ -584,7 +584,7 @@ export default function App() {
           if (Array.isArray(parsed)) return new Set(parsed.map(String));
         }
       }
-    } catch {}
+    } catch { }
     return new Set();
   };
 
@@ -596,7 +596,7 @@ export default function App() {
           JSON.stringify(Array.from(ids))
         );
       }
-    } catch {}
+    } catch { }
   };
 
   // 내 게시글별 마지막 확인 좋아요 수 및 인기글 알림 발송 이력 저장/조회
@@ -612,7 +612,7 @@ export default function App() {
           if (parsed && typeof parsed === 'object') return parsed;
         }
       }
-    } catch {}
+    } catch { }
     return {};
   };
 
@@ -621,7 +621,7 @@ export default function App() {
       if (typeof localStorage !== 'undefined' && userKey) {
         localStorage.setItem(getSeenLikeCountsKey(userKey), JSON.stringify(counts));
       }
-    } catch {}
+    } catch { }
   };
 
   const loadSeenHotPostIds = (userKey: string): Set<string> => {
@@ -633,7 +633,7 @@ export default function App() {
           if (Array.isArray(parsed)) return new Set(parsed.map(String));
         }
       }
-    } catch {}
+    } catch { }
     return new Set();
   };
 
@@ -642,7 +642,7 @@ export default function App() {
       if (typeof localStorage !== 'undefined' && userKey) {
         localStorage.setItem(getSeenHotPostsKey(userKey), JSON.stringify(Array.from(ids)));
       }
-    } catch {}
+    } catch { }
   };
 
   // 본인이 작성한 게시글 ID(익명 글 포함)를 사용자별로 저장/조회
@@ -657,7 +657,7 @@ export default function App() {
           if (Array.isArray(parsed)) return new Set(parsed.map(String));
         }
       }
-    } catch {}
+    } catch { }
     return new Set();
   };
 
@@ -671,7 +671,7 @@ export default function App() {
           JSON.stringify(Array.from(ids))
         );
       }
-    } catch {}
+    } catch { }
   };
 
   const getChatRoomsStorageKey = (userKey: string) =>
@@ -684,7 +684,7 @@ export default function App() {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(getChatRoomsStorageKey(myChatKey), JSON.stringify(chatRooms));
       }
-    } catch {}
+    } catch { }
   }, [isPreviewMode, isLoggedIn, myChatKey, chatRooms]);
 
   // 카카오톡 스타일 실시간 1:1 채팅방 동기화 (Supabase Realtime + 2초 주기 갱신)
@@ -760,7 +760,7 @@ export default function App() {
     activeChatRoomId,
   ]);
 
-  const refreshChatRoomsRef = React.useRef<() => void>(() => {});
+  const refreshChatRoomsRef = React.useRef<() => void>(() => { });
   React.useEffect(() => {
     refreshChatRoomsRef.current = refreshChatRooms;
   }, [refreshChatRooms]);
@@ -783,7 +783,7 @@ export default function App() {
             }
           }
         }
-      } catch {}
+      } catch { }
     }
     refreshChatRoomsRef.current();
     // 로그인 중 WebSocket 채널이 탭/대화방 전환으로 끊기지 않도록 ref를 통해 1회만 구독
@@ -925,7 +925,7 @@ export default function App() {
     }
   }, [isLoggedIn, myChatKey, currentUser.name, currentUser.nickname, currentSchool.name]);
 
-  const syncMajorRef = React.useRef<() => void>(() => {});
+  const syncMajorRef = React.useRef<() => void>(() => { });
   React.useEffect(() => {
     syncMajorRef.current = syncMajorPostsAndCommentNotis;
   }, [syncMajorPostsAndCommentNotis]);
@@ -1113,7 +1113,7 @@ export default function App() {
         )}`;
         savedProfileImage = localStorage.getItem(imgKey) || undefined;
       }
-    } catch {}
+    } catch { }
 
     const updatedUser: CurrentUser = {
       ...currentUser,
@@ -1146,7 +1146,7 @@ export default function App() {
           JSON.stringify({ user: updatedUser, school: authData.school })
         );
       }
-    } catch {}
+    } catch { }
 
     // 신규 회원가입이거나 학교 재인증인 경우에만 Supabase(AWS PostgreSQL) users 테이블에 INSERT 저장
     if (isNewSignup) {
@@ -1177,7 +1177,7 @@ export default function App() {
           localStorage.removeItem(imgKey);
         }
       }
-    } catch {}
+    } catch { }
 
     const nextUser: CurrentUser = {
       ...currentUser,
@@ -1200,7 +1200,7 @@ export default function App() {
           );
         }
       }
-    } catch {}
+    } catch { }
     await saveVerifiedUserToDb(nextUser, currentSchool);
   };
 
@@ -1222,7 +1222,7 @@ export default function App() {
           }
         }
       }
-    } catch {}
+    } catch { }
 
     const syncGoogleUser = async () => {
       if (isSyncing) return;
@@ -1231,7 +1231,7 @@ export default function App() {
         const gUser = await getGoogleSessionUser();
         if (!isMounted || !gUser) return;
 
-        const socialProvider = gUser.provider || 'google';
+        const socialProvider = gUser.provider;
         const providerLabel = socialProvider === 'kakao' ? '카카오톡' : 'Google';
         const socialUsername = `${socialProvider}_${(gUser.email || gUser.id).trim().toLowerCase()}`;
         const existingDbUser = await fetchUserByLoginId(socialUsername);
@@ -1254,7 +1254,7 @@ export default function App() {
             if (typeof localStorage !== 'undefined') {
               localStorage.removeItem('hightime_google_oauth_intent');
             }
-          } catch {}
+          } catch { }
           setGoogleLoginError(null);
           setGooglePendingUser(null);
           setCurrentSchool(matchedSchool);
@@ -1286,7 +1286,7 @@ export default function App() {
             oauthIntent = localStorage.getItem('hightime_google_oauth_intent') || 'login';
             localStorage.removeItem('hightime_google_oauth_intent');
           }
-        } catch {}
+        } catch { }
 
         if (oauthIntent !== 'signup') {
           await signOutSupabaseAuth();
@@ -1312,11 +1312,28 @@ export default function App() {
       }
     };
 
+    // OAuth 리다이렉트 복귀 시 URL에 오류 파라미터가 있으면 로그인 화면에 즉시 표시
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        const searchParams = new URLSearchParams(window.location.search);
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const oauthErrDesc =
+          searchParams.get('error_description') ||
+          hashParams.get('error_description') ||
+          searchParams.get('error') ||
+          hashParams.get('error');
+        if (oauthErrDesc) {
+          setGoogleLoginError(`소셜 로그인 오류: ${oauthErrDesc}`);
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      } catch {}
+    }
+
     syncGoogleUser();
 
     if (supabase) {
       const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
-        if (event === 'SIGNED_IN') {
+        if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
           syncGoogleUser();
         }
       });
@@ -1342,7 +1359,7 @@ export default function App() {
           if (typeof localStorage !== 'undefined') {
             localStorage.removeItem('hightime_local_auth_session');
           }
-        } catch {}
+        } catch { }
         await signOutSupabaseAuth();
         setGooglePendingUser(null);
         setIsLoggedIn(false);
@@ -1713,11 +1730,11 @@ export default function App() {
         return prev.map((r) =>
           r.id === roomId
             ? {
-                ...r,
-                lastMessage: messageText,
-                lastTime: nowTimeStr,
-                messages: [...r.messages, userMessage],
-              }
+              ...r,
+              lastMessage: messageText,
+              lastTime: nowTimeStr,
+              messages: [...r.messages, userMessage],
+            }
             : r
         );
       }
