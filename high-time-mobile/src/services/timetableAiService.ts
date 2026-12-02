@@ -139,6 +139,44 @@ async function callGeminiDirect(
   throw new Error(lastErrorMsg);
 }
 
+/** Vercel 서버리스 API(/api/parse-timetable) 호출 (API 키 서버 보관) */
+async function callVercelParseTimetable(
+  imageBase64: string,
+  mimeType: string
+): Promise<ParsedTimetableItem[] | null> {
+  const isBrowser = typeof window !== 'undefined' && typeof window.location !== 'undefined';
+  const isLocalhost =
+    isBrowser &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+  // 배포된 웹에서는 동일 오리진(/api/parse-timetable), 네이티브 앱에서는 배포 도메인 호출
+  const endpoint =
+    isBrowser && !isLocalhost
+      ? '/api/parse-timetable'
+      : 'https://high-time26.vercel.app/api/parse-timetable';
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageBase64, mimeType }),
+  });
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    return null;
+  }
+
+  const json = await res.json();
+  if (!res.ok) {
+    throw new Error(json?.error || `시간표 분석 서버 오류 (${res.status})`);
+  }
+
+  if (Array.isArray(json?.items)) {
+    return sanitizeParsedItems(json.items);
+  }
+  return null;
+}
+
 /** 시간표 이미지를 AI로 분석해 요일·교시·과목 목록 반환 */
 export async function parseTimetableImageWithAi(
   imageBase64: string,
@@ -151,7 +189,18 @@ export async function parseTimetableImageWithAi(
     return callGeminiDirect(publicGeminiKey, imageBase64, mimeType);
   }
 
-  // 2) 배포 환경: Supabase Edge Function('parse-timetable') 호출
+  // 2) 1순위 배포 서버: Vercel Serverless Function (/api/parse-timetable)
+  let vercelError: Error | null = null;
+  try {
+    const items = await callVercelParseTimetable(imageBase64, mimeType);
+    if (items !== null) {
+      return items;
+    }
+  } catch (err: any) {
+    vercelError = err instanceof Error ? err : new Error(String(err?.message || err));
+  }
+
+  // 3) 2순위 폴백: Supabase Edge Function('parse-timetable')
   if (supabase) {
     const { data, error } = await supabase.functions.invoke('parse-timetable', {
       body: { imageBase64, mimeType },
@@ -159,14 +208,19 @@ export async function parseTimetableImageWithAi(
     if (!error && data && Array.isArray(data.items)) {
       return sanitizeParsedItems(data.items);
     }
+    if (vercelError) {
+      throw vercelError;
+    }
     throw new Error(
       error?.message ||
-        'AI 시간표 분석 서버(parse-timetable)에 연결할 수 없습니다.'
+        'AI 시간표 분석 서버에 연결할 수 없습니다. Vercel 환경변수(GEMINI_API_KEY)를 확인해 주세요.'
     );
   }
 
+  if (vercelError) throw vercelError;
+
   throw new Error(
-    'Gemini API 키가 설정되지 않았습니다. Supabase Edge Function(GEMINI_API_KEY)을 배포하거나 .env.local에 EXPO_PUBLIC_GEMINI_API_KEY를 추가해 주세요.'
+    'Gemini API 키가 설정되지 않았습니다. Vercel 환경변수에 GEMINI_API_KEY를 추가해 주세요.'
   );
 }
 
