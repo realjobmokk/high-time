@@ -25,6 +25,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { PhoneModal } from '../components/PhoneModal';
+import { SkeletonBox } from '../components/SkeletonBox';
 import { CustomTimetableBlock, WeekdayKey } from '../types';
 import { COLORS } from '../theme/colors';
 import {
@@ -706,12 +707,21 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
           </View>
         </PhoneModal>
 
-        {/* AI 사진 분석 중 로딩 오버레이 */}
+        {/* 사진 시간표 분석 중 스켈레톤 오버레이 */}
         {isAiParsing && (
           <View style={styles.aiLoadingOverlay}>
             <View style={styles.aiLoadingCard}>
-              <ActivityIndicator size="large" color={COLORS.accent} />
-              <Text style={styles.aiLoadingTitle}>AI가 시간표를 분석하고 있어요</Text>
+              <View style={styles.aiSkeletonGrid}>
+                {[0, 1, 2, 3, 4].map((col) => (
+                  <View key={`tt-sk-col-${col}`} style={styles.aiSkeletonCol}>
+                    <SkeletonBox width="100%" height={10} borderRadius={4} />
+                    <SkeletonBox width="100%" height={24} borderRadius={6} />
+                    <SkeletonBox width="100%" height={24} borderRadius={6} />
+                    <SkeletonBox width="100%" height={24} borderRadius={6} />
+                  </View>
+                ))}
+              </View>
+              <Text style={styles.aiLoadingTitle}>시간표를 분석하고 있어요</Text>
               <Text style={styles.aiLoadingDesc}>
                 요일과 교시별 과목을 자동으로 추출 중입니다...
               </Text>
@@ -1139,9 +1149,19 @@ const styles = StyleSheet.create({
     maxWidth: 300,
     backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 24,
+    padding: 22,
     alignItems: 'center',
     gap: 10,
+  },
+  aiSkeletonGrid: {
+    flexDirection: 'row',
+    gap: 6,
+    width: '100%',
+    marginBottom: 4,
+  },
+  aiSkeletonCol: {
+    flex: 1,
+    gap: 6,
   },
   aiLoadingTitle: {
     fontSize: 16,

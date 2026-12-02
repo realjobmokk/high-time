@@ -21,6 +21,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { CurrentUser, School } from '../types';
 import { PhoneModal } from '../components/PhoneModal';
+import { SkeletonBox } from '../components/SkeletonBox';
 import { fetchNeisMonthSchedule, MonthlyScheduleItem } from '../services/neisService';
 import { COLORS } from '../theme/colors';
 
@@ -363,11 +364,19 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
               ))}
             </View>
 
-            {/* 달력 그리드 (좌우 스와이프 및 월 전환 슬라이드 애니메이션) */}
+            {/* 달력 그리드 (로딩 중에도 동일한 7열 그리드 크기의 스켈레톤 유지) */}
             {isLoading ? (
-              <View style={styles.loadingBox}>
-                <ActivityIndicator size="small" color={COLORS.accent} />
-                <Text style={styles.loadingText}>나이스 학사일정 불러오는 중...</Text>
+              <View style={styles.gridWrap}>
+                {calendarCells.map((day, idx) => (
+                  <View key={`sk-day-${idx}`} style={styles.dayCell}>
+                    {day !== null && (
+                      <View style={{ alignItems: 'center', gap: 5, width: '100%', paddingHorizontal: 4 }}>
+                        <SkeletonBox width={20} height={15} borderRadius={5} />
+                        <SkeletonBox width="78%" height={8} borderRadius={4} />
+                      </View>
+                    )}
+                  </View>
+                ))}
               </View>
             ) : (
               <Animated.View
@@ -459,9 +468,18 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
             {/* 이번 달 전체 학사일정 요약 목록 */}
             <View style={styles.monthListBox}>
               <Text style={styles.detailTitle}>
-                {viewMonth}월 전체 일정 · {items.length + monthCustomEvents.length}건
+                {viewMonth}월 전체 일정 · {isLoading ? '...' : `${items.length + monthCustomEvents.length}건`}
               </Text>
-              {items.length === 0 && monthCustomEvents.length === 0 ? (
+              {isLoading ? (
+                <View style={{ gap: 10, paddingVertical: 4 }}>
+                  {[0, 1, 2].map((i) => (
+                    <View key={`sk-row-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <SkeletonBox width={42} height={14} borderRadius={4} />
+                      <SkeletonBox width="68%" height={14} borderRadius={4} />
+                    </View>
+                  ))}
+                </View>
+              ) : items.length === 0 && monthCustomEvents.length === 0 ? (
                 <Text style={styles.emptyDetailText}>이번 달 등록된 일정이 없습니다.</Text>
               ) : (
                 <>
@@ -762,7 +780,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
-    maxHeight: '88%',
+    height: '86%',
     paddingBottom: 20,
   },
   header: {

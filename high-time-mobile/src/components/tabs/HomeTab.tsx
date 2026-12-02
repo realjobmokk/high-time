@@ -29,6 +29,7 @@ import {
 } from '../../services/neisService';
 import { TimetableModal, getPeriodSchedule } from '../../modals/TimetableModal';
 import { ScheduleCalendarModal } from '../../modals/ScheduleCalendarModal';
+import { SkeletonBox } from '../SkeletonBox';
 import { COLORS } from '../../theme/colors';
 
 interface HomeTabProps {
@@ -284,8 +285,10 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           </View>
 
           {isMealLoading ? (
-            <View style={styles.mealLoading}>
-              <ActivityIndicator size="small" color={COLORS.accent} />
+            <View style={styles.mealSkeletonWrap}>
+              {[92, 68, 84, 72, 112, 78].map((w, idx) => (
+                <SkeletonBox key={`meal-sk-${idx}`} width={w} height={18} borderRadius={6} />
+              ))}
             </View>
           ) : mealLines.length > 0 ? (
             <View style={styles.mealMenuGrid}>
@@ -723,6 +726,15 @@ const styles = StyleSheet.create({
   mealLoading: {
     paddingVertical: 12,
     alignItems: 'center',
+  },
+  mealSkeletonWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 14,
+    rowGap: 10,
+    minHeight: 74,
+    alignContent: 'flex-start',
+    paddingVertical: 2,
   },
   mealMenuGrid: {
     flexDirection: 'row',
