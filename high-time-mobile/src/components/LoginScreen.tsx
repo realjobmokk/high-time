@@ -16,6 +16,7 @@ import {
   StyleSheet,
   View,
   Text,
+  Image,
   TouchableOpacity,
   ScrollView,
   TextInput,
@@ -814,9 +815,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   <ActivityIndicator color={COLORS.ink} />
                 ) : (
                   <>
-                    <View style={styles.googleGBadge}>
-                      <Text style={styles.googleGText}>G</Text>
-                    </View>
+                    <Image
+                      source={require('../../assets/google-g.png')}
+                      style={styles.googleLogoImg}
+                      resizeMode="contain"
+                    />
                     <Text style={styles.googleBtnText}>Google 계정으로 계속하기</Text>
                   </>
                 )}
@@ -915,9 +918,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                           <ActivityIndicator color={COLORS.ink} />
                         ) : (
                           <>
-                            <View style={styles.googleGBadge}>
-                              <Text style={styles.googleGText}>G</Text>
-                            </View>
+                            <Image
+                              source={require('../../assets/google-g.png')}
+                              style={styles.googleLogoImg}
+                              resizeMode="contain"
+                            />
                             <Text style={styles.googleBtnText}>Google 계정으로 가입 / 연동하기</Text>
                           </>
                         )}
@@ -2138,6 +2143,10 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 10,
     paddingVertical: 13,
+  },
+  googleLogoImg: {
+    width: 19,
+    height: 19,
   },
   googleGBadge: {
     width: 22,
