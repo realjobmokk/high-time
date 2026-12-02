@@ -40,6 +40,7 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
 }) => {
   const [selectedCategory, setSelectedCategory] = useState('전체');
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<'latest' | 'likes'>('latest');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
@@ -48,16 +49,18 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
   const selectedPost = posts.find((p) => p.id === selectedPostId) || null;
   const trimmedQuery = searchQuery.trim().toLowerCase();
 
-  const filteredPosts = posts.filter((post) => {
-    const matchCategory = selectedCategory === '전체' || post.category === selectedCategory;
-    if (!matchCategory) return false;
-    if (!trimmedQuery) return true;
-    return (
-      post.title.toLowerCase().includes(trimmedQuery) ||
-      post.content.toLowerCase().includes(trimmedQuery) ||
-      post.category.toLowerCase().includes(trimmedQuery)
-    );
-  });
+  const filteredPosts = posts
+    .filter((post) => {
+      const matchCategory = selectedCategory === '전체' || post.category === selectedCategory;
+      if (!matchCategory) return false;
+      if (!trimmedQuery) return true;
+      return (
+        post.title.toLowerCase().includes(trimmedQuery) ||
+        post.content.toLowerCase().includes(trimmedQuery) ||
+        post.category.toLowerCase().includes(trimmedQuery)
+      );
+    })
+    .sort((a, b) => (sortBy === 'likes' ? (b.likes || 0) - (a.likes || 0) : 0));
 
   const handleDelete = (postId: string) => {
     onDeletePost(postId);
@@ -88,37 +91,67 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
           )}
         </View>
 
-        {/* 카테고리 드롭다운 버튼 + 아래로 펼쳐지는 아코디언 태그 패널 */}
+        {/* 최신/인기 정렬 + 카테고리 드롭다운 버튼 + 아코디언 패널 */}
         <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <TouchableOpacity
-              style={[
-                styles.categoryToggleBtn,
-                (selectedCategory !== '전체' || isCategoryOpen) && styles.categoryToggleBtnActive,
-              ]}
-              onPress={() => setIsCategoryOpen((prev) => !prev)}
-              activeOpacity={0.75}
-            >
-              <Ionicons
-                name="pricetag-outline"
-                size={13}
-                color={selectedCategory !== '전체' || isCategoryOpen ? COLORS.accent : COLORS.ink}
-              />
-              <Text
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity
                 style={[
-                  styles.categoryToggleText,
-                  (selectedCategory !== '전체' || isCategoryOpen) &&
-                    styles.categoryToggleTextActive,
+                  styles.categoryToggleBtn,
+                  sortBy === 'likes' && styles.categoryToggleBtnActive,
                 ]}
+                onPress={() => setSortBy((prev) => (prev === 'latest' ? 'likes' : 'latest'))}
+                activeOpacity={0.75}
               >
-                {selectedCategory === '전체' ? '카테고리' : selectedCategory}
-              </Text>
-              <Ionicons
-                name={isCategoryOpen ? 'chevron-up' : 'chevron-down'}
-                size={14}
-                color={selectedCategory !== '전체' || isCategoryOpen ? COLORS.accent : COLORS.muted}
-              />
-            </TouchableOpacity>
+                <Ionicons
+                  name={sortBy === 'likes' ? 'flame' : 'time-outline'}
+                  size={14}
+                  color={sortBy === 'likes' ? COLORS.accent : COLORS.ink}
+                />
+                <Text
+                  style={[
+                    styles.categoryToggleText,
+                    sortBy === 'likes' && styles.categoryToggleTextActive,
+                  ]}
+                >
+                  {sortBy === 'likes' ? '인기순' : '최신순'}
+                </Text>
+                <Ionicons
+                  name="swap-vertical-outline"
+                  size={13}
+                  color={sortBy === 'likes' ? COLORS.accent : COLORS.muted}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.categoryToggleBtn,
+                  (selectedCategory !== '전체' || isCategoryOpen) && styles.categoryToggleBtnActive,
+                ]}
+                onPress={() => setIsCategoryOpen((prev) => !prev)}
+                activeOpacity={0.75}
+              >
+                <Ionicons
+                  name="pricetag-outline"
+                  size={13}
+                  color={selectedCategory !== '전체' || isCategoryOpen ? COLORS.accent : COLORS.ink}
+                />
+                <Text
+                  style={[
+                    styles.categoryToggleText,
+                    (selectedCategory !== '전체' || isCategoryOpen) &&
+                      styles.categoryToggleTextActive,
+                  ]}
+                >
+                  {selectedCategory === '전체' ? '카테고리' : selectedCategory}
+                </Text>
+                <Ionicons
+                  name={isCategoryOpen ? 'chevron-up' : 'chevron-down'}
+                  size={14}
+                  color={selectedCategory !== '전체' || isCategoryOpen ? COLORS.accent : COLORS.muted}
+                />
+              </TouchableOpacity>
+            </View>
             <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.muted }}>
               게시글 {filteredPosts.length}개
             </Text>

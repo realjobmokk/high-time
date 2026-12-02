@@ -27,6 +27,11 @@ import {
   fetchNeisMealInfo,
   fetchNeisSchedule,
 } from '../../services/neisService';
+import {
+  buildUserChatKey,
+  fetchMealVotesFromDb,
+  toggleMealVoteInDb,
+} from '../../services/supabaseService';
 import { TimetableModal, getPeriodSchedule } from '../../modals/TimetableModal';
 import { ScheduleCalendarModal } from '../../modals/ScheduleCalendarModal';
 import { SkeletonBox } from '../SkeletonBox';
@@ -65,7 +70,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 }) => {
   const [mealInfo, setMealInfo] = useState<MealInfo | null>(null);
   const [isMealLoading, setIsMealLoading] = useState(false);
-  const [mealVoteCount, setMealVoteCount] = useState(12);
+  const [mealVoteCount, setMealVoteCount] = useState(isPreviewMode ? 12 : 0);
   const [hasVotedMeal, setHasVotedMeal] = useState(false);
   const [isTimetableModalOpen, setIsTimetableModalOpen] = useState(false);
   const [isCalendarModalOpen, setIsCalendarModalOpen] = useState(false);
@@ -178,14 +183,65 @@ export const HomeTab: React.FC<HomeTabProps> = ({
     return diff === 0 ? '수능 D-DAY' : `수능 D-${diff}`;
   })();
 
-  // 급식 투표 핸들러
+  const todayDateKey = `${nowTime.getFullYear()}-${String(nowTime.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}-${String(nowTime.getDate()).padStart(2, '0')}`;
+  const mealUserKey = buildUserChatKey(
+    currentUser.username,
+    currentUser.name,
+    currentSchool.name
+  );
+  const localMealVoteKey = `hightime_meal_vote_${encodeURIComponent(
+    `${currentSchool.id}_${todayDateKey}_${mealUserKey}`
+  )}`;
+
+  // 오늘의 급식 투표 수 및 내 투표 여부 로드 (DB 우선 + 로컬 폴백)
+  useEffect(() => {
+    if (isPreviewMode || !currentSchool.id) return;
+    let active = true;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(localMealVoteKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed?.count === 'number') setMealVoteCount(parsed.count);
+          if (typeof parsed?.hasVoted === 'boolean') setHasVotedMeal(parsed.hasVoted);
+        }
+      }
+    } catch {}
+
+    fetchMealVotesFromDb(currentSchool.id, todayDateKey, mealUserKey).then((res) => {
+      if (!active || !res) return;
+      setMealVoteCount(res.count);
+      setHasVotedMeal(res.hasVoted);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(localMealVoteKey, JSON.stringify(res));
+        }
+      } catch {}
+    });
+    return () => {
+      active = false;
+    };
+  }, [isPreviewMode, currentSchool.id, todayDateKey, mealUserKey, localMealVoteKey]);
+
+  // 급식 투표 핸들러 (로컬 + DB 동시 반영)
   const handleVoteMeal = () => {
-    if (hasVotedMeal) {
-      setMealVoteCount((prev) => Math.max(0, prev - 1));
-      setHasVotedMeal(false);
-    } else {
-      setMealVoteCount((prev) => prev + 1);
-      setHasVotedMeal(true);
+    const nextVoted = !hasVotedMeal;
+    const nextCount = Math.max(0, mealVoteCount + (nextVoted ? 1 : -1));
+    setHasVotedMeal(nextVoted);
+    setMealVoteCount(nextCount);
+    if (!isPreviewMode) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(
+            localMealVoteKey,
+            JSON.stringify({ count: nextCount, hasVoted: nextVoted })
+          );
+        }
+      } catch {}
+      toggleMealVoteInDb(currentSchool.id, todayDateKey, mealUserKey, nextVoted);
     }
   };
 

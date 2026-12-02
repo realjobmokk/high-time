@@ -23,6 +23,11 @@ import { CurrentUser, School } from '../types';
 import { PhoneModal } from '../components/PhoneModal';
 import { SkeletonBox } from '../components/SkeletonBox';
 import { fetchNeisMonthSchedule, MonthlyScheduleItem } from '../services/neisService';
+import {
+  buildUserChatKey,
+  fetchUserCalendarEventsFromDb,
+  saveUserCalendarEventsToDb,
+} from '../services/supabaseService';
 import { COLORS } from '../theme/colors';
 
 type EventCategory = '수행평가' | '시험' | '동아리' | '개인';
@@ -127,12 +132,18 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
     }
   }, [isDaySheetOpen, selectedDay]);
 
+  const calendarUserKey = buildUserChatKey(
+    currentUser.username,
+    currentUser.name,
+    currentSchool.name
+  );
   const storageKey = `hightime_custom_calendar_events_${encodeURIComponent(
     currentUser.username || `${currentSchool.name}_${currentUser.name}`
   )}`;
 
-  // 저장된 개인 일정 불러오기
+  // 저장된 개인 일정 불러오기 (로컬 즉시 복원 + DB 동기화)
   useEffect(() => {
+    let active = true;
     try {
       if (typeof localStorage !== 'undefined') {
         const raw = localStorage.getItem(storageKey);
@@ -141,7 +152,21 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
     } catch {
       setCustomEvents([]);
     }
-  }, [storageKey, visible]);
+    if (visible && calendarUserKey) {
+      fetchUserCalendarEventsFromDb(calendarUserKey).then((dbEvents) => {
+        if (!active || !dbEvents) return;
+        setCustomEvents(dbEvents);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(storageKey, JSON.stringify(dbEvents));
+          }
+        } catch {}
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [storageKey, visible, calendarUserKey]);
 
   const saveCustomEvents = (next: CustomCalendarEvent[]) => {
     setCustomEvents(next);
@@ -150,6 +175,9 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
         localStorage.setItem(storageKey, JSON.stringify(next));
       }
     } catch {}
+    if (calendarUserKey) {
+      saveUserCalendarEventsToDb(calendarUserKey, next);
+    }
   };
 
   useEffect(() => {

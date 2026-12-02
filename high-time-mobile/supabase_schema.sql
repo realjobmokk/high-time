@@ -182,3 +182,26 @@ BEGIN
   ALTER PUBLICATION supabase_realtime ADD TABLE public.admission_consults;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
+
+-- =============================================================================
+-- 추가 기능 테이블: 급식 투표, 개인 달력 일정, 프로필 이미지 컬럼
+-- =============================================================================
+
+-- 1) 오늘의 급식 대존맛 투표 테이블
+CREATE TABLE IF NOT EXISTS public.meal_votes (
+  school_id TEXT NOT NULL,
+  meal_date TEXT NOT NULL,
+  user_key TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (school_id, meal_date, user_key)
+);
+
+-- 2) 사용자 개인 학사일정/시험 일정 동기화 테이블
+CREATE TABLE IF NOT EXISTS public.user_calendar_events (
+  user_key TEXT PRIMARY KEY,
+  events JSONB NOT NULL DEFAULT '[]'::jsonb,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 3) users 테이블에 프로필 이미지(avatar_url) 컬럼 추가 (없을 때만)
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_url TEXT;

@@ -86,6 +86,9 @@ import {
   updateSchoolPostInteractionInDb,
   fetchDirectQuestionsFromDb,
   insertDirectQuestionToDb,
+  deleteDirectQuestionFromDb,
+  deleteChatRoomFromDb,
+  saveUserAvatarToDb,
   updateDirectQuestionAnswerInDb,
   fetchAdmissionConsultsFromDb,
   insertAdmissionConsultToDb,
@@ -349,6 +352,43 @@ export default function App() {
   const [notifications, setNotifications] = useState<NotificationItem[]>(
     isPreviewMode ? PREVIEW_NOTIFICATIONS : INITIAL_NOTIFICATIONS
   );
+  const notificationsLoadedKeyRef = React.useRef<string>('');
+
+  // 로그인한 사용자별 알림 내역 로컬 저장소 복원 (새로고침 시에도 읽음/알림 유지)
+  React.useEffect(() => {
+    if (isPreviewMode) return;
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const userKey = buildUserChatKey(currentUser.username, currentUser.name, currentSchool.name);
+    const storageKey = `hightime_notifications_${encodeURIComponent(userKey)}`;
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setNotifications(parsed);
+        }
+      } else {
+        setNotifications(INITIAL_NOTIFICATIONS);
+      }
+    } catch {
+      setNotifications(INITIAL_NOTIFICATIONS);
+    }
+    notificationsLoadedKeyRef.current = storageKey;
+  }, [isPreviewMode, currentUser.username, currentUser.name, currentSchool.name]);
+
+  // 알림 목록이 변경될 때마다 로컬 저장소에 자동 저장
+  React.useEffect(() => {
+    if (isPreviewMode) return;
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const userKey = buildUserChatKey(currentUser.username, currentUser.name, currentSchool.name);
+    const storageKey = `hightime_notifications_${encodeURIComponent(userKey)}`;
+    if (notificationsLoadedKeyRef.current !== storageKey) return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(notifications.slice(0, 50)));
+    } catch {
+      // 무시
+    }
+  }, [isPreviewMode, notifications, currentUser.username, currentUser.name, currentSchool.name]);
 
   // 로그인한 사용자별 고유 시간표 스토리지 키 생성 (다른 사용자와 절대 공유되지 않음)
   const getUserTimetableStorageKey = (
@@ -792,7 +832,7 @@ export default function App() {
     });
     const poll = setInterval(() => {
       refreshChatRoomsRef.current();
-    }, 2000);
+    }, 8000);
     return () => {
       unsubscribe();
       clearInterval(poll);
@@ -1202,6 +1242,9 @@ export default function App() {
       }
     } catch { }
     await saveVerifiedUserToDb(nextUser, currentSchool);
+    if (nextUser.username) {
+      saveUserAvatarToDb(nextUser.username, nextProfileImage || null);
+    }
   };
 
   // 새로고침 시 일반 로그인 세션 및 Google OAuth 세션 자동 복원 (체험 모드에서는 차단)
@@ -1481,6 +1524,49 @@ export default function App() {
             };
           })
         );
+      },
+    });
+  };
+
+  /** 전공게시판 글 수정 (본인 글만) */
+  const handleEditMajorPost = (postId: string, nextTitle: string, nextContent: string) => {
+    setMajorPosts((prev) =>
+      prev.map((p) => (p.id === postId ? { ...p, title: nextTitle, content: nextContent } : p))
+    );
+    if (selectedPost?.id === postId) {
+      setSelectedPost((prev) =>
+        prev ? { ...prev, title: nextTitle, content: nextContent } : null
+      );
+    }
+    if (!isPreviewMode) {
+      updateMajorPostInDb(postId, { title: nextTitle, content: nextContent });
+    }
+  };
+
+  /** 입시 질문 게시글 삭제 (확인 모달 포함) */
+  const handleDeleteDirectQuestion = (questionId: string) => {
+    setDeleteConfirmModal({
+      title: '입시 질문 삭제',
+      message: '이 입시 질문을 삭제하시겠습니까?\n삭제된 질문은 복구할 수 없습니다.',
+      confirmLabel: '삭제',
+      onConfirm: () => {
+        setDirectQuestions((prev) => prev.filter((q) => q.id !== questionId));
+        if (!isPreviewMode) deleteDirectQuestionFromDb(questionId);
+      },
+    });
+  };
+
+  /** 1:1 채팅방 나가기 (확인 모달 포함) */
+  const handleLeaveChatRoom = (roomId: string) => {
+    setDeleteConfirmModal({
+      title: '채팅방 나가기',
+      message: '이 채팅방에서 나가시겠습니까?\n대화 내역이 목록에서 삭제됩니다.',
+      confirmLabel: '나가기',
+      onConfirm: () => {
+        setChatRooms((prev) => prev.filter((r) => r.id !== roomId));
+        setActiveChatRoomId(null);
+        setIsChatRoomFullOpen(false);
+        if (!isPreviewMode) deleteChatRoomFromDb(roomId);
       },
     });
   };
@@ -1993,9 +2079,11 @@ export default function App() {
                   directQuestions={directQuestions}
                   admissionConsults={admissionConsults}
                   initialSubTab={counselingSubTab}
+                  myQuestionIds={loadMyPostIds(myChatKey)}
                   onOpenAskDirect={() => handleOpenAskModal('direct')}
                   onOpenAskAdmission={() => handleOpenAskModal('admission')}
                   onAddQuestionComment={handleAddQuestionComment}
+                  onDeleteQuestion={handleDeleteDirectQuestion}
                 />
               )}
             </View>
@@ -2009,6 +2097,7 @@ export default function App() {
             currentSchool={currentSchool}
             onUpdateChatRoom={handleUpdateChatRoom}
             onMarkRoomRead={handleMarkRoomRead}
+            onLeaveChatRoom={handleLeaveChatRoom}
             onStartPeerChat={handleStartPeerChat}
             initialOpenRoomId={activeChatRoomId}
             onRoomOpenChange={(isOpen) => {
@@ -2214,6 +2303,7 @@ export default function App() {
         onToggleLike={handleToggleLike}
         onToggleScrap={handleToggleScrap}
         onDeletePost={handleDeleteMajorPost}
+        onEditPost={handleEditMajorPost}
         onAddComment={handleAddComment}
         onDeleteComment={handleDeleteComment}
         onQuickAsk={handleQuickAsk}

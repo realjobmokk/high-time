@@ -43,9 +43,11 @@ interface CounselingTabProps {
   directQuestions: DirectQuestion[];
   admissionConsults: AdmissionConsult[];
   initialSubTab?: SubTab;
+  myQuestionIds?: Set<string>;
   onOpenAskDirect: () => void;
   onOpenAskAdmission: () => void;
   onAddQuestionComment: (questionId: string, content: string) => void;
+  onDeleteQuestion?: (questionId: string) => void;
 }
 
 type SubTab = 'direct' | 'admission';
@@ -54,9 +56,11 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
   directQuestions,
   admissionConsults,
   initialSubTab = 'direct',
+  myQuestionIds,
   onOpenAskDirect,
   onOpenAskAdmission,
   onAddQuestionComment,
+  onDeleteQuestion,
 }) => {
   const [subTab, setSubTab] = useState<SubTab>(initialSubTab);
 
@@ -65,6 +69,7 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
   }, [initialSubTab]);
   const [selectedCategory, setSelectedCategory] = useState<string>('전체');
   const [isCategoryOpen, setIsCategoryOpen] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [modalCommentText, setModalCommentText] = useState('');
@@ -72,10 +77,17 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
   const selectedQuestion = directQuestions.find((q) => q.id === selectedQuestionId) || null;
 
   const ADMISSION_Q_CATEGORIES = ['전체', '수시/학종', '정시/수능', '생기부/세특', '내신/공부법', '대학/학과선택'];
-  const filteredQuestions =
-    selectedCategory === '전체'
-      ? directQuestions
-      : directQuestions.filter((q) => q.targetAuthor === selectedCategory);
+  const trimmedSearch = searchQuery.trim().toLowerCase();
+  const filteredQuestions = directQuestions.filter((q) => {
+    const matchCat = selectedCategory === '전체' || q.targetAuthor === selectedCategory;
+    if (!matchCat) return false;
+    if (!trimmedSearch) return true;
+    return (
+      q.topic.toLowerCase().includes(trimmedSearch) ||
+      q.question.toLowerCase().includes(trimmedSearch) ||
+      q.targetAuthor.toLowerCase().includes(trimmedSearch)
+    );
+  });
 
   return (
     <View style={styles.container}>
@@ -120,9 +132,37 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
           </Text>
         </View>
 
-        {/* 입시 질문 게시판 카테고리 드롭다운 버튼 + 아코디언 패널 */}
+        {/* 입시 질문 게시판 검색창 + 카테고리 드롭다운 버튼 + 아코디언 패널 */}
         {subTab === 'direct' && (
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: 10 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: COLORS.surface,
+                borderWidth: 1,
+                borderColor: COLORS.border,
+                borderRadius: 12,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                gap: 9,
+              }}
+            >
+              <Ionicons name="search-outline" size={18} color={COLORS.muted} />
+              <TextInput
+                style={{ flex: 1, fontSize: 13, color: COLORS.ink, paddingVertical: 2 }}
+                placeholder="입시 질문, 수시/정시, 생기부 키워드 검색"
+                placeholderTextColor={COLORS.muted}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                returnKeyType="search"
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setSearchQuery('')} activeOpacity={0.7}>
+                  <Ionicons name="close-circle" size={18} color={COLORS.muted} />
+                </TouchableOpacity>
+              )}
+            </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <TouchableOpacity
                 style={[
@@ -233,6 +273,17 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
                       <View style={styles.publicBadge}>
                         <Text style={styles.publicBadgeText}>공개답변</Text>
                       </View>
+                    )}
+                    {myQuestionIds?.has(item.id) && onDeleteQuestion && (
+                      <TouchableOpacity
+                        onPress={(e: any) => {
+                          e?.stopPropagation?.();
+                          onDeleteQuestion(item.id);
+                        }}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons name="trash-outline" size={15} color={COLORS.accent} />
+                      </TouchableOpacity>
                     )}
                     <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
                   </View>

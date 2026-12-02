@@ -27,6 +27,7 @@ interface DirectChatTabProps {
   currentSchool: School;
   onUpdateChatRoom: (roomId: string, messages: ChatMessage[]) => void;
   onMarkRoomRead?: (roomId: string) => void;
+  onLeaveChatRoom?: (roomId: string) => void;
   onStartPeerChat?: (peer: { key: string; name: string; school: string; grade: string }) => void;
   initialOpenRoomId?: string | null;
   onRoomOpenChange?: (isOpen: boolean) => void;
@@ -45,6 +46,7 @@ export const DirectChatTab: React.FC<DirectChatTabProps> = ({
   currentSchool,
   onUpdateChatRoom,
   onMarkRoomRead,
+  onLeaveChatRoom,
   onStartPeerChat,
   initialOpenRoomId = null,
   onRoomOpenChange,
@@ -271,9 +273,28 @@ export const DirectChatTab: React.FC<DirectChatTabProps> = ({
             <Text style={styles.chatPeerSub}>{activeRoom.peerSchool}</Text>
           ) : null}
         </View>
-        <View style={styles.liveTag}>
-          <View style={styles.liveDot} />
-          <Text style={styles.liveTagText}>실시간</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={styles.liveTag}>
+            <View style={styles.liveDot} />
+            <Text style={styles.liveTagText}>실시간</Text>
+          </View>
+          {onLeaveChatRoom && (
+            <TouchableOpacity
+              onPress={() => onLeaveChatRoom(activeRoom.id)}
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 8,
+                backgroundColor: COLORS.sageCard,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="채팅방 나가기"
+            >
+              <Ionicons name="log-out-outline" size={16} color={COLORS.muted} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 

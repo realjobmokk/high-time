@@ -27,6 +27,7 @@ interface PostDetailModalProps {
   onToggleLike: (postId: string) => void;
   onToggleScrap?: (postId: string) => void;
   onDeletePost: (postId: string, skipConfirm?: boolean) => void;
+  onEditPost?: (postId: string, title: string, content: string) => void;
   onAddComment: (postId: string, comment: PostComment) => void;
   onDeleteComment: (postId: string, commentId: string, skipConfirm?: boolean) => void;
   onQuickAsk: (post: MajorPost) => void;
@@ -41,11 +42,15 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
   onToggleLike,
   onToggleScrap,
   onDeletePost,
+  onEditPost,
   onAddComment,
   onDeleteComment,
   onQuickAsk,
 }) => {
   const [commentText, setCommentText] = useState('');
+  const [isEditingPost, setIsEditingPost] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editContent, setEditContent] = useState('');
   const [isAnonComment, setIsAnonComment] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<
@@ -115,9 +120,23 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
             </View>
             <View style={styles.headerRight}>
               {isPostMine ? (
-                <TouchableOpacity onPress={handleConfirmDeletePost} style={styles.deleteHeaderBtn}>
-                  <Ionicons name="trash-outline" size={18} color={COLORS.accent} />
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {onEditPost && !isEditingPost && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setEditTitle(post.title);
+                        setEditContent(post.content);
+                        setIsEditingPost(true);
+                      }}
+                      style={[styles.deleteHeaderBtn, { backgroundColor: COLORS.sageCard }]}
+                    >
+                      <Ionicons name="pencil" size={16} color={COLORS.ink} />
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity onPress={handleConfirmDeletePost} style={styles.deleteHeaderBtn}>
+                    <Ionicons name="trash-outline" size={18} color={COLORS.accent} />
+                  </TouchableOpacity>
+                </View>
               ) : !post.author.isAnonymous && post.author.nickname !== '익명' ? (
                 <TouchableOpacity onPress={() => onQuickAsk(post)} style={styles.askHeaderBtn}>
                   <Ionicons name="chatbubble-ellipses-outline" size={18} color={COLORS.accent} />
@@ -174,9 +193,87 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
               )}
             </View>
 
-            {/* 본문 영역 */}
-            <Text style={styles.postTitle}>{post.title}</Text>
-            <Text style={styles.postContent}>{post.content}</Text>
+            {/* 본문 영역 (본인 글 수정 모드 지원) */}
+            {isEditingPost ? (
+              <View style={{ gap: 10, marginBottom: 14 }}>
+                <TextInput
+                  style={{
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    borderRadius: 10,
+                    paddingHorizontal: 14,
+                    paddingVertical: 11,
+                    fontSize: 16,
+                    fontWeight: '700',
+                    color: COLORS.ink,
+                    backgroundColor: COLORS.surface,
+                  }}
+                  value={editTitle}
+                  onChangeText={setEditTitle}
+                  placeholder="제목"
+                  placeholderTextColor={COLORS.muted}
+                />
+                <TextInput
+                  style={{
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    borderRadius: 10,
+                    paddingHorizontal: 14,
+                    paddingVertical: 11,
+                    fontSize: 14,
+                    lineHeight: 21,
+                    color: COLORS.ink,
+                    backgroundColor: COLORS.surface,
+                    minHeight: 130,
+                  }}
+                  value={editContent}
+                  onChangeText={setEditContent}
+                  placeholder="본문 내용"
+                  placeholderTextColor={COLORS.muted}
+                  multiline
+                  textAlignVertical="top"
+                />
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                  <TouchableOpacity
+                    onPress={() => setIsEditingPost(false)}
+                    style={{
+                      paddingHorizontal: 14,
+                      paddingVertical: 9,
+                      borderRadius: 8,
+                      backgroundColor: COLORS.sageCard,
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: COLORS.muted }}>
+                      취소
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => {
+                      const t = editTitle.trim();
+                      const c = editContent.trim();
+                      if (!t || !c) return;
+                      onEditPost?.(post.id, t, c);
+                      setIsEditingPost(false);
+                    }}
+                    style={{
+                      paddingHorizontal: 16,
+                      paddingVertical: 9,
+                      borderRadius: 8,
+                      backgroundColor: COLORS.ink,
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#ffffff' }}>
+                      수정 저장
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <>
+                <Text style={styles.postTitle}>{post.title}</Text>
+                <Text style={styles.postContent}>{post.content}</Text>
+              </>
+            )}
 
             {/* 인터랙션 버튼 (좋아요 / 댓글수 / 스크랩) */}
             <View style={styles.reactionBar}>

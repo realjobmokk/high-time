@@ -148,11 +148,20 @@ export async function insertMajorPostToDb(post: MajorPost): Promise<boolean> {
 /** 전공게시판 좋아요 · 스크랩 · 댓글 DB 업데이트 */
 export async function updateMajorPostInDb(
   postId: string,
-  updates: { likes?: number; scraps?: number; comments?: PostComment[]; commentCount?: number }
+  updates: {
+    title?: string;
+    content?: string;
+    likes?: number;
+    scraps?: number;
+    comments?: PostComment[];
+    commentCount?: number;
+  }
 ): Promise<boolean> {
   if (!supabase) return false;
 
   const payload: Record<string, any> = {};
+  if (typeof updates.title === 'string') payload.title = updates.title;
+  if (typeof updates.content === 'string') payload.content = updates.content;
   if (typeof updates.likes === 'number') payload.likes = updates.likes;
   if (typeof updates.scraps === 'number') payload.scraps = updates.scraps;
   if (updates.comments !== undefined) payload.comments = updates.comments;
@@ -867,9 +876,35 @@ export async function checkUsernameAvailable(username: string): Promise<boolean>
   return !data || data.length === 0;
 }
 
+/** 비밀번호 SHA-256 해싱 (평문 저장 방지, Web Crypto API + JS 폴백) */
+export async function hashPassword(raw: string): Promise<string> {
+  const salted = `hightime_v1:${raw}`;
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+      const data = new TextEncoder().encode(salted);
+      const buf = await crypto.subtle.digest('SHA-256', data);
+      const hex = Array.from(new Uint8Array(buf))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      return `sha256:${hex}`;
+    }
+  } catch {}
+  // Web Crypto 미지원 환경 폴백 해시
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < salted.length; i++) {
+    const ch = salted.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  const part1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const part2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return `hash:${part1}${part2}`;
+}
+
 /**
  * [아이디 + 비밀번호 기반 신규 회원가입 저장]
- * Supabase users 테이블의 login_id, password 컬럼에 직접 저장합니다.
+ * Supabase users 테이블의 login_id, password(해시) 컬럼에 저장합니다.
  */
 export async function registerAccountToDb(
   user: CurrentUser,
@@ -887,9 +922,11 @@ export async function registerAccountToDb(
     return { success: false, message: '이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.' };
   }
 
+  const hashedPassword = await hashPassword(password);
+
   const { error } = await supabase.from('users').insert({
     login_id: trimmedId,
-    password,
+    password: hashedPassword,
     name: user.name,
     grade: user.grade,
     school_id: school.id,
@@ -912,7 +949,7 @@ export async function registerAccountToDb(
 
 /**
  * [아이디 + 비밀번호 기반 로그인 검증]
- * Supabase DB에 저장된 login_id와 password가 모두 일치하는 경우에만 회원 정보를 반환합니다.
+ * 해시된 비밀번호를 비교하며, 기존 평문 계정도 호환 후 자동으로 해시로 마이그레이션합니다.
  */
 export async function loginWithUsernamePassword(
   username: string,
@@ -934,7 +971,6 @@ export async function loginWithUsernamePassword(
     .from('users')
     .select('*')
     .eq('login_id', trimmedId)
-    .eq('password', password)
     .limit(1);
 
   if (error || !data || data.length === 0) {
@@ -942,6 +978,20 @@ export async function loginWithUsernamePassword(
   }
 
   const row = data[0];
+  const hashedInput = await hashPassword(password);
+  const storedPassword = String(row.password || '');
+  const isHashedMatch = storedPassword === hashedInput;
+  const isLegacyPlainMatch = storedPassword === password;
+
+  if (!isHashedMatch && !isLegacyPlainMatch) {
+    return null;
+  }
+
+  // 기존 평문 비밀번호 계정은 로그인 성공 시 자동으로 해시 비밀번호로 업그레이드
+  if (isLegacyPlainMatch && !isHashedMatch) {
+    supabase.from('users').update({ password: hashedInput }).eq('login_id', trimmedId).then(() => {});
+  }
+
   return {
     username: row.login_id || trimmedId,
     name: row.name,
@@ -1332,3 +1382,109 @@ export async function registerGoogleAccountToDb(
 }
 
 
+
+/** 입시 질문 게시글 DB에서 삭제 */
+export async function deleteDirectQuestionFromDb(questionId: string): Promise<boolean> {
+  if (!supabase) return false;
+  const { error } = await supabase.from('direct_questions').delete().eq('id', questionId);
+  return !error;
+}
+
+/** 1:1 채팅방 나가기 (DB에서 채팅방 및 메시지 정리) */
+export async function deleteChatRoomFromDb(roomId: string): Promise<boolean> {
+  if (!supabase) return false;
+  await supabase.from('chat_messages').delete().eq('room_id', roomId);
+  const { error } = await supabase.from('chat_rooms').delete().eq('id', roomId);
+  return !error;
+}
+
+/** 오늘 급식 투표 수 및 내 투표 여부 조회 (meal_votes 테이블, 미생성 시 null 반환) */
+export async function fetchMealVotesFromDb(
+  schoolId: string,
+  dateStr: string,
+  userKey: string
+): Promise<{ count: number; hasVoted: boolean } | null> {
+  if (!supabase || !schoolId || !dateStr) return null;
+  const { data, error } = await supabase
+    .from('meal_votes')
+    .select('user_key')
+    .eq('school_id', schoolId)
+    .eq('meal_date', dateStr);
+
+  if (error || !Array.isArray(data)) return null;
+  return {
+    count: data.length,
+    hasVoted: Boolean(userKey && data.some((r: any) => r.user_key === userKey)),
+  };
+}
+
+/** 오늘 급식 투표 토글 (DB 반영) */
+export async function toggleMealVoteInDb(
+  schoolId: string,
+  dateStr: string,
+  userKey: string,
+  nextVoted: boolean
+): Promise<boolean> {
+  if (!supabase || !schoolId || !dateStr || !userKey) return false;
+  if (nextVoted) {
+    const { error } = await supabase.from('meal_votes').upsert(
+      { school_id: schoolId, meal_date: dateStr, user_key: userKey } as any,
+      { onConflict: 'school_id,meal_date,user_key' }
+    );
+    return !error;
+  }
+  const { error } = await supabase
+    .from('meal_votes')
+    .delete()
+    .eq('school_id', schoolId)
+    .eq('meal_date', dateStr)
+    .eq('user_key', userKey);
+  return !error;
+}
+
+/** 사용자 개인 달력 일정 DB 조회 (user_calendar_events 테이블) */
+export async function fetchUserCalendarEventsFromDb(userKey: string): Promise<any[] | null> {
+  if (!supabase || !userKey) return null;
+  const { data, error } = await supabase
+    .from('user_calendar_events')
+    .select('events')
+    .eq('user_key', userKey)
+    .limit(1);
+
+  if (error || !data || data.length === 0) return null;
+  return Array.isArray(data[0].events) ? data[0].events : [];
+}
+
+/** 사용자 개인 달력 일정 DB 저장 (user_calendar_events 테이블) */
+export async function saveUserCalendarEventsToDb(
+  userKey: string,
+  events: any[]
+): Promise<boolean> {
+  if (!supabase || !userKey) return false;
+  const { error } = await supabase.from('user_calendar_events').upsert(
+    {
+      user_key: userKey,
+      events,
+      updated_at: new Date().toISOString(),
+    } as any,
+    { onConflict: 'user_key' }
+  );
+  return !error;
+}
+
+/** 사용자 프로필 이미지(avatar_url) DB 업데이트 (컬럼 존재 시 자동 동기화) */
+export async function saveUserAvatarToDb(
+  loginId: string,
+  avatarUrl: string | null
+): Promise<boolean> {
+  if (!supabase || !loginId) return false;
+  try {
+    const { error } = await supabase
+      .from('users')
+      .update({ avatar_url: avatarUrl } as any)
+      .eq('login_id', loginId.trim().toLowerCase());
+    return !error;
+  } catch {
+    return false;
+  }
+}
