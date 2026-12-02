@@ -205,3 +205,7 @@ CREATE TABLE IF NOT EXISTS public.user_calendar_events (
 
 -- 3) users 테이블에 프로필 이미지(avatar_url) 컬럼 추가 (없을 때만)
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+
+-- 4) 게시글 첨부 이미지(images) JSONB 컬럼 추가 (없을 때만)
+ALTER TABLE public.major_posts ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.school_posts ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb;

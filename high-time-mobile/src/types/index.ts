@@ -80,6 +80,7 @@ export interface MajorPost {
   isMine?: boolean;
   isLikedByUser?: boolean;
   isScrappedByUser?: boolean;
+  images?: string[];
   comments: PostComment[];
 }
 
@@ -107,6 +108,7 @@ export interface SchoolPost {
   isLikedByUser?: boolean;
   commentCount: number;
   comments?: SchoolPostComment[];
+  images?: string[];
   createdAt: string;
 }
 

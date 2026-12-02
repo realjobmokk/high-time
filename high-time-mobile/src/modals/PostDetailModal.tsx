@@ -51,6 +51,7 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
   const [isEditingPost, setIsEditingPost] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editContent, setEditContent] = useState('');
+  const [zoomImageUri, setZoomImageUri] = useState<string | null>(null);
   const [isAnonComment, setIsAnonComment] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<
@@ -272,6 +273,28 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
               <>
                 <Text style={styles.postTitle}>{post.title}</Text>
                 <Text style={styles.postContent}>{post.content}</Text>
+                {post.images && post.images.length > 0 && (
+                  <View style={{ gap: 10, marginTop: 14, marginBottom: 4 }}>
+                    {post.images.map((uri, idx) => (
+                      <TouchableOpacity
+                        key={`${post.id}-detail-img-${idx}`}
+                        activeOpacity={0.9}
+                        onPress={() => setZoomImageUri(uri)}
+                      >
+                        <Image
+                          source={{ uri }}
+                          style={{
+                            width: '100%',
+                            height: 220,
+                            borderRadius: 14,
+                            backgroundColor: COLORS.sageCard,
+                          }}
+                          resizeMode="cover"
+                        />
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
               </>
             )}
 
@@ -523,6 +546,36 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
             </View>
           </View>
         )}
+      {/* 첨부 이미지 전체화면 확대 보기 */}
+      <PhoneModal
+        visible={Boolean(zoomImageUri)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setZoomImageUri(null)}
+      >
+        <TouchableOpacity
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0, 0, 0, 0.9)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 16,
+          }}
+          activeOpacity={1}
+          onPress={() => setZoomImageUri(null)}
+        >
+          {zoomImageUri && (
+            <Image
+              source={{ uri: zoomImageUri }}
+              style={{ width: '100%', height: '78%', borderRadius: 12 }}
+              resizeMode="contain"
+            />
+          )}
+          <Text style={{ color: '#e2e8f0', fontSize: 12, marginTop: 14 }}>
+            화면을 터치하면 닫힙니다
+          </Text>
+        </TouchableOpacity>
+      </PhoneModal>
       </KeyboardAvoidingView>
     </PhoneModal>
   );

@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
+  Image,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +15,7 @@ import {
   Easing,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { PhoneModal } from '../components/PhoneModal';
 import { CurrentUser, School, MajorPost, SchoolPost } from '../types';
 import { MAJOR_CATEGORIES, POST_TAGS } from '../data/mockData';
@@ -33,6 +35,48 @@ interface WritePostModalProps {
 const SCHOOL_CATEGORIES = ['자유게시판', '정보/세특', '동아리', '분실물'];
 const TITLE_MAX = 60;
 const CONTENT_MAX = 2000;
+const MAX_IMAGES = 3;
+
+/** 웹에서 선택한 이미지를 가벼운 JPEG Data URL로 리사이즈/압축 (최대 가로 960px) */
+function compressWebImageFile(file: File): Promise<string | null> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl || typeof document === 'undefined') {
+        resolve(dataUrl || null);
+        return;
+      }
+      const img = new window.Image();
+      img.onload = () => {
+        const maxWidth = 960;
+        let { width, height } = img;
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        try {
+          resolve(canvas.toDataURL('image/jpeg', 0.72));
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+}
 
 export const WritePostModal: React.FC<WritePostModalProps> = ({
   visible,
@@ -56,6 +100,7 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [images, setImages] = useState<string[]>([]);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<'title' | 'content' | null>(null);
@@ -69,6 +114,66 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
       setErrorField(null);
     }
   }, [visible, initialSchoolCategory]);
+
+  // 사진 첨부 핸들러 (웹/모바일 공통, 최대 3장)
+  const handlePickImages = async () => {
+    const remaining = MAX_IMAGES - images.length;
+    if (remaining <= 0) {
+      setFormError(`이미지는 최대 ${MAX_IMAGES}장까지 첨부할 수 있습니다.`);
+      return;
+    }
+    setFormError(null);
+
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.multiple = true;
+      input.onchange = async () => {
+        const fileList = Array.from(input.files || []).slice(0, remaining);
+        const compressed: string[] = [];
+        for (const f of fileList) {
+          const url = await compressWebImageFile(f);
+          if (url) compressed.push(url);
+        }
+        if (compressed.length > 0) {
+          setImages((prev) => [...prev, ...compressed].slice(0, MAX_IMAGES));
+        }
+      };
+      input.click();
+      return;
+    }
+
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setFormError('사진 라이브러리 접근 권한이 필요합니다.');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: remaining,
+        quality: 0.6,
+        base64: true,
+      });
+      if (!res.canceled && res.assets?.length) {
+        const picked = res.assets
+          .slice(0, remaining)
+          .map((asset) =>
+            asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri
+          )
+          .filter(Boolean);
+        setImages((prev) => [...prev, ...picked].slice(0, MAX_IMAGES));
+      }
+    } catch {
+      setFormError('이미지를 불러오는 중 오류가 발생했습니다.');
+    }
+  };
+
+  const handleRemoveImage = (idx: number) => {
+    setImages((prev) => prev.filter((_, i) => i !== idx));
+  };
 
   // 등록 핸들러
   const handleSubmit = () => {
@@ -112,6 +217,7 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
         createdAt: '방금 전',
         isMine: true,
         isLikedByUser: false,
+        images: images.length > 0 ? images : undefined,
         comments: [],
       };
       onSubmitMajorPost(newPost);
@@ -127,6 +233,7 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
         isMine: true,
         likes: 0,
         commentCount: 0,
+        images: images.length > 0 ? images : undefined,
         createdAt: '방금 전',
       };
       onSubmitSchoolPost(newPost);
@@ -134,6 +241,7 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
 
     setTitle('');
     setContent('');
+    setImages([]);
     setIsAnonymous(false);
     setOpenPicker(null);
     onClose();
@@ -403,20 +511,66 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
               )}
             </View>
 
-            {/* 4. 하단 얇은 툴바: [☑ 익명]  ····  [0 / 2000] */}
+            {/* 첨부 이미지 썸네일 미리보기 (최대 3장) */}
+            {images.length > 0 && (
+              <View style={styles.imageStripWrap}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.imageStripContent}
+                >
+                  {images.map((uri, idx) => (
+                    <View key={`${idx}-${uri.slice(-12)}`} style={styles.imageThumbWrap}>
+                      <Image source={{ uri }} style={styles.imageThumb} />
+                      <TouchableOpacity
+                        style={styles.imageRemoveBtn}
+                        onPress={() => handleRemoveImage(idx)}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      >
+                        <Ionicons name="close" size={12} color="#ffffff" />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+
+            {/* 4. 하단 얇은 툴바: [☑ 익명]  [📷 사진]  ····  [0 / 2000] */}
             <View style={styles.bottomBar}>
-              <TouchableOpacity
-                style={styles.anonToggle}
-                onPress={() => setIsAnonymous(!isAnonymous)}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name={isAnonymous ? 'checkbox' : 'square-outline'}
-                  size={20}
-                  color={isAnonymous ? COLORS.accent : COLORS.muted}
-                />
-                <Text style={styles.anonText}>익명</Text>
-              </TouchableOpacity>
+              <View style={styles.bottomLeftGroup}>
+                <TouchableOpacity
+                  style={styles.anonToggle}
+                  onPress={() => setIsAnonymous(!isAnonymous)}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name={isAnonymous ? 'checkbox' : 'square-outline'}
+                    size={20}
+                    color={isAnonymous ? COLORS.accent : COLORS.muted}
+                  />
+                  <Text style={styles.anonText}>익명</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.photoBtn}
+                  onPress={handlePickImages}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name="image-outline"
+                    size={20}
+                    color={images.length > 0 ? COLORS.accent : COLORS.muted}
+                  />
+                  <Text
+                    style={[
+                      styles.photoBtnText,
+                      images.length > 0 && { color: COLORS.accent, fontWeight: '700' },
+                    ]}
+                  >
+                    사진{images.length > 0 ? ` ${images.length}/${MAX_IMAGES}` : ''}
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
               <Text style={styles.counterText}>
                 {content.length} / {CONTENT_MAX}
@@ -632,6 +786,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  imageStripWrap: {
+    backgroundColor: COLORS.bg,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingVertical: 10,
+  },
+  imageStripContent: {
+    paddingHorizontal: 18,
+    gap: 10,
+  },
+  imageThumbWrap: {
+    position: 'relative',
+    width: 72,
+    height: 72,
+  },
+  imageThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 12,
+    backgroundColor: COLORS.sageCard,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  imageRemoveBtn: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(34, 39, 34, 0.85)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -642,6 +830,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
+  bottomLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 18,
+  },
   anonToggle: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -651,6 +844,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: COLORS.ink,
+  },
+  photoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  photoBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.muted,
   },
   counterText: {
     fontSize: 12.5,

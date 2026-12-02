@@ -126,6 +126,25 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
                 {post.content}
               </Text>
 
+              {/* 첨부 이미지 썸네일 미리보기 */}
+              {post.images && post.images.length > 0 && (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  {post.images.slice(0, 3).map((uri, idx) => (
+                    <Image
+                      key={`${post.id}-img-${idx}`}
+                      source={{ uri }}
+                      style={{
+                        width: post.images!.length === 1 ? '100%' : 84,
+                        height: post.images!.length === 1 ? 160 : 84,
+                        borderRadius: 12,
+                        backgroundColor: COLORS.sageCard,
+                      }}
+                      resizeMode="cover"
+                    />
+                  ))}
+                </View>
+              )}
+
               <View style={styles.authorChatRow}>
                 <View style={styles.authorLeft}>
                   {mine && !post.author.isAnonymous && currentUser.profileImage ? (

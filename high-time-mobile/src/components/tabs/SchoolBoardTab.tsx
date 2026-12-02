@@ -7,6 +7,7 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
+  Image,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -45,6 +46,7 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
   const [isCommentAnon, setIsCommentAnon] = useState(true);
+  const [zoomImageUri, setZoomImageUri] = useState<string | null>(null);
 
   const selectedPost = posts.find((p) => p.id === selectedPostId) || null;
   const trimmedQuery = searchQuery.trim().toLowerCase();
@@ -243,6 +245,25 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
                     {post.content}
                   </Text>
 
+                  {/* 첨부 이미지 썸네일 미리보기 */}
+                  {post.images && post.images.length > 0 && (
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                      {post.images.slice(0, 3).map((uri, idx) => (
+                        <Image
+                          key={`${post.id}-school-img-${idx}`}
+                          source={{ uri }}
+                          style={{
+                            width: post.images!.length === 1 ? '100%' : 84,
+                            height: post.images!.length === 1 ? 160 : 84,
+                            borderRadius: 12,
+                            backgroundColor: COLORS.sageCard,
+                          }}
+                          resizeMode="cover"
+                        />
+                      ))}
+                    </View>
+                  )}
+
                   <View style={styles.cardFooter}>
                     <Text style={styles.footerInfo}>
                       {post.isAnonymous ? '익명' : post.author} · {post.grade}
@@ -329,6 +350,30 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
 
                   <Text style={styles.detailTitle}>{selectedPost.title}</Text>
                   <Text style={styles.detailContent}>{selectedPost.content}</Text>
+
+                  {/* 첨부 이미지 갤러리 (터치 시 확대 보기) */}
+                  {selectedPost.images && selectedPost.images.length > 0 && (
+                    <View style={{ gap: 10, marginTop: 14, marginBottom: 4 }}>
+                      {selectedPost.images.map((uri, idx) => (
+                        <TouchableOpacity
+                          key={`${selectedPost.id}-detail-img-${idx}`}
+                          activeOpacity={0.9}
+                          onPress={() => setZoomImageUri(uri)}
+                        >
+                          <Image
+                            source={{ uri }}
+                            style={{
+                              width: '100%',
+                              height: 220,
+                              borderRadius: 14,
+                              backgroundColor: COLORS.sageCard,
+                            }}
+                            resizeMode="cover"
+                          />
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
 
                   {/* 좋아요 버튼 */}
                   <View style={styles.detailActionRow}>
@@ -440,6 +485,36 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
             )}
           </View>
         </KeyboardAvoidingView>
+      </PhoneModal>
+      {/* 첨부 이미지 전체화면 확대 보기 */}
+      <PhoneModal
+        visible={Boolean(zoomImageUri)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setZoomImageUri(null)}
+      >
+        <TouchableOpacity
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0, 0, 0, 0.9)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 16,
+          }}
+          activeOpacity={1}
+          onPress={() => setZoomImageUri(null)}
+        >
+          {zoomImageUri && (
+            <Image
+              source={{ uri: zoomImageUri }}
+              style={{ width: '100%', height: '78%', borderRadius: 12 }}
+              resizeMode="contain"
+            />
+          )}
+          <Text style={{ color: '#e2e8f0', fontSize: 12, marginTop: 14 }}>
+            화면을 터치하면 닫힙니다
+          </Text>
+        </TouchableOpacity>
       </PhoneModal>
     </View>
   );

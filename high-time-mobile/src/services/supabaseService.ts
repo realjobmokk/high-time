@@ -110,6 +110,7 @@ export async function fetchMajorPostsFromDb(): Promise<MajorPost[] | null> {
     commentCount: row.comment_count,
     isMine: false, // 로그인한 사용자(이름+학교) 기준으로 클라이언트에서 동적 판별
     createdAt: formatRelativeTime(row.created_at, row.created_at_label),
+    images: Array.isArray(row.images) ? row.images : [],
     comments: Array.isArray(row.comments) ? row.comments : [],
   }));
 }
@@ -118,7 +119,7 @@ export async function fetchMajorPostsFromDb(): Promise<MajorPost[] | null> {
 export async function insertMajorPostToDb(post: MajorPost): Promise<boolean> {
   if (!supabase) return false;
 
-  const { error } = await supabase.from('major_posts').upsert({
+  const baseRow = {
     id: post.id,
     major_id: post.majorId,
     major_name: post.majorName,
@@ -136,11 +137,20 @@ export async function insertMajorPostToDb(post: MajorPost): Promise<boolean> {
     is_mine: Boolean(post.isMine),
     created_at_label: post.createdAt,
     comments: post.comments || [],
+  };
+
+  const { error } = await supabase.from('major_posts').upsert({
+    ...baseRow,
+    images: post.images || [],
   });
 
   if (error) {
-    console.warn('전공게시판 DB 저장 실패:', error.message);
-    return false;
+    // images 컬럼이 아직 생성되지 않은 DB 환경에서는 기본 컬럼으로 폴백 저장
+    const { error: fallbackErr } = await supabase.from('major_posts').upsert(baseRow);
+    if (fallbackErr) {
+      console.warn('전공게시판 DB 저장 실패:', fallbackErr.message);
+      return false;
+    }
   }
   return true;
 }
@@ -240,6 +250,7 @@ export async function fetchSchoolPostsFromDb(schoolId = 'daehyeon'): Promise<Sch
         likes: row.likes,
         commentCount: Math.max(row.comment_count || 0, comments.length),
         comments,
+        images: Array.isArray(row.images) ? row.images : [],
         createdAt: formatRelativeTime(row.created_at, row.created_at_label),
       };
     });
@@ -252,7 +263,7 @@ export async function insertSchoolPostToDb(
 ): Promise<boolean> {
   if (!supabase) return false;
 
-  const { error } = await supabase.from('school_posts').upsert({
+  const baseRow = {
     id: post.id,
     school_id: schoolId,
     category: post.category,
@@ -265,11 +276,19 @@ export async function insertSchoolPostToDb(
     likes: post.likes,
     comment_count: post.commentCount,
     created_at_label: post.createdAt,
+  };
+
+  const { error } = await supabase.from('school_posts').upsert({
+    ...baseRow,
+    images: post.images || [],
   });
 
   if (error) {
-    console.warn('우리학교 게시판 DB 저장 실패:', error.message);
-    return false;
+    const { error: fallbackErr } = await supabase.from('school_posts').upsert(baseRow);
+    if (fallbackErr) {
+      console.warn('우리학교 게시판 DB 저장 실패:', fallbackErr.message);
+      return false;
+    }
   }
   return true;
 }
