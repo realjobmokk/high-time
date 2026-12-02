@@ -354,6 +354,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           <View style={styles.timetableCardWrap}>
             {displayedBlocks.map((block, index) => {
               const isCurrent = activeBlock?.id === block.id;
+              const isNextCurrent = displayedBlocks[index + 1]?.id === activeBlock?.id;
               const isLast = index === displayedBlocks.length - 1;
               const sched = getPeriodSchedule(block.startHour);
               return (
@@ -361,7 +362,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   key={block.id}
                   style={[
                     styles.timetableRow,
-                    !isLast && styles.timetableRowBorder,
+                    !isLast && !isCurrent && !isNextCurrent && styles.timetableRowBorder,
                     isCurrent && styles.timetableRowActive,
                   ]}
                   onPress={() => setIsTimetableModalOpen(true)}
@@ -370,15 +371,28 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   <View
                     style={[
                       styles.timetableColorBar,
-                      { backgroundColor: block.color || COLORS.accent },
+                      { backgroundColor: isCurrent ? COLORS.accent : block.color || COLORS.accent },
                     ]}
                   />
                   <View style={styles.timetableTimeCol}>
-                    <Text style={styles.timetableTimeText}>{sched.label}</Text>
+                    <Text
+                      style={[
+                        styles.timetableTimeText,
+                        isCurrent && { color: COLORS.accent },
+                      ]}
+                    >
+                      {sched.label}
+                    </Text>
                   </View>
                   <View style={styles.timetableSubjectCol}>
                     <View style={styles.timetableSubjectRow}>
-                      <Text style={styles.timetableSubject} numberOfLines={1}>
+                      <Text
+                        style={[
+                          styles.timetableSubject,
+                          isCurrent && { color: COLORS.accent, fontWeight: '800' },
+                        ]}
+                        numberOfLines={1}
+                      >
                         {block.subject}
                       </Text>
                       {isCurrent && (
@@ -850,7 +864,13 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
   },
   timetableRowActive: {
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1.5,
+    borderColor: COLORS.accent,
+    borderRadius: 11,
+    marginHorizontal: 6,
+    marginVertical: 5,
+    paddingHorizontal: 10,
   },
   timetableColorBar: {
     width: 4,
@@ -888,12 +908,12 @@ const styles = StyleSheet.create({
   },
   liveClassBadge: {
     backgroundColor: COLORS.accent,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 999,
   },
   liveClassBadgeText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
     color: '#ffffff',
   },
