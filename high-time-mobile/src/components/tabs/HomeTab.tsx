@@ -205,13 +205,16 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* 1. 오늘의 인사 (학교명 좌측 배치) */}
+      {/* 1. 오늘의 인사 (좌측 학교명 + 우측 오늘 날짜 → 수능 D-Day 위) */}
       <View style={styles.greetingSection}>
-        {!!currentSchool?.name && (
+        <View style={styles.dateRow}>
           <Text style={styles.schoolNameText} numberOfLines={1}>
-            {currentSchool.name}
+            {currentSchool?.name || ''}
           </Text>
-        )}
+          <Text style={styles.dateText}>
+            {`${nowTime.getMonth() + 1}월 ${nowTime.getDate()}일`}
+          </Text>
+        </View>
         <View style={styles.greetingRow}>
           <TouchableOpacity
             style={styles.greetingUserWrap}
@@ -572,8 +575,8 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   dateText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '400',
     color: COLORS.muted,
     letterSpacing: -0.2,
   },

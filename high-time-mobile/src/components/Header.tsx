@@ -29,8 +29,6 @@ export const Header: React.FC<HeaderProps> = ({
   onPressNotification,
 }) => {
   const isHome = activeTab === 'home';
-  const now = new Date();
-  const todayDateLabel = `${now.getMonth() + 1}월 ${now.getDate()}일`;
 
   return (
     <View style={styles.header}>
@@ -49,12 +47,8 @@ export const Header: React.FC<HeaderProps> = ({
         <Text style={styles.title}>{TAB_TITLES[activeTab]}</Text>
       )}
 
-      {/* 우측 오늘 날짜(홈 전용, 요일 제외) + 알림 아이콘 */}
+      {/* 우측 알림 아이콘 */}
       <View style={styles.headerRight}>
-        {isHome && (
-          <Text style={styles.headerDateText}>{todayDateLabel}</Text>
-        )}
-
         {/* 알림 아이콘 (프로필 탭 톱니바퀴·재인증 모달 진입 제거) */}
         <TouchableOpacity
           style={styles.iconButton}
