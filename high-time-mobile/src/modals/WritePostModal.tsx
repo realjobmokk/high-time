@@ -13,6 +13,7 @@ import {
   Platform,
   Animated,
   Easing,
+  PanResponder,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -252,6 +253,68 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
 
   const overlayFade = useRef(new Animated.Value(0)).current;
   const sheetSlideY = useRef(new Animated.Value(400)).current;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // 부드럽게 아래로 내려가며 닫히는 공용 애니메이션
+  const closeWithSlide = () => {
+    Animated.parallel([
+      Animated.timing(overlayFade, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(sheetSlideY, {
+        toValue: 620,
+        duration: 200,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start(() => {
+      onCloseRef.current();
+    });
+  };
+
+  // 상단 핸들/헤더 영역을 위에서 아래로 쓸어내려 모달 닫기 (PanResponder)
+  const dragPanResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+      onPanResponderMove: (_, gesture) => {
+        if (gesture.dy > 0) {
+          sheetSlideY.setValue(gesture.dy);
+          overlayFade.setValue(Math.max(0.15, 1 - gesture.dy / 420));
+        }
+      },
+      onPanResponderRelease: (_, gesture) => {
+        if (gesture.dy > 110 || gesture.vy > 0.7) {
+          closeWithSlide();
+        } else {
+          Animated.parallel([
+            Animated.spring(sheetSlideY, {
+              toValue: 0,
+              bounciness: 5,
+              useNativeDriver: Platform.OS !== 'web',
+            }),
+            Animated.timing(overlayFade, {
+              toValue: 1,
+              duration: 160,
+              useNativeDriver: Platform.OS !== 'web',
+            }),
+          ]).start();
+        }
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(sheetSlideY, {
+          toValue: 0,
+          bounciness: 5,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+        overlayFade.setValue(1);
+      },
+    })
+  ).current;
 
   useEffect(() => {
     if (visible) {
@@ -320,29 +383,34 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
           style={{ flex: 1, justifyContent: 'flex-end' }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <TouchableOpacity style={{ height: 34 }} activeOpacity={1} onPress={onClose} />
+          <TouchableOpacity style={{ height: 34 }} activeOpacity={1} onPress={closeWithSlide} />
           <Animated.View
             style={[styles.modalContainer, { transform: [{ translateY: sheetSlideY }] }]}
           >
-            {/* 1. 상단 1줄 헤더: [✕]   글쓰기   [등록] */}
-            <View style={styles.header}>
-              <TouchableOpacity
-                onPress={onClose}
-                style={styles.closeBtn}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Ionicons name="close" size={24} color={COLORS.ink} />
-              </TouchableOpacity>
+            {/* 상단 드래그 핸들 + 1줄 헤더 (아래로 쓸어내리면 닫힘) */}
+            <View {...dragPanResponder.panHandlers}>
+              <View style={styles.dragHandleWrap}>
+                <View style={styles.dragHandle} />
+              </View>
+              <View style={styles.header}>
+                <TouchableOpacity
+                  onPress={closeWithSlide}
+                  style={styles.closeBtn}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Ionicons name="close" size={24} color={COLORS.ink} />
+                </TouchableOpacity>
 
-              <Text style={styles.headerTitle}>글쓰기</Text>
+                <Text style={styles.headerTitle}>글쓰기</Text>
 
-              <TouchableOpacity
-                style={styles.headerSubmitBtn}
-                onPress={handleSubmit}
-                activeOpacity={0.82}
-              >
-                <Text style={styles.headerSubmitText}>등록</Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.headerSubmitBtn}
+                  onPress={handleSubmit}
+                  activeOpacity={0.82}
+                >
+                  <Text style={styles.headerSubmitText}>등록</Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
             {/* 2. 상단 1줄 드롭다운 필 바 (가로 스크롤 제거) */}
@@ -596,12 +664,25 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     overflow: 'hidden',
   },
+  dragHandleWrap: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 2,
+    backgroundColor: COLORS.bg,
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#d2d6cc',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    paddingVertical: 14,
+    paddingTop: 6,
+    paddingBottom: 12,
     backgroundColor: COLORS.bg,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
