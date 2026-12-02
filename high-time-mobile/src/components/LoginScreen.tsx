@@ -1543,7 +1543,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </ScrollView>
 
       {/* 약관 상세 보기 모달 */}
-      <PhoneModal visible={Boolean(viewingTermKey)} animationType="fade" transparent>
+      <PhoneModal
+        visible={Boolean(viewingTermKey)}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setViewingTermKey(null)}
+      >
         <View
           style={{
             flex: 1,
@@ -1553,6 +1558,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             paddingHorizontal: 20,
           }}
         >
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setViewingTermKey(null)}
+          />
           <View
             style={{
               width: '100%',

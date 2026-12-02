@@ -288,8 +288,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       : 'Apple';
 
   return (
-    <PhoneModal visible={visible} animationType="slide" transparent>
+    <PhoneModal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={onClose}
+        />
         <View style={styles.modalContainer}>
           {/* 상단 헤더 */}
           <View style={styles.header}>

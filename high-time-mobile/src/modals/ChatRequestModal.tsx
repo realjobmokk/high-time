@@ -55,11 +55,16 @@ export const ChatRequestModal: React.FC<ChatRequestModalProps> = ({
   };
 
   return (
-    <PhoneModal visible={visible} animationType="fade" transparent>
+    <PhoneModal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.overlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={onClose}
+        />
         <View style={styles.container}>
           {/* 상단 헤더 */}
           <View style={styles.header}>

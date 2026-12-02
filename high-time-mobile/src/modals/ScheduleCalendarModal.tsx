@@ -329,6 +329,11 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
   return (
     <PhoneModal visible={visible} animationType="none" transparent onRequestClose={closeWithSlide}>
       <Animated.View style={[styles.overlay, { opacity: overlayFadeAnim }]}>
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={closeWithSlide}
+        />
         <Animated.View
           style={[
             styles.modalContainer,

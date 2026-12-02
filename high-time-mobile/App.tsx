@@ -2631,6 +2631,11 @@ export default function App() {
         onRequestClose={() => setDeleteConfirmModal(null)}
       >
         <View style={styles.confirmOverlay}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setDeleteConfirmModal(null)}
+          />
           <View style={styles.confirmCard}>
             <Text style={styles.confirmTitle}>
               {deleteConfirmModal?.title || '삭제 확인'}

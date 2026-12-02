@@ -425,7 +425,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       </View>
 
       {/* 내가 쓴 글 / 저장한 게시글 모아보기 모달 */}
-      <PhoneModal visible={isActivityModalOpen} animationType="fade" transparent>
+      <PhoneModal
+        visible={isActivityModalOpen}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setIsActivityModalOpen(false)}
+      >
         <View
           style={{
             flex: 1,
@@ -433,6 +438,11 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             justifyContent: 'flex-end',
           }}
         >
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setIsActivityModalOpen(false)}
+          />
           <View
             style={{
               backgroundColor: COLORS.bg,

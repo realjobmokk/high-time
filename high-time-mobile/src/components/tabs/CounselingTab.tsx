@@ -297,10 +297,16 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
       {/* 입시질문 상세 & 댓글 모달 (아래로 쓸어내리면 닫힘) */}
       <PhoneModal visible={Boolean(selectedQuestion)} animationType="none" transparent onRequestClose={closeDetailWithSlide}>
         <Animated.View style={[styles.detailOverlay, { opacity: detailOverlayFade }]}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={closeDetailWithSlide}
+          />
           <KeyboardAvoidingView
             style={{ flex: 1, justifyContent: 'flex-end' }}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
+            <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={closeDetailWithSlide} />
             <Animated.View
               style={[styles.detailContainer, { transform: [{ translateY: detailSlideY }] }]}
             >

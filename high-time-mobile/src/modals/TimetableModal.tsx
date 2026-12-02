@@ -565,8 +565,18 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
         </ScrollView>
 
         {/* 수업 추가 / 수정 바텀시트 모달 (스프링 슬라이드 업 애니메이션) */}
-        <PhoneModal visible={isFormOpen} animationType="fade" transparent>
+        <PhoneModal
+          visible={isFormOpen}
+          animationType="fade"
+          transparent
+          onRequestClose={() => setIsFormOpen(false)}
+        >
           <View style={styles.formOverlay}>
+            <TouchableOpacity
+              style={StyleSheet.absoluteFill}
+              activeOpacity={1}
+              onPress={() => setIsFormOpen(false)}
+            />
             <Animated.View
               style={[
                 styles.formSheet,
@@ -737,6 +747,11 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
           onRequestClose={() => setAiPreviewItems(null)}
         >
           <View style={styles.aiPreviewOverlay}>
+            <TouchableOpacity
+              style={StyleSheet.absoluteFill}
+              activeOpacity={1}
+              onPress={() => setAiPreviewItems(null)}
+            />
             <View style={styles.aiPreviewCard}>
               <View style={styles.aiPreviewHeader}>
                 <View style={styles.aiPreviewTitleRow}>
