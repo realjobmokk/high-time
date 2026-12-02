@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   },
   headerDateText: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '400',
     color: COLORS.ink,
     letterSpacing: -0.3,
     marginTop: 3,
