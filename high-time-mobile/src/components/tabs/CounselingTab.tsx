@@ -64,6 +64,7 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
     setSubTab(initialSubTab);
   }, [initialSubTab]);
   const [selectedCategory, setSelectedCategory] = useState<string>('전체');
+  const [isCategoryOpen, setIsCategoryOpen] = useState<boolean>(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [modalCommentText, setModalCommentText] = useState('');
@@ -119,34 +120,71 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
           </Text>
         </View>
 
-        {/* 입시 질문 게시판 카테고리 필터 칩 */}
+        {/* 입시 질문 게시판 카테고리 드롭다운 버튼 + 아코디언 패널 */}
         {subTab === 'direct' && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipRow}
-          >
-            {ADMISSION_Q_CATEGORIES.map((cat) => {
-              const active = selectedCategory === cat;
-              return (
-                <TouchableOpacity
-                  key={cat}
-                  onPress={() => setSelectedCategory(cat)}
-                  style={[styles.filterChip, active && styles.filterChipActive]}
-                  activeOpacity={0.75}
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <TouchableOpacity
+                style={[
+                  styles.categoryToggleBtn,
+                  (selectedCategory !== '전체' || isCategoryOpen) && styles.categoryToggleBtnActive,
+                ]}
+                onPress={() => setIsCategoryOpen((prev) => !prev)}
+                activeOpacity={0.75}
+              >
+                <Ionicons
+                  name="pricetag-outline"
+                  size={13}
+                  color={selectedCategory !== '전체' || isCategoryOpen ? COLORS.accent : COLORS.ink}
+                />
+                <Text
+                  style={[
+                    styles.categoryToggleText,
+                    (selectedCategory !== '전체' || isCategoryOpen) &&
+                      styles.categoryToggleTextActive,
+                  ]}
                 >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      active && styles.filterChipTextActive,
-                    ]}
-                  >
-                    {cat}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+                  {selectedCategory === '전체' ? '카테고리' : selectedCategory}
+                </Text>
+                <Ionicons
+                  name={isCategoryOpen ? 'chevron-up' : 'chevron-down'}
+                  size={14}
+                  color={selectedCategory !== '전체' || isCategoryOpen ? COLORS.accent : COLORS.muted}
+                />
+              </TouchableOpacity>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.muted }}>
+                질문 {filteredQuestions.length}개
+              </Text>
+            </View>
+
+            {isCategoryOpen && (
+              <View style={styles.categoryAccordionPanel}>
+                {ADMISSION_Q_CATEGORIES.map((cat) => {
+                  const active = selectedCategory === cat;
+                  return (
+                    <TouchableOpacity
+                      key={cat}
+                      onPress={() => {
+                        setSelectedCategory(cat);
+                        setIsCategoryOpen(false);
+                      }}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                      activeOpacity={0.75}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          active && styles.filterChipTextActive,
+                        ]}
+                      >
+                        {cat}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+          </View>
         )}
         {/* 입시 질문 게시판 목록 */}
         {subTab === 'direct' && (
@@ -492,6 +530,38 @@ const styles = StyleSheet.create({
   chipRow: {
     gap: 7,
     alignItems: 'center',
+  },
+  categoryToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  categoryToggleBtnActive: {
+    borderColor: COLORS.accent,
+  },
+  categoryToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  categoryToggleTextActive: {
+    color: COLORS.accent,
+  },
+  categoryAccordionPanel: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 12,
   },
   filterChip: {
     backgroundColor: COLORS.surface,

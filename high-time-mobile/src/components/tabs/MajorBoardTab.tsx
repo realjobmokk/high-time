@@ -43,6 +43,7 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
   const [selectedTag, setSelectedTag] = useState<string>('전체');
   const [sortBy, setSortBy] = useState<'latest' | 'likes'>('latest');
   const [isMajorSheetOpen, setIsMajorSheetOpen] = useState<boolean>(false);
+  const [isTagPanelOpen, setIsTagPanelOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [majorSearchQuery, setMajorSearchQuery] = useState<string>('');
 
@@ -267,20 +268,31 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* 최신/인기 정렬 토글(좌측) + 검색창(우측) */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {/* 1줄: 검색창 */}
+        <View style={styles.searchBox}>
+          <Ionicons name="search-outline" size={18} color={COLORS.muted} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="과목, 세특 주제, 키워드 검색"
+            placeholderTextColor={COLORS.muted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')} activeOpacity={0.7}>
+              <Ionicons name="close-circle" size={18} color={COLORS.muted} />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* 2줄: 통합 필터 바 (최신순 / 카테고리 드롭다운 / 전공 선택) */}
+        <View style={styles.filterToolbar}>
           <TouchableOpacity
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 5,
-              backgroundColor: COLORS.surface,
-              borderWidth: 1,
-              borderColor: sortBy === 'likes' ? COLORS.accent : COLORS.border,
-              paddingHorizontal: 11,
-              paddingVertical: 10,
-              borderRadius: 11,
-            }}
+            style={[
+              styles.toolbarBtn,
+              sortBy === 'likes' && styles.toolbarBtnActive,
+            ]}
             onPress={() => setSortBy((prev) => (prev === 'latest' ? 'likes' : 'latest'))}
             activeOpacity={0.75}
           >
@@ -290,11 +302,10 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
               color={sortBy === 'likes' ? COLORS.accent : COLORS.ink}
             />
             <Text
-              style={{
-                fontSize: 12,
-                fontWeight: '700',
-                color: sortBy === 'likes' ? COLORS.accent : COLORS.ink,
-              }}
+              style={[
+                styles.toolbarBtnText,
+                sortBy === 'likes' && styles.toolbarBtnTextActive,
+              ]}
             >
               {sortBy === 'likes' ? '인기순' : '최신순'}
             </Text>
@@ -304,81 +315,103 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
               color={sortBy === 'likes' ? COLORS.accent : COLORS.muted}
             />
           </TouchableOpacity>
-          <View style={[styles.searchBox, { flex: 1 }]}>
-            <Ionicons name="search-outline" size={18} color={COLORS.muted} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="과목, 세특 주제, 키워드 검색"
-              placeholderTextColor={COLORS.muted}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              returnKeyType="search"
+
+          <TouchableOpacity
+            style={[
+              styles.toolbarBtn,
+              (selectedTag !== '전체' || isTagPanelOpen) && styles.toolbarBtnActive,
+            ]}
+            onPress={() => setIsTagPanelOpen((prev) => !prev)}
+            activeOpacity={0.75}
+          >
+            <Ionicons
+              name="pricetag-outline"
+              size={13}
+              color={selectedTag !== '전체' || isTagPanelOpen ? COLORS.accent : COLORS.ink}
             />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} activeOpacity={0.7}>
-                <Ionicons name="close-circle" size={18} color={COLORS.muted} />
-              </TouchableOpacity>
-            )}
-          </View>
+            <Text
+              style={[
+                styles.toolbarBtnText,
+                (selectedTag !== '전체' || isTagPanelOpen) && styles.toolbarBtnTextActive,
+              ]}
+              numberOfLines={1}
+            >
+              {selectedTag === '전체' ? '카테고리' : selectedTag}
+            </Text>
+            <Ionicons
+              name={isTagPanelOpen ? 'chevron-up' : 'chevron-down'}
+              size={14}
+              color={selectedTag !== '전체' || isTagPanelOpen ? COLORS.accent : COLORS.muted}
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.toolbarBtn,
+              { flex: 1, justifyContent: 'space-between' },
+              activeMajorId !== 'all' && styles.toolbarBtnActive,
+            ]}
+            onPress={() => {
+              setIsTagPanelOpen(false);
+              setIsMajorSheetOpen(true);
+            }}
+            activeOpacity={0.75}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 }}>
+              <Ionicons
+                name={(activeMajorId === 'all' ? 'menu' : activeMajorObj?.icon || 'menu') as any}
+                size={15}
+                color={activeMajorId !== 'all' ? COLORS.accent : COLORS.ink}
+              />
+              <Text
+                style={[
+                  styles.toolbarBtnText,
+                  activeMajorId !== 'all' && styles.toolbarBtnTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                {activeMajorId === 'all' ? '전공 선택' : activeMajorObj?.name || '전공 선택'}
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-down"
+              size={14}
+              color={activeMajorId !== 'all' ? COLORS.accent : COLORS.muted}
+            />
+          </TouchableOpacity>
         </View>
 
-        {/* 글 분류 태그 가로 칩 */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
-        >
-          {POST_TAGS.map((tag) => {
-            const isActive = selectedTag === tag;
-            return (
-              <TouchableOpacity
-                key={tag}
-                style={{
-                  paddingHorizontal: 13,
-                  paddingVertical: 7,
-                  borderRadius: 999,
-                  backgroundColor: isActive ? COLORS.accent : COLORS.surface,
-                  borderWidth: 1,
-                  borderColor: isActive ? COLORS.accent : COLORS.border,
-                }}
-                onPress={() => setSelectedTag(tag)}
-                activeOpacity={0.75}
-              >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: isActive ? '700' : '600',
-                    color: isActive ? '#ffffff' : COLORS.ink,
+        {/* 카테고리 아코디언 패널 (클릭 시 아래로 태그 전체 펼침) */}
+        {isTagPanelOpen && (
+          <View style={styles.accordionPanel}>
+            {POST_TAGS.map((tag) => {
+              const isActive = selectedTag === tag;
+              return (
+                <TouchableOpacity
+                  key={tag}
+                  style={[
+                    styles.accordionChip,
+                    isActive && styles.accordionChipActive,
+                  ]}
+                  onPress={() => {
+                    setSelectedTag(tag);
+                    setIsTagPanelOpen(false);
                   }}
+                  activeOpacity={0.75}
                 >
-                  {tag}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* 전공 선택 배너 (누르면 2열 전공 선택 바텀시트 오픈) */}
-        <TouchableOpacity
-          style={styles.allMajorsBanner}
-          onPress={() => setIsMajorSheetOpen(true)}
-          activeOpacity={0.8}
-        >
-          <View style={styles.allMajorsLeft}>
-            <Ionicons
-              name={(activeMajorId === 'all' ? 'menu' : activeMajorObj?.icon || 'menu') as any}
-              size={19}
-              color={COLORS.accent}
-            />
-            <Text style={styles.allMajorsTitle}>
-              {activeMajorId === 'all' ? '전공 선택' : activeMajorObj?.name || '전공 선택'}
-            </Text>
+                  <Text
+                    style={[
+                      styles.accordionChipText,
+                      isActive && styles.accordionChipTextActive,
+                    ]}
+                  >
+                    {tag}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={styles.allMajorsCount}>{filteredPosts.length}</Text>
-            <Ionicons name="chevron-down" size={16} color={COLORS.muted} />
-          </View>
-        </TouchableOpacity>
+        )}
 
         {renderPostList()}
       </ScrollView>
@@ -584,15 +617,76 @@ const styles = StyleSheet.create({
     gap: 16,
   },
 
-  // 검색창
+  // 검색창 (순백 + 테두리)
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.searchBg,
-    borderRadius: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     gap: 9,
+  },
+  filterToolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  toolbarBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  toolbarBtnActive: {
+    borderColor: COLORS.accent,
+  },
+  toolbarBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.ink,
+    flexShrink: 1,
+  },
+  toolbarBtnTextActive: {
+    color: COLORS.accent,
+  },
+  accordionPanel: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 12,
+  },
+  accordionChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: COLORS.sageCard,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  accordionChipActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  accordionChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.ink,
+  },
+  accordionChipTextActive: {
+    color: '#ffffff',
+    fontWeight: '700',
   },
   searchInput: {
     flex: 1,
@@ -718,15 +812,17 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
   },
 
-  // 게시글 리스트
+  // 게시글 리스트 (순백 카드형)
   postList: {
     width: '100%',
+    gap: 10,
   },
   postItem: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    paddingTop: 18,
-    paddingBottom: 20,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    padding: 16,
     gap: 8,
   },
   postTopRow: {
@@ -793,7 +889,7 @@ const styles = StyleSheet.create({
   authorAvatarText: {
     fontSize: 10,
     fontWeight: '700',
-    color: COLORS.success,
+    color: COLORS.accent,
   },
   authorText: {
     flex: 1,

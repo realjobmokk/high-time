@@ -39,6 +39,7 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
   onDeleteComment,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState('전체');
+  const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
@@ -87,33 +88,70 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
           )}
         </View>
 
-        {/* 카테고리 필터 칩 */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipRow}
-        >
-          {SCHOOL_CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory === cat;
-            return (
-              <TouchableOpacity
-                key={cat}
-                style={[styles.filterChip, isSelected && styles.filterChipActive]}
-                onPress={() => setSelectedCategory(cat)}
-                activeOpacity={0.75}
+        {/* 카테고리 드롭다운 버튼 + 아래로 펼쳐지는 아코디언 태그 패널 */}
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <TouchableOpacity
+              style={[
+                styles.categoryToggleBtn,
+                (selectedCategory !== '전체' || isCategoryOpen) && styles.categoryToggleBtnActive,
+              ]}
+              onPress={() => setIsCategoryOpen((prev) => !prev)}
+              activeOpacity={0.75}
+            >
+              <Ionicons
+                name="pricetag-outline"
+                size={13}
+                color={selectedCategory !== '전체' || isCategoryOpen ? COLORS.accent : COLORS.ink}
+              />
+              <Text
+                style={[
+                  styles.categoryToggleText,
+                  (selectedCategory !== '전체' || isCategoryOpen) &&
+                    styles.categoryToggleTextActive,
+                ]}
               >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    isSelected && styles.filterChipTextActive,
-                  ]}
-                >
-                  {cat}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+                {selectedCategory === '전체' ? '카테고리' : selectedCategory}
+              </Text>
+              <Ionicons
+                name={isCategoryOpen ? 'chevron-up' : 'chevron-down'}
+                size={14}
+                color={selectedCategory !== '전체' || isCategoryOpen ? COLORS.accent : COLORS.muted}
+              />
+            </TouchableOpacity>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.muted }}>
+              게시글 {filteredPosts.length}개
+            </Text>
+          </View>
+
+          {isCategoryOpen && (
+            <View style={styles.categoryAccordionPanel}>
+              {SCHOOL_CATEGORIES.map((cat) => {
+                const isSelected = selectedCategory === cat;
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.filterChip, isSelected && styles.filterChipActive]}
+                    onPress={() => {
+                      setSelectedCategory(cat);
+                      setIsCategoryOpen(false);
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        isSelected && styles.filterChipTextActive,
+                      ]}
+                    >
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+        </View>
 
         {/* 소속 학교 인증 배너 (세이지 카드, 아이콘으로 간결 표시) */}
         <View style={styles.schoolBanner}>
@@ -406,6 +444,38 @@ const styles = StyleSheet.create({
   chipRow: {
     gap: 7,
     alignItems: 'center',
+  },
+  categoryToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  categoryToggleBtnActive: {
+    borderColor: COLORS.accent,
+  },
+  categoryToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  categoryToggleTextActive: {
+    color: COLORS.accent,
+  },
+  categoryAccordionPanel: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 12,
   },
   filterChip: {
     backgroundColor: COLORS.surface,
