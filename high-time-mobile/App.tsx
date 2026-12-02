@@ -119,6 +119,7 @@ export default function App() {
   // =========================================================
   const [isLoggedIn, setIsLoggedIn] = useState(isPreviewMode);
   const [googlePendingUser, setGooglePendingUser] = useState<{
+    provider?: 'google' | 'kakao';
     email: string;
     name: string;
     avatarUrl?: string;
@@ -1230,12 +1231,14 @@ export default function App() {
         const gUser = await getGoogleSessionUser();
         if (!isMounted || !gUser) return;
 
-        const googleUsername = `google_${(gUser.email || gUser.id).trim().toLowerCase()}`;
-        const existingDbUser = await fetchUserByLoginId(googleUsername);
+        const socialProvider = gUser.provider || 'google';
+        const providerLabel = socialProvider === 'kakao' ? '카카오톡' : 'Google';
+        const socialUsername = `${socialProvider}_${(gUser.email || gUser.id).trim().toLowerCase()}`;
+        const existingDbUser = await fetchUserByLoginId(socialUsername);
 
         if (!isMounted) return;
 
-        // 1) 이미 학생 인증까지 마친 Google 기존 회원 -> DB 정보 불러와서 바로 로그인
+        // 1) 이미 학생 인증까지 마친 소셜(Google/Kakao) 기존 회원 -> DB 정보 불러와서 바로 로그인
         if (existingDbUser && existingDbUser.schoolName) {
           const neisList = await searchNeisHighSchools(existingDbUser.schoolName);
           const matchedSchool: School =
@@ -1259,7 +1262,7 @@ export default function App() {
             ...prev,
             id: gUser.id,
             username: existingDbUser.username,
-            socialProvider: 'google',
+            socialProvider,
             email: gUser.email,
             name: existingDbUser.name || gUser.name,
             nickname: `${existingDbUser.name || gUser.name}학생`,
@@ -1274,8 +1277,8 @@ export default function App() {
           return;
         }
 
-        // 2) 미가입 Google 계정인 경우:
-        // - [로그인] 화면에서 시도했으면 -> Google 세션 정리 후 다시 로그인 창으로 돌려보내고 안내 알림 표시
+        // 2) 미가입 소셜(Google/Kakao) 계정인 경우:
+        // - [로그인] 화면에서 시도했으면 -> 세션 정리 후 로그인 창으로 돌려보내고 안내 알림 표시
         // - [회원가입] 화면에서 시도했으면 -> 아이디/비밀번호 생성 및 학생 인증 진행
         let oauthIntent = 'login';
         try {
@@ -1288,7 +1291,7 @@ export default function App() {
         if (oauthIntent !== 'signup') {
           await signOutSupabaseAuth();
           if (!isMounted) return;
-          const errText = `가입된 Google 계정(${gUser.email}) 정보가 없습니다. 먼저 회원가입에서 Google 계정을 연동해 주세요.`;
+          const errText = `가입된 ${providerLabel} 계정 정보가 없습니다. 먼저 회원가입에서 ${providerLabel} 계정을 연동해 주세요.`;
           setGooglePendingUser(null);
           setGoogleLoginError(errText);
           setIsLoggedIn(false);
@@ -1298,6 +1301,7 @@ export default function App() {
 
         setGoogleLoginError(null);
         setGooglePendingUser({
+          provider: socialProvider,
           email: gUser.email,
           name: gUser.name,
           avatarUrl: gUser.avatarUrl,

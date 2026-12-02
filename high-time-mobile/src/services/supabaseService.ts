@@ -1165,6 +1165,7 @@ export async function verifyRegisteredUserInDb(
 
 export interface GoogleOAuthUserInfo {
   id: string;
+  provider: 'google' | 'kakao';
   email: string;
   name: string;
   avatarUrl?: string;
@@ -1200,7 +1201,34 @@ export async function signInWithGoogleOAuth(): Promise<{
   return { ok: true };
 }
 
-/** 현재 Supabase Auth 세션에서 Google 로그인 유저 정보 읽기 */
+/** 카카오 OAuth 로그인 시작 (카카오톡 계정 로그인 창으로 이동) */
+export async function signInWithKakaoOAuth(): Promise<{
+  ok: boolean;
+  errorMessage?: string;
+}> {
+  if (!supabase) {
+    return { ok: false, errorMessage: 'Supabase 연결 설정이 되어 있지 않습니다.' };
+  }
+
+  const redirectTo =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : undefined;
+
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'kakao',
+    options: {
+      redirectTo,
+    },
+  });
+
+  if (error) {
+    return { ok: false, errorMessage: error.message };
+  }
+  return { ok: true };
+}
+
+/** 현재 Supabase Auth 세션에서 소셜(Google/Kakao) 로그인 유저 정보 읽기 */
 export async function getGoogleSessionUser(): Promise<GoogleOAuthUserInfo | null> {
   if (!supabase) return null;
   const { data, error } = await supabase.auth.getSession();
@@ -1208,14 +1236,19 @@ export async function getGoogleSessionUser(): Promise<GoogleOAuthUserInfo | null
 
   const u = data.session.user;
   const meta = u.user_metadata || {};
+  const rawProvider = String(u.app_metadata?.provider || '').toLowerCase();
+  const provider: 'google' | 'kakao' = rawProvider === 'kakao' ? 'kakao' : 'google';
   const displayName =
     meta.full_name ||
     meta.name ||
-    (u.email ? u.email.split('@')[0] : '구글학생');
+    meta.nickname ||
+    meta.preferred_username ||
+    (u.email ? u.email.split('@')[0] : provider === 'kakao' ? '카카오학생' : '구글학생');
 
   return {
     id: u.id,
-    email: u.email || '',
+    provider,
+    email: u.email || `${u.id}@${provider}.local`,
     name: String(displayName),
     avatarUrl: meta.avatar_url || meta.picture || undefined,
   };
@@ -1267,21 +1300,22 @@ export async function fetchUserByLoginId(loginId: string): Promise<{
 export async function registerGoogleAccountToDb(
   user: CurrentUser,
   school: School,
-  googleEmail: string
+  socialIdentifier: string,
+  provider: 'google' | 'kakao' = 'google'
 ): Promise<{ success: boolean; message?: string }> {
   if (!supabase) {
     return { success: false, message: 'Supabase 연결이 설정되어 있지 않습니다.' };
   }
 
-  const googleLoginId = `google_${googleEmail.trim().toLowerCase()}`;
-  const existing = await fetchUserByLoginId(googleLoginId);
+  const socialLoginId = `${provider}_${socialIdentifier.trim().toLowerCase()}`;
+  const existing = await fetchUserByLoginId(socialLoginId);
   if (existing) {
     return { success: true };
   }
 
   const { error } = await supabase.from('users').insert({
-    login_id: googleLoginId,
-    password: 'google_oauth_verified',
+    login_id: socialLoginId,
+    password: `${provider}_oauth_verified`,
     name: user.name,
     grade: user.grade,
     school_id: school.id,

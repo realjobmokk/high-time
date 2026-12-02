@@ -35,12 +35,18 @@ import {
   registerGoogleAccountToDb,
   loginWithUsernamePassword,
   signInWithGoogleOAuth,
+  signInWithKakaoOAuth,
 } from '../services/supabaseService';
 
 interface LoginScreenProps {
   initialUser: CurrentUser;
   initialSchool: School;
-  googlePendingUser?: { email: string; name: string; avatarUrl?: string } | null;
+  googlePendingUser?: {
+    provider?: 'google' | 'kakao';
+    email: string;
+    name: string;
+    avatarUrl?: string;
+  } | null;
   googleLoginError?: string | null;
   onLoginSuccess: (
     authData: {
@@ -130,6 +136,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [loginPassword, setLoginPassword] = useState<string>('');
   const [isCheckingDb, setIsCheckingDb] = useState<boolean>(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState<boolean>(false);
+  const [isKakaoLoading, setIsKakaoLoading] = useState<boolean>(false);
   const [loginErrorMsg, setLoginErrorMsg] = useState<string | null>(googleLoginError);
 
   const handleGoogleLogin = async (intent: 'login' | 'signup' = 'login') => {
@@ -145,6 +152,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       setIsGoogleLoading(false);
       setLoginErrorMsg(
         res.errorMessage || 'Google 로그인을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      );
+    }
+  };
+
+  const handleKakaoLogin = async (intent: 'login' | 'signup' = 'login') => {
+    setLoginErrorMsg(null);
+    setIsKakaoLoading(true);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('hightime_google_oauth_intent', intent);
+      }
+    } catch {}
+    const res = await signInWithKakaoOAuth();
+    if (!res.ok) {
+      setIsKakaoLoading(false);
+      setLoginErrorMsg(
+        res.errorMessage || '카카오톡 로그인을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.'
       );
     }
   };
@@ -590,15 +614,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       return;
     }
 
-    // 2) Google 계정이 연동되어 있으면 추후 Google 로그인으로도 바로 접속 가능하도록 함께 저장
+    // 2) 소셜(Google/Kakao) 계정이 연동되어 있으면 추후 소셜 로그인으로도 바로 접속 가능하도록 함께 저장
+    const linkedProvider = googlePendingUser?.provider || 'google';
     if (googlePendingUser?.email) {
-      await registerGoogleAccountToDb(newUserObj, selectedSchool, googlePendingUser.email);
+      await registerGoogleAccountToDb(
+        newUserObj,
+        selectedSchool,
+        googlePendingUser.email,
+        linkedProvider
+      );
     }
 
     onLoginSuccess(
       {
         username: trimmedId,
-        socialProvider: googlePendingUser ? 'google' : socialProvider,
+        socialProvider: googlePendingUser ? linkedProvider : socialProvider,
         email: googlePendingUser ? googlePendingUser.email : socialEmail,
         name: cleanName,
         nickname: `${cleanName}학생`,
@@ -759,9 +789,25 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </View>
 
               <TouchableOpacity
+                style={[styles.kakaoBtn, { marginBottom: 10 }, isKakaoLoading && { opacity: 0.6 }]}
+                onPress={() => handleKakaoLogin('login')}
+                disabled={isKakaoLoading || isGoogleLoading}
+                activeOpacity={0.85}
+              >
+                {isKakaoLoading ? (
+                  <ActivityIndicator color="#191919" />
+                ) : (
+                  <>
+                    <Ionicons name="chatbubble" size={17} color="#191919" />
+                    <Text style={styles.kakaoBtnText}>카카오톡으로 계속하기</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
                 style={[styles.googleBtn, isGoogleLoading && { opacity: 0.6 }]}
                 onPress={() => handleGoogleLogin('login')}
-                disabled={isGoogleLoading}
+                disabled={isGoogleLoading || isKakaoLoading}
                 activeOpacity={0.85}
               >
                 {isGoogleLoading ? (
@@ -827,23 +873,42 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   <Text style={styles.stepTitle}>1단계: 아이디 및 비밀번호 만들기</Text>
                   <Text style={styles.stepDesc}>
                     {googlePendingUser
-                      ? 'Google 계정이 연결되었습니다! 이제 HighTime에서 사용할 아이디와 비밀번호를 만들어 주세요.'
-                      : 'Google 계정으로 연동하거나, HighTime에서 사용할 고유 아이디와 비밀번호를 만들어 주세요.'}
+                      ? `${
+                          googlePendingUser.provider === 'kakao' ? '카카오톡' : 'Google'
+                        } 계정이 연결되었습니다! 이제 HighTime에서 사용할 아이디와 비밀번호를 만들어 주세요.`
+                      : '카카오톡·Google 계정으로 연동하거나, HighTime에서 사용할 고유 아이디와 비밀번호를 만들어 주세요.'}
                   </Text>
 
                   {googlePendingUser ? (
                     <View style={styles.selectedInfoBanner}>
                       <Ionicons name="checkmark-circle" size={16} color={COLORS.success} />
                       <Text style={styles.selectedInfoText}>
-                        Google 연결 완료: {googlePendingUser.email}
+                        {googlePendingUser.provider === 'kakao' ? '카카오톡' : 'Google'} 연결 완료:{' '}
+                        {googlePendingUser.name || googlePendingUser.email}
                       </Text>
                     </View>
                   ) : (
                     <>
                       <TouchableOpacity
+                        style={[styles.kakaoBtn, { marginBottom: 10 }, isKakaoLoading && { opacity: 0.6 }]}
+                        onPress={() => handleKakaoLogin('signup')}
+                        disabled={isKakaoLoading || isGoogleLoading}
+                        activeOpacity={0.85}
+                      >
+                        {isKakaoLoading ? (
+                          <ActivityIndicator color="#191919" />
+                        ) : (
+                          <>
+                            <Ionicons name="chatbubble" size={17} color="#191919" />
+                            <Text style={styles.kakaoBtnText}>카카오톡으로 가입 / 연동하기</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
                         style={[styles.googleBtn, { marginBottom: 14 }, isGoogleLoading && { opacity: 0.6 }]}
                         onPress={() => handleGoogleLogin('signup')}
-                        disabled={isGoogleLoading}
+                        disabled={isGoogleLoading || isKakaoLoading}
                         activeOpacity={0.85}
                       >
                         {isGoogleLoading ? (
@@ -2048,6 +2113,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: COLORS.muted,
+  },
+  kakaoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+    backgroundColor: '#FEE500',
+    borderRadius: 10,
+    paddingVertical: 13,
+  },
+  kakaoBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#191919',
   },
   googleBtn: {
     flexDirection: 'row',
