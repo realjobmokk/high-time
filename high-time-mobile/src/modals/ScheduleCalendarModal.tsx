@@ -22,6 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CurrentUser, School } from '../types';
 import { PhoneModal } from '../components/PhoneModal';
 import { SkeletonBox } from '../components/SkeletonBox';
+import { useSwipeDownDismiss } from '../hooks/useSwipeDismiss';
 import { fetchNeisMonthSchedule, MonthlyScheduleItem } from '../services/neisService';
 import {
   buildUserChatKey,
@@ -86,32 +87,17 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
   const [location, setLocation] = useState('');
   const [memo, setMemo] = useState('');
   const sheetAnim = useRef(new Animated.Value(360)).current;
-  const overlayFadeAnim = useRef(new Animated.Value(0)).current;
-  const modalSlideY = useRef(new Animated.Value(420)).current;
   const monthSlideAnim = useRef(new Animated.Value(0)).current;
   const monthFadeAnim = useRef(new Animated.Value(1)).current;
+  const {
+    overlayFade: overlayFadeAnim,
+    sheetSlideY: modalSlideY,
+    closeWithSlide,
+    dragHandlers,
+  } = useSwipeDownDismiss(visible, onClose);
 
   useEffect(() => {
-    if (visible) {
-      overlayFadeAnim.setValue(0);
-      modalSlideY.setValue(420);
-      const raf = requestAnimationFrame(() => {
-        Animated.parallel([
-          Animated.timing(overlayFadeAnim, {
-            toValue: 1,
-            duration: 220,
-            useNativeDriver: Platform.OS !== 'web',
-          }),
-          Animated.timing(modalSlideY, {
-            toValue: 0,
-            duration: 280,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: Platform.OS !== 'web',
-          }),
-        ]).start();
-      });
-      return () => cancelAnimationFrame(raf);
-    } else {
+    if (!visible) {
       setIsDaySheetOpen(false);
       setIsEventFormOpen(false);
     }
@@ -341,7 +327,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
     day === now.getDate();
 
   return (
-    <PhoneModal visible={visible} animationType="none" transparent>
+    <PhoneModal visible={visible} animationType="none" transparent onRequestClose={closeWithSlide}>
       <Animated.View style={[styles.overlay, { opacity: overlayFadeAnim }]}>
         <Animated.View
           style={[
@@ -349,17 +335,22 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
             { transform: [{ translateY: modalSlideY }] },
           ]}
         >
-          {/* 상단 헤더 */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <Ionicons name="calendar" size={18} color={COLORS.accent} />
-              <Text style={styles.headerTitle} numberOfLines={1}>
-                학사일정
-              </Text>
+          {/* 상단 드래그 핸들 + 헤더 (아래로 쓸어내리면 닫힘) */}
+          <View {...dragHandlers}>
+            <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
+              <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: '#d2d6cc' }} />
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="close" size={22} color={COLORS.muted} />
-            </TouchableOpacity>
+            <View style={styles.header}>
+              <View style={styles.headerLeft}>
+                <Ionicons name="calendar" size={18} color={COLORS.accent} />
+                <Text style={styles.headerTitle} numberOfLines={1}>
+                  학사일정
+                </Text>
+              </View>
+              <TouchableOpacity onPress={closeWithSlide} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Ionicons name="close" size={22} color={COLORS.muted} />
+              </TouchableOpacity>
+            </View>
           </View>
 
           <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>

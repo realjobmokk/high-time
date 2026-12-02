@@ -1,5 +1,5 @@
 // 알림 센터 모달 컴포넌트
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
   StyleSheet,
   View,
@@ -7,13 +7,12 @@ import {
   TouchableOpacity,
   ScrollView,
   Animated,
-  Easing,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NotificationItem } from '../types';
 import { PhoneModal } from '../components/PhoneModal';
 import { COLORS } from '../theme/colors';
+import { useSwipeDownDismiss } from '../hooks/useSwipeDismiss';
 
 interface NotificationModalProps {
   visible: boolean;
@@ -48,52 +47,36 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
     }
   };
 
-  const overlayFade = useRef(new Animated.Value(0)).current;
-  const sheetSlideY = useRef(new Animated.Value(360)).current;
-
-  useEffect(() => {
-    if (visible) {
-      overlayFade.setValue(0);
-      sheetSlideY.setValue(360);
-      const raf = requestAnimationFrame(() => {
-        Animated.parallel([
-          Animated.timing(overlayFade, {
-            toValue: 1,
-            duration: 200,
-            useNativeDriver: Platform.OS !== 'web',
-          }),
-          Animated.timing(sheetSlideY, {
-            toValue: 0,
-            duration: 260,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: Platform.OS !== 'web',
-          }),
-        ]).start();
-      });
-      return () => cancelAnimationFrame(raf);
-    }
-  }, [visible]);
+  const { overlayFade, sheetSlideY, closeWithSlide, dragHandlers } = useSwipeDownDismiss(
+    visible,
+    onClose
+  );
 
   return (
-    <PhoneModal visible={visible} animationType="none" transparent onRequestClose={onClose}>
+    <PhoneModal visible={visible} animationType="none" transparent onRequestClose={closeWithSlide}>
       <Animated.View style={[styles.overlay, { opacity: overlayFade }]}>
-        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} />
+        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={closeWithSlide} />
         <Animated.View
           style={[styles.modalContainer, { transform: [{ translateY: sheetSlideY }] }]}
         >
-          {/* 헤더 */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <Ionicons name="notifications-outline" size={20} color={COLORS.ink} />
-              <Text style={styles.headerTitle}>알림 센터</Text>
+          {/* 상단 드래그 핸들 + 헤더 (아래로 쓸어내리면 닫힘) */}
+          <View {...dragHandlers}>
+            <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
+              <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: '#d2d6cc' }} />
             </View>
-            <View style={styles.headerRight}>
-              <TouchableOpacity onPress={onMarkAllAsRead} style={styles.readAllBtn}>
-                <Text style={styles.readAllBtnText}>모두 읽음</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                <Ionicons name="close" size={20} color={COLORS.muted} />
-              </TouchableOpacity>
+            <View style={styles.header}>
+              <View style={styles.headerLeft}>
+                <Ionicons name="notifications-outline" size={20} color={COLORS.ink} />
+                <Text style={styles.headerTitle}>알림 센터</Text>
+              </View>
+              <View style={styles.headerRight}>
+                <TouchableOpacity onPress={onMarkAllAsRead} style={styles.readAllBtn}>
+                  <Text style={styles.readAllBtnText}>모두 읽음</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={closeWithSlide} style={styles.closeBtn}>
+                  <Ionicons name="close" size={20} color={COLORS.muted} />
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
 

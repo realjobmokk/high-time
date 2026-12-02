@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ChatRoom, ChatMessage, CurrentUser, School } from '../../types';
 import { buildUserChatKey } from '../../services/supabaseService';
 import { COLORS } from '../../theme/colors';
+import { useSwipeRightBack } from '../../hooks/useSwipeDismiss';
 
 interface DirectChatTabProps {
   chatRooms: ChatRoom[];
@@ -68,6 +69,12 @@ export const DirectChatTab: React.FC<DirectChatTabProps> = ({
   }, [initialOpenRoomId]);
 
   const activeRoom = chatRooms.find((r) => r.id === openRoomId);
+
+  // 왼쪽 → 오른쪽으로 쓸어 채팅방 닫고 채팅 목록 탭으로 돌아가기
+  const { translateX: swipeBackX, swipeBackHandlers } = useSwipeRightBack(
+    Boolean(activeRoom),
+    () => setOpenRoomId(null)
+  );
 
   // 대화방 열림 상태 알림 + 오른쪽에서 왼쪽으로 슬라이드 인 애니메이션
   useEffect(() => {
@@ -250,9 +257,15 @@ export const DirectChatTab: React.FC<DirectChatTabProps> = ({
     );
   }
 
-  // 2. HighTime 대화방 내부 화면 (오른쪽에서 왼쪽으로 슬라이드 인 + 전체 화면)
+  // 2. HighTime 대화방 내부 화면 (오른쪽에서 왼쪽으로 슬라이드 인 + 왼쪽→오른쪽 스와이프로 목록 복귀)
   return (
-    <Animated.View style={[styles.chatContainer, { transform: [{ translateX: slideAnim }] }]}>
+    <Animated.View
+      style={[
+        styles.chatContainer,
+        { transform: [{ translateX: Animated.add(slideAnim, swipeBackX) }] },
+      ]}
+      {...swipeBackHandlers}
+    >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

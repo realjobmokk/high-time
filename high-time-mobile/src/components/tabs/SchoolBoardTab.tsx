@@ -10,11 +10,13 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SchoolPost, School, CurrentUser } from '../../types';
 import { PhoneModal } from '../PhoneModal';
 import { COLORS } from '../../theme/colors';
+import { useSwipeDownDismiss } from '../../hooks/useSwipeDismiss';
 
 interface SchoolBoardTabProps {
   currentSchool: School;
@@ -49,6 +51,15 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
   const [zoomImageUri, setZoomImageUri] = useState<string | null>(null);
 
   const selectedPost = posts.find((p) => p.id === selectedPostId) || null;
+  const {
+    overlayFade: detailOverlayFade,
+    sheetSlideY: detailSlideY,
+    closeWithSlide: closeDetailWithSlide,
+    dragHandlers: detailDragHandlers,
+  } = useSwipeDownDismiss(Boolean(selectedPost), () => {
+    setSelectedPostId(null);
+    setCommentText('');
+  });
   const trimmedQuery = searchQuery.trim().toLowerCase();
 
   const filteredPosts = posts
@@ -316,24 +327,27 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
         </TouchableOpacity>
       </View>
 
-      {/* 우리학교 게시글 상세 & 좋아요/댓글 모달 */}
-      <PhoneModal visible={Boolean(selectedPost)} animationType="slide" transparent>
-        <KeyboardAvoidingView
-          style={styles.detailOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={styles.detailModal}>
-            <View style={styles.detailHeader}>
-              <Text style={styles.detailHeaderTitle}>우리학교 게시글</Text>
-              <TouchableOpacity
-                onPress={() => {
-                  setSelectedPostId(null);
-                  setCommentText('');
-                }}
-              >
-                <Ionicons name="close" size={22} color="#64748b" />
-              </TouchableOpacity>
-            </View>
+      {/* 우리학교 게시글 상세 & 좋아요/댓글 모달 (아래로 쓸어내리면 닫힘) */}
+      <PhoneModal visible={Boolean(selectedPost)} animationType="none" transparent onRequestClose={closeDetailWithSlide}>
+        <Animated.View style={[styles.detailOverlay, { opacity: detailOverlayFade }]}>
+          <KeyboardAvoidingView
+            style={{ flex: 1, justifyContent: 'flex-end' }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <Animated.View
+              style={[styles.detailModal, { transform: [{ translateY: detailSlideY }] }]}
+            >
+              <View {...detailDragHandlers}>
+                <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
+                  <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: '#d2d6cc' }} />
+                </View>
+                <View style={styles.detailHeader}>
+                  <Text style={styles.detailHeaderTitle}>우리학교 게시글</Text>
+                  <TouchableOpacity onPress={closeDetailWithSlide}>
+                    <Ionicons name="close" size={22} color="#64748b" />
+                  </TouchableOpacity>
+                </View>
+              </View>
 
             {selectedPost && (
               <>
@@ -483,8 +497,9 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
                 </View>
               </>
             )}
-          </View>
-        </KeyboardAvoidingView>
+            </Animated.View>
+          </KeyboardAvoidingView>
+        </Animated.View>
       </PhoneModal>
       {/* 첨부 이미지 전체화면 확대 보기 */}
       <PhoneModal

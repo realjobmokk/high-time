@@ -9,11 +9,13 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CurrentUser, DirectQuestion } from '../../types';
 import { PhoneModal } from '../PhoneModal';
 import { COLORS } from '../../theme/colors';
+import { useSwipeDownDismiss } from '../../hooks/useSwipeDismiss';
 
 interface QuestionCommentItem {
   id: string;
@@ -67,6 +69,15 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
   const [isCommentAnon, setIsCommentAnon] = useState(false);
 
   const selectedQuestion = directQuestions.find((q) => q.id === selectedQuestionId) || null;
+  const {
+    overlayFade: detailOverlayFade,
+    sheetSlideY: detailSlideY,
+    closeWithSlide: closeDetailWithSlide,
+    dragHandlers: detailDragHandlers,
+  } = useSwipeDownDismiss(Boolean(selectedQuestion), () => {
+    setSelectedQuestionId(null);
+    setModalCommentText('');
+  });
 
   const ADMISSION_Q_CATEGORIES = ['전체', '수시/학종', '정시/수능', '생기부/세특', '내신/공부법', '대학/학과선택'];
   const trimmedSearch = searchQuery.trim().toLowerCase();
@@ -283,37 +294,42 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
         </TouchableOpacity>
       </View>
 
-      {/* 입시질문 상세 & 댓글 모달 (전공게시판 PostDetailModal 스타일) */}
-      <PhoneModal visible={Boolean(selectedQuestion)} animationType="slide" transparent>
-        <KeyboardAvoidingView
-          style={styles.detailOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={styles.detailContainer}>
-            <View style={styles.detailHeader}>
-              <TouchableOpacity
-                onPress={() => {
-                  setSelectedQuestionId(null);
-                  setModalCommentText('');
-                }}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Ionicons name="arrow-back" size={22} color="#1e293b" />
-              </TouchableOpacity>
-              <Text style={styles.detailHeaderTitle}>
-                입시 질문 · {selectedQuestion?.targetAuthor}
-              </Text>
-              {selectedQuestion && myQuestionIds?.has(selectedQuestion.id) && onDeleteQuestion ? (
-                <TouchableOpacity
-                  onPress={() => onDeleteQuestion(selectedQuestion.id)}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                >
-                  <Ionicons name="trash-outline" size={20} color={COLORS.accent} />
-                </TouchableOpacity>
-              ) : (
-                <View style={{ width: 22 }} />
-              )}
-            </View>
+      {/* 입시질문 상세 & 댓글 모달 (아래로 쓸어내리면 닫힘) */}
+      <PhoneModal visible={Boolean(selectedQuestion)} animationType="none" transparent onRequestClose={closeDetailWithSlide}>
+        <Animated.View style={[styles.detailOverlay, { opacity: detailOverlayFade }]}>
+          <KeyboardAvoidingView
+            style={{ flex: 1, justifyContent: 'flex-end' }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <Animated.View
+              style={[styles.detailContainer, { transform: [{ translateY: detailSlideY }] }]}
+            >
+              <View {...detailDragHandlers}>
+                <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
+                  <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: '#d2d6cc' }} />
+                </View>
+                <View style={styles.detailHeader}>
+                  <TouchableOpacity
+                    onPress={closeDetailWithSlide}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  >
+                    <Ionicons name="arrow-back" size={22} color="#1e293b" />
+                  </TouchableOpacity>
+                  <Text style={styles.detailHeaderTitle}>
+                    입시 질문 · {selectedQuestion?.targetAuthor}
+                  </Text>
+                  {selectedQuestion && myQuestionIds?.has(selectedQuestion.id) && onDeleteQuestion ? (
+                    <TouchableOpacity
+                      onPress={() => onDeleteQuestion(selectedQuestion.id)}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                      <Ionicons name="trash-outline" size={20} color={COLORS.accent} />
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={{ width: 22 }} />
+                  )}
+                </View>
+              </View>
 
             {selectedQuestion && (() => {
               const comments = parseQuestionComments(
@@ -440,8 +456,9 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
                 </>
               );
             })()}
-          </View>
-        </KeyboardAvoidingView>
+            </Animated.View>
+          </KeyboardAvoidingView>
+        </Animated.View>
       </PhoneModal>
     </View>
   );

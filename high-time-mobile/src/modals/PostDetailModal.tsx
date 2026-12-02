@@ -12,11 +12,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   Image,
+  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PhoneModal } from '../components/PhoneModal';
 import { MajorPost, CurrentUser, School, PostComment } from '../types';
 import { COLORS } from '../theme/colors';
+import { useSwipeDownDismiss } from '../hooks/useSwipeDismiss';
 
 interface PostDetailModalProps {
   visible: boolean;
@@ -52,6 +54,10 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
   const [editTitle, setEditTitle] = useState('');
   const [editContent, setEditContent] = useState('');
   const [zoomImageUri, setZoomImageUri] = useState<string | null>(null);
+  const { overlayFade, sheetSlideY, closeWithSlide, dragHandlers } = useSwipeDownDismiss(
+    visible,
+    onClose
+  );
   const [isAnonComment, setIsAnonComment] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<
@@ -104,17 +110,24 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
   };
 
   return (
-    <PhoneModal visible={visible} animationType="slide" transparent>
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.modalContainer}>
-          {/* 상단 바 */}
-          <View style={styles.header}>
-            <TouchableOpacity onPress={onClose} style={styles.backBtn}>
-              <Ionicons name="arrow-back" size={22} color={COLORS.ink} />
-            </TouchableOpacity>
+    <PhoneModal visible={visible} animationType="none" transparent onRequestClose={closeWithSlide}>
+      <Animated.View style={[styles.overlay, { opacity: overlayFade }]}>
+        <KeyboardAvoidingView
+          style={{ flex: 1, justifyContent: 'flex-end' }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <Animated.View
+            style={[styles.modalContainer, { transform: [{ translateY: sheetSlideY }] }]}
+          >
+            {/* 상단 드래그 핸들 + 바 (아래로 쓸어내리면 닫힘) */}
+            <View {...dragHandlers}>
+              <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
+                <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: '#d2d6cc' }} />
+              </View>
+              <View style={styles.header}>
+                <TouchableOpacity onPress={closeWithSlide} style={styles.backBtn}>
+                  <Ionicons name="arrow-back" size={22} color={COLORS.ink} />
+                </TouchableOpacity>
             <View style={styles.headerCenter}>
               <Text style={styles.headerTitle}>{post.majorName}</Text>
               <Text style={styles.headerTag}>#{post.tag}</Text>
@@ -147,6 +160,7 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
               )}
             </View>
           </View>
+            </View>
 
           <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
             {/* 작성자 정보 카드 */}
@@ -472,7 +486,7 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
               <Ionicons name="send" size={16} color="#ffffff" />
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
 
         {/* 게시글 / 댓글 삭제 확인 오버레이 (예 / 아니요) */}
         {pendingDelete && (
@@ -577,6 +591,7 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
         </TouchableOpacity>
       </PhoneModal>
       </KeyboardAvoidingView>
+      </Animated.View>
     </PhoneModal>
   );
 };
