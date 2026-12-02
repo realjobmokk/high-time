@@ -28,7 +28,7 @@ interface PostDetailModalProps {
   onToggleScrap?: (postId: string) => void;
   onDeletePost: (postId: string, skipConfirm?: boolean) => void;
   onAddComment: (postId: string, comment: PostComment) => void;
-  onDeleteComment: (postId: string, commentId: string) => void;
+  onDeleteComment: (postId: string, commentId: string, skipConfirm?: boolean) => void;
   onQuickAsk: (post: MajorPost) => void;
 }
 
@@ -415,7 +415,7 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
                       onDeletePost(post.id, true);
                       onClose();
                     } else {
-                      onDeleteComment(post.id, target.commentId);
+                      onDeleteComment(post.id, target.commentId, true);
                     }
                   }}
                   activeOpacity={0.8}

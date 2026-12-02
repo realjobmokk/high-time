@@ -326,6 +326,7 @@ export default function App() {
   const [deleteConfirmModal, setDeleteConfirmModal] = useState<{
     title: string;
     message: string;
+    confirmLabel?: string;
     onConfirm: () => void;
   } | null>(null);
 
@@ -1326,17 +1327,24 @@ export default function App() {
     };
   }, []);
 
-  /** 로그아웃 (처음 4단계 로그인 화면으로 돌아가기) */
-  const handleLogout = async () => {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.removeItem('hightime_local_auth_session');
-      }
-    } catch {}
-    await signOutSupabaseAuth();
-    setGooglePendingUser(null);
-    setIsLoggedIn(false);
-    setActiveTab('home');
+  /** 로그아웃 (확인 모달 후 처음 로그인 화면으로 돌아가기) */
+  const handleLogout = () => {
+    setDeleteConfirmModal({
+      title: '로그아웃',
+      message: '정말 로그아웃하시겠습니까?',
+      confirmLabel: '로그아웃',
+      onConfirm: async () => {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem('hightime_local_auth_session');
+          }
+        } catch {}
+        await signOutSupabaseAuth();
+        setGooglePendingUser(null);
+        setIsLoggedIn(false);
+        setActiveTab('home');
+      },
+    });
   };
 
   /** 알림 모두 읽음 처리 */
@@ -1426,22 +1434,34 @@ export default function App() {
     );
   };
 
-  /** 우리학교 글 댓글 삭제 */
+  /** 우리학교 글 댓글 삭제 (확인 모달 포함) */
   const handleDeleteSchoolComment = (postId: string, commentId: string) => {
-    setSchoolPosts((prev) =>
-      prev.map((post) => {
-        if (post.id !== postId) return post;
-        const nextComments = (post.comments || []).filter((c) => c.id !== commentId);
-        if (!isPreviewMode) {
-          updateSchoolPostInteractionInDb(postId, post.likes, nextComments.length, nextComments);
-        }
-        return {
-          ...post,
-          comments: nextComments,
-          commentCount: nextComments.length,
-        };
-      })
-    );
+    setDeleteConfirmModal({
+      title: '댓글 삭제',
+      message: '이 댓글을 삭제하시겠습니까?\n삭제된 댓글은 복구할 수 없습니다.',
+      confirmLabel: '삭제',
+      onConfirm: () => {
+        setSchoolPosts((prev) =>
+          prev.map((post) => {
+            if (post.id !== postId) return post;
+            const nextComments = (post.comments || []).filter((c) => c.id !== commentId);
+            if (!isPreviewMode) {
+              updateSchoolPostInteractionInDb(
+                postId,
+                post.likes,
+                nextComments.length,
+                nextComments
+              );
+            }
+            return {
+              ...post,
+              comments: nextComments,
+              commentCount: nextComments.length,
+            };
+          })
+        );
+      },
+    });
   };
 
   /** 전공게시판 글 삭제 (익명 글 포함 본인 글만 삭제 가능) */
@@ -1589,25 +1609,39 @@ export default function App() {
     }
   };
 
-  /** 댓글 삭제 (내 댓글만) */
-  const handleDeleteComment = (postId: string, commentId: string) => {
-    setMajorPosts((prev) =>
-      prev.map((post) => {
-        if (post.id !== postId) return post;
-        const updated = (post.comments || []).filter((c) => c.id !== commentId);
-        if (!isPreviewMode) {
-          updateMajorPostInDb(postId, { comments: updated, commentCount: updated.length });
-        }
-        return { ...post, comments: updated, commentCount: updated.length };
-      })
-    );
-    if (selectedPost?.id === postId) {
-      setSelectedPost((prev) => {
-        if (!prev) return null;
-        const updated = (prev.comments || []).filter((c) => c.id !== commentId);
-        return { ...prev, comments: updated, commentCount: updated.length };
-      });
+  /** 댓글 삭제 (내 댓글만, 확인 모달 포함) */
+  const handleDeleteComment = (postId: string, commentId: string, skipConfirm = false) => {
+    const executeDelete = () => {
+      setMajorPosts((prev) =>
+        prev.map((post) => {
+          if (post.id !== postId) return post;
+          const updated = (post.comments || []).filter((c) => c.id !== commentId);
+          if (!isPreviewMode) {
+            updateMajorPostInDb(postId, { comments: updated, commentCount: updated.length });
+          }
+          return { ...post, comments: updated, commentCount: updated.length };
+        })
+      );
+      if (selectedPost?.id === postId) {
+        setSelectedPost((prev) => {
+          if (!prev) return null;
+          const updated = (prev.comments || []).filter((c) => c.id !== commentId);
+          return { ...prev, comments: updated, commentCount: updated.length };
+        });
+      }
+    };
+
+    if (skipConfirm) {
+      executeDelete();
+      return;
     }
+
+    setDeleteConfirmModal({
+      title: '댓글 삭제',
+      message: '이 댓글을 삭제하시겠습니까?\n삭제된 댓글은 복구할 수 없습니다.',
+      confirmLabel: '삭제',
+      onConfirm: executeDelete,
+    });
   };
 
   /** 게시글 상세 보기 열기 */
@@ -2215,7 +2249,9 @@ export default function App() {
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={styles.confirmYesText}>예</Text>
+                <Text style={styles.confirmYesText}>
+                  {deleteConfirmModal?.confirmLabel || '삭제'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
