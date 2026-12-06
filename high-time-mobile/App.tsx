@@ -2354,6 +2354,7 @@ export default function App() {
                   onAddQuestionComment={handleAddQuestionComment}
                   onDeleteQuestion={handleDeleteDirectQuestion}
                   onDeleteQuestionComment={handleDeleteQuestionComment}
+                  onNavigateMajorBoard={() => setBoardSubTab('major')}
                 />
               )}
             </View>

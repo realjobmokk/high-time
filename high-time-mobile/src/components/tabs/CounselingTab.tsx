@@ -51,6 +51,7 @@ interface CounselingTabProps {
   onAddQuestionComment: (questionId: string, content: string, isAnonymous?: boolean) => void;
   onDeleteQuestion?: (questionId: string) => void;
   onDeleteQuestionComment?: (questionId: string, commentId: string) => void;
+  onNavigateMajorBoard?: () => void;
 }
 
 export const CounselingTab: React.FC<CounselingTabProps> = ({
@@ -61,6 +62,7 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
   onAddQuestionComment,
   onDeleteQuestion,
   onDeleteQuestionComment,
+  onNavigateMajorBoard,
 }) => {
   const [subTab, setSubTab] = useState<'direct' | 'tools'>('direct');
   const [selectedCategory, setSelectedCategory] = useState<string>('전체');
@@ -314,7 +316,12 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
         )}
 
         {/* 내신 등급 계산기 & 수능·모의고사 과목별 실전 타이머 */}
-        {subTab === 'tools' && <StudyToolsPanel targetMajor={currentUser.targetMajor} />}
+        {subTab === 'tools' && (
+          <StudyToolsPanel
+            targetMajor={currentUser.targetMajor}
+            onNavigateMajorBoard={onNavigateMajorBoard}
+          />
+        )}
       </ScrollView>
 
       {/* 하단 고정 글쓰기 바 (입시 질문 게시판에서만 표시) */}
