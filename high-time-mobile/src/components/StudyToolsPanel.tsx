@@ -1453,27 +1453,28 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
               </TouchableOpacity>
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
-              style={{ flexGrow: 0 }}
-            >
+            <View style={styles.admissionWrap}>
               {ADMISSION_TRACKS.map((track) => {
                 const active = admissionType === track.key;
                 return (
                   <TouchableOpacity
                     key={track.key}
-                    style={[styles.quickChip, active && styles.quickChipActive]}
+                    style={[styles.admissionChip, active && styles.admissionChipActive]}
                     onPress={() => setAdmissionType(track.key)}
+                    activeOpacity={0.78}
                   >
-                    <Text style={[styles.quickChipText, active && styles.quickChipTextActive]}>
+                    <Text
+                      style={[
+                        styles.admissionChipText,
+                        active && styles.admissionChipTextActive,
+                      ]}
+                    >
                       {track.label}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </View>
 
             {!gradeStats.matched ? (
               <View style={styles.emptyBox}>
@@ -2068,6 +2069,29 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 6,
     gap: 8,
+  },
+  admissionWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    flexShrink: 0,
+  },
+  admissionChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 99,
+    backgroundColor: COLORS.sageCard,
+  },
+  admissionChipActive: {
+    backgroundColor: COLORS.accent,
+  },
+  admissionChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  admissionChipTextActive: {
+    color: '#ffffff',
   },
   tierHeaderRow: {
     flexDirection: 'row',
