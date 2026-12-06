@@ -866,6 +866,35 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   </Text>
                 </TouchableOpacity>
               </View>
+
+              {/* 4) 하단 법적 고지 링크 (이용약관 · 개인정보 처리방침 · 청소년 보호정책) */}
+              <View style={styles.legalFooterWrap}>
+                <View style={styles.legalLinkRow}>
+                  <TouchableOpacity
+                    onPress={() => setViewingTermKey('terms')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.legalLinkText}>이용약관</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.legalDot}>·</Text>
+                  <TouchableOpacity
+                    onPress={() => setViewingTermKey('privacy')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.legalLinkText, { fontWeight: '700' }]}>
+                      개인정보 처리방침
+                    </Text>
+                  </TouchableOpacity>
+                  <Text style={styles.legalDot}>·</Text>
+                  <TouchableOpacity
+                    onPress={() => setViewingTermKey('student')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.legalLinkText}>청소년 보호정책</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.legalCopy}>© HighTime. All rights reserved.</Text>
+              </View>
             </View>
           )}
 
@@ -2510,5 +2539,31 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     lineHeight: 18,
+  },
+  legalFooterWrap: {
+    marginTop: 28,
+    alignItems: 'center',
+    gap: 6,
+  },
+  legalLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  legalLinkText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: COLORS.muted,
+    textDecorationLine: 'underline',
+  },
+  legalDot: {
+    fontSize: 11.5,
+    color: COLORS.border,
+  },
+  legalCopy: {
+    fontSize: 10.5,
+    color: COLORS.muted,
+    opacity: 0.75,
   },
 });
