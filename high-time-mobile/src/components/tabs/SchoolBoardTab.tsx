@@ -277,35 +277,47 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
                     </View>
                   )}
 
-                  <View style={styles.cardFooter}>
-                    <Text style={styles.footerInfo}>
-                      {post.isAnonymous ? '익명' : post.author} · {post.grade}
-                    </Text>
-                    <View style={styles.interactionRow}>
-                      {/* 목록에서는 상태만 표시하고, 게시글 상세에 들어가야 좋아요 가능 */}
-                      <View
-                        style={[styles.interactionItem, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}
-                      >
-                        <Ionicons
-                          name={post.isLikedByUser ? 'heart' : 'heart-outline'}
-                          size={14}
-                          color={post.isLikedByUser ? COLORS.accent : COLORS.muted}
+                  <View style={styles.authorChatRow}>
+                    <View style={styles.authorLeft}>
+                      {!post.isAnonymous && isMine && currentUser.profileImage ? (
+                        <Image
+                          source={{ uri: currentUser.profileImage }}
+                          style={styles.authorAvatarImg}
                         />
-                        <Text
-                          style={[
-                            styles.interactionText,
-                            post.isLikedByUser && { color: COLORS.accent, fontWeight: '700' },
-                          ]}
-                        >
-                          {post.likes}
-                        </Text>
-                      </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Ionicons name="chatbubble-outline" size={13} color={COLORS.muted} />
-                        <Text style={styles.interactionText}>
-                          {post.comments ? post.comments.length : post.commentCount}
-                        </Text>
-                      </View>
+                      ) : (
+                        <View style={styles.authorAvatar}>
+                          <Text style={styles.authorAvatarText}>
+                            {(post.isAnonymous ? '익' : post.author || '학').slice(0, 1)}
+                          </Text>
+                        </View>
+                      )}
+                      <Text style={styles.authorText} numberOfLines={1}>
+                        {post.isAnonymous ? '익명' : post.author} · {post.grade}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.metaRow}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Ionicons
+                        name={post.isLikedByUser ? 'heart' : 'heart-outline'}
+                        size={14}
+                        color={post.isLikedByUser ? COLORS.accent : COLORS.muted}
+                      />
+                      <Text
+                        style={[
+                          styles.metaText,
+                          post.isLikedByUser && styles.metaTextLiked,
+                        ]}
+                      >
+                        {post.likes}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Ionicons name="chatbubble-outline" size={13} color={COLORS.muted} />
+                      <Text style={styles.metaText}>
+                        {post.comments ? post.comments.length : post.commentCount}
+                      </Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -706,6 +718,7 @@ const styles = StyleSheet.create({
   },
   postList: {
     width: '100%',
+    gap: 10,
   },
   emptyWrap: {
     alignItems: 'center',
@@ -720,10 +733,11 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
   },
   postCard: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    paddingTop: 18,
-    paddingBottom: 20,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    padding: 16,
     gap: 8,
   },
   cardTop: {
@@ -770,6 +784,56 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 2,
+  },
+  authorChatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 2,
+  },
+  authorLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  authorAvatarImg: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+  },
+  authorAvatar: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    backgroundColor: COLORS.avatarGreenBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authorAvatarText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  authorText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '500',
+    color: COLORS.muted,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  metaText: {
+    fontSize: 11,
+    color: COLORS.muted,
+  },
+  metaTextLiked: {
+    color: COLORS.accent,
+    fontWeight: '700',
   },
   footerInfo: {
     fontSize: 11,
