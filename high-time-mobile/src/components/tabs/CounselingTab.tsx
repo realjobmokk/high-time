@@ -12,7 +12,7 @@ import {
   Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CurrentUser, DirectQuestion } from '../../types';
+import { CurrentUser, DirectQuestion, School } from '../../types';
 import { PhoneModal } from '../PhoneModal';
 import { StudyToolsPanel } from '../StudyToolsPanel';
 import { COLORS } from '../../theme/colors';
@@ -45,6 +45,7 @@ function parseQuestionComments(answer: string | null, fallbackTime?: string | nu
 
 interface CounselingTabProps {
   currentUser: CurrentUser;
+  currentSchool?: School;
   directQuestions: DirectQuestion[];
   myQuestionIds?: Set<string>;
   onOpenAskDirect: (defaultCategory?: string, defaultTopic?: string) => void;
@@ -56,6 +57,7 @@ interface CounselingTabProps {
 
 export const CounselingTab: React.FC<CounselingTabProps> = ({
   currentUser,
+  currentSchool,
   directQuestions,
   myQuestionIds,
   onOpenAskDirect,
@@ -319,6 +321,7 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
         {subTab === 'tools' && (
           <StudyToolsPanel
             targetMajor={currentUser.targetMajor}
+            currentSchool={currentSchool}
             onNavigateMajorBoard={onNavigateMajorBoard}
           />
         )}

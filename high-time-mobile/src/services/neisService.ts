@@ -566,3 +566,74 @@ export async function fetchNeisMonthSchedule(
   }
   return [];
 }
+
+/**
+ * 4. 우리 학교 현재 2·3학년 나이스 시간표(hisTimetable)에서 실제 개설 이력이 있는 선택과목 목록 추출
+ * - 고교학점제 선택과목 추천 시 "우리 학교 개설 이력" 보조 검증용으로 사용합니다.
+ */
+export async function fetchNeisSchoolElectives(
+  schoolOrId: string | School
+): Promise<{ subjects: string[]; hasApiKey: boolean; schoolName: string }> {
+  const school = await resolveSchoolNeisCodeAsync(schoolOrId);
+  const hasApiKey = Boolean(NEIS_API_KEY);
+  if (!school) {
+    return { subjects: [], hasApiKey, schoolName: '' };
+  }
+
+  const keyParam = NEIS_API_KEY ? `&KEY=${encodeURIComponent(NEIS_API_KEY)}` : '';
+  const nowYear = new Date().getFullYear();
+  // 방학·주말에도 정상 수업 주간 데이터를 잡기 위해 대표 학기 중 주간(9월/5월) 후보를 순회
+  const candidateRanges = [
+    { ay: String(nowYear), from: `${nowYear}0908`, to: `${nowYear}0912` },
+    { ay: String(nowYear), from: `${nowYear}0512`, to: `${nowYear}0516` },
+    { ay: String(nowYear - 1), from: `${nowYear - 1}0909`, to: `${nowYear - 1}0913` },
+  ];
+
+  const foundSubjects = new Set<string>();
+
+  const normalizeSubject = (raw: string): string =>
+    raw
+      .replace(/\[.*?\]/g, '')
+      .replace(/\(.*?\)/g, '')
+      .replace(/\*+/g, '')
+      .replace(/[A-Za-z]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  try {
+    for (const range of candidateRanges) {
+      let rangeHit = false;
+      for (const grade of ['2', '3']) {
+        const url = `https://open.neis.go.kr/hub/hisTimetable?Type=json&pIndex=1&pSize=${
+          hasApiKey ? 1000 : 100
+        }${keyParam}&ATPT_OFCDC_SC_CODE=${school.officeCode}&SD_SCHUL_CODE=${
+          school.schoolCode
+        }&AY=${range.ay}&GRADE=${grade}&TI_FROM_YMD=${range.from}&TI_TO_YMD=${range.to}`;
+        try {
+          const response = await fetch(url);
+          if (!response.ok) continue;
+          const data = await response.json();
+          const rows = data?.hisTimetable?.[1]?.row;
+          if (Array.isArray(rows) && rows.length > 0) {
+            rangeHit = true;
+            for (const r of rows) {
+              const cleaned = normalizeSubject(String(r?.ITRT_CNTNT || ''));
+              if (cleaned && cleaned.length >= 2 && !/^(자율|동아리|봉사|진로|창체|선택|이동)/.test(cleaned)) {
+                foundSubjects.add(cleaned);
+              }
+            }
+          }
+        } catch {}
+      }
+      if (rangeHit && foundSubjects.size >= 5) break;
+    }
+  } catch (error) {
+    console.warn('나이스 개설 과목 조회 오류:', error);
+  }
+
+  return {
+    subjects: Array.from(foundSubjects).sort(),
+    hasApiKey,
+    schoolName: school.name,
+  };
+}

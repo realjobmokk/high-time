@@ -17,8 +17,10 @@ import {
   Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { School } from '../types';
 import { COLORS } from '../theme/colors';
 import { sendBrowserPushNotification } from '../services/pushNotificationService';
+import { ElectiveRecommenderPanel } from './ElectiveRecommenderPanel';
 
 interface SubjectGradeItem {
   id: string;
@@ -512,15 +514,17 @@ function getMatchedUniversities(
 
 interface StudyToolsPanelProps {
   targetMajor?: string;
+  currentSchool?: School;
   onNavigateMajorBoard?: () => void;
 }
 
 export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
   targetMajor,
+  currentSchool,
   onNavigateMajorBoard,
 }) => {
   const majorTrack = useMemo(() => resolveMajorTrack(targetMajor), [targetMajor]);
-  const [toolTab, setToolTab] = useState<'grade' | 'timer'>('grade');
+  const [toolTab, setToolTab] = useState<'grade' | 'elective' | 'timer'>('grade');
   const [admissionType, setAdmissionType] = useState<AdmissionType>(() => {
     try {
       if (typeof localStorage !== 'undefined') {
@@ -828,7 +832,7 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
 
   return (
     <View style={{ gap: 14 }}>
-      {/* 내부 도구 전환 필 (내신 등급 계산기 | 실전 타이머) */}
+      {/* 내부 도구 전환 필 (내신 계산기 | 선택과목 추천 | 타이머) */}
       <View style={styles.toolSwitchRow}>
         <TouchableOpacity
           style={[styles.toolChip, toolTab === 'grade' && styles.toolChipActive]}
@@ -837,11 +841,26 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
         >
           <Ionicons
             name="calculator-outline"
-            size={15}
+            size={14}
             color={toolTab === 'grade' ? '#ffffff' : COLORS.ink}
           />
           <Text style={[styles.toolChipText, toolTab === 'grade' && styles.toolChipTextActive]}>
-            내신 등급 계산기
+            내신 계산기
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.toolChip, toolTab === 'elective' && styles.toolChipActive]}
+          onPress={() => setToolTab('elective')}
+          activeOpacity={0.78}
+        >
+          <Ionicons
+            name="compass-outline"
+            size={14}
+            color={toolTab === 'elective' ? '#ffffff' : COLORS.ink}
+          />
+          <Text style={[styles.toolChipText, toolTab === 'elective' && styles.toolChipTextActive]}>
+            선택과목
           </Text>
         </TouchableOpacity>
 
@@ -852,16 +871,18 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
         >
           <Ionicons
             name="timer-outline"
-            size={15}
+            size={14}
             color={toolTab === 'timer' ? '#ffffff' : COLORS.ink}
           />
           <Text style={[styles.toolChipText, toolTab === 'timer' && styles.toolChipTextActive]}>
-            수능·모고 타이머
+            타이머
           </Text>
         </TouchableOpacity>
       </View>
 
-      {toolTab === 'grade' ? (
+      {toolTab === 'elective' ? (
+        <ElectiveRecommenderPanel targetMajor={targetMajor} currentSchool={currentSchool} />
+      ) : toolTab === 'grade' ? (
         <View style={{ gap: 12 }}>
           {/* 1) 누적 내신 산출 결과 요약 카드 */}
           <View style={styles.summaryCard}>

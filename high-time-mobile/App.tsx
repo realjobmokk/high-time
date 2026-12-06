@@ -2348,6 +2348,7 @@ export default function App() {
               {boardSubTab === 'counseling' && (
                 <CounselingTab
                   currentUser={currentUser}
+                  currentSchool={currentSchool}
                   directQuestions={directQuestions}
                   myQuestionIds={loadMyPostIds(myChatKey)}
                   onOpenAskDirect={(cat, topic) => handleOpenAskModal(cat || '', topic || '')}
