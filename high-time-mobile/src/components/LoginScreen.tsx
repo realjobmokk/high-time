@@ -40,6 +40,10 @@ import {
   findLoginIdByNameAndSchool,
   resetPasswordByLoginIdAndName,
 } from '../services/supabaseService';
+import {
+  isPortOneConfigured,
+  requestPortOneIdentityVerification,
+} from '../services/portoneService';
 
 interface LoginScreenProps {
   initialUser: CurrentUser;
@@ -488,7 +492,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     setStep(2);
   };
 
-  // 회원가입 2단계: PASS 본인인증 확인
+  // 회원가입 2단계: 포트원(PortOne V2 · KG이니시스) 통합 본인인증 호출
+  const handlePortOneVerify = async () => {
+    setIsPassVerifying(true);
+    const res = await requestPortOneIdentityVerification();
+    setIsPassVerifying(false);
+
+    if (!res.ok) {
+      Alert.alert('포트원 본인인증', res.errorMessage || '본인인증에 실패했습니다.');
+      return;
+    }
+
+    const verifiedName = (res.name || passName || '학생').replace(/\s+/g, '');
+    const verifiedBirth = res.birthDate || passBirth || '090101';
+    const verifiedPhone = res.phoneNumber || passPhone || '';
+
+    setPassName(verifiedName);
+    setPassBirth(verifiedBirth);
+    if (verifiedPhone) setPassPhone(verifiedPhone);
+    setCertHolderName(verifiedName);
+    setCertHolderBirth(verifiedBirth);
+    setCertFileName(`2026학년도_재학증명서_${verifiedName}.pdf`);
+    setStep(3);
+  };
+
+  // 회원가입 2단계: PASS 본인인증 확인 (수동/폴백)
   const handlePassVerify = () => {
     if (!passName.trim() || !passBirth.trim() || !passPhone.trim()) {
       Alert.alert('PASS 본인인증', '이름(실명), 생년월일 6자리, 휴대폰 번호를 모두 입력해주세요.');
@@ -1221,10 +1249,51 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     </Text>
                   </View>
 
-                  <Text style={styles.stepTitle}>2단계: PASS 휴대폰 본인인증</Text>
+                  <Text style={styles.stepTitle}>2단계: 간편 본인인증</Text>
                   <Text style={styles.stepDesc}>
-                    본인 명의 휴대폰으로 실명과 생년월일을 인증합니다. 입력된 정보는 다음 단계에서 재학증명서 PDF와 일치하는지 대조됩니다.
+                    포트원(KG이니시스) 통합 본인인증으로 실명과 생년월일을 안전하게 확인합니다.
                   </Text>
+
+                  {/* 포트원 V2 통합 본인인증 버튼 (카카오·토스·네이버·PASS) */}
+                  <TouchableOpacity
+                    style={[
+                      styles.finishBtn,
+                      { backgroundColor: COLORS.accent, marginTop: 4, marginBottom: 10 },
+                      isPassVerifying && { opacity: 0.6 },
+                    ]}
+                    onPress={handlePortOneVerify}
+                    disabled={isPassVerifying}
+                    activeOpacity={0.85}
+                  >
+                    {isPassVerifying ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <>
+                        <Ionicons name="shield-checkmark" size={16} color="#ffffff" />
+                        <Text style={styles.finishBtnText}>
+                          포트원 간편 본인인증 시작하기
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                  {!isPortOneConfigured() && (
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        color: COLORS.muted,
+                        marginBottom: 10,
+                        lineHeight: 16,
+                      }}
+                    >
+                      * 포트원 Channel Key 설정 전에는 아래 테스트 입력란으로 바로 진행할 수 있습니다.
+                    </Text>
+                  )}
+
+                  <View style={styles.orDividerRow}>
+                    <View style={styles.orDividerLine} />
+                    <Text style={styles.orDividerText}>또는 직접 입력 (개발 테스트)</Text>
+                    <View style={styles.orDividerLine} />
+                  </View>
 
                   <View style={styles.inputGroup}>
                     <Text style={styles.inputLabel}>통신사 선택</Text>
