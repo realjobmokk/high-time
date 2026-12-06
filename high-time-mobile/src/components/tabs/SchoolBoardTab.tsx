@@ -202,32 +202,49 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
                   </TouchableOpacity>
                 </View>
 
-                <View>
-                  {SCHOOL_CATEGORIES.map((cat, idx) => {
+                <View style={{ gap: 8 }}>
+                  {SCHOOL_CATEGORIES.map((cat) => {
                     const isSelected = selectedCategory === cat;
+                    const iconName =
+                      cat === '전체'
+                        ? 'apps-outline'
+                        : cat.includes('자유')
+                        ? 'chatbubble-ellipses-outline'
+                        : cat.includes('세특')
+                        ? 'document-text-outline'
+                        : cat.includes('동아리')
+                        ? 'people-outline'
+                        : 'search-outline';
                     return (
                       <TouchableOpacity
                         key={cat}
                         style={[
                           styles.catSheetRow,
-                          idx < SCHOOL_CATEGORIES.length - 1 && styles.catSheetRowDivider,
+                          isSelected && styles.catSheetRowActive,
                         ]}
                         onPress={() => {
                           setSelectedCategory(cat);
                           setIsCategoryOpen(false);
                         }}
-                        activeOpacity={0.7}
+                        activeOpacity={0.75}
                       >
-                        <Text
-                          style={[
-                            styles.catSheetRowText,
-                            isSelected && styles.catSheetRowTextActive,
-                          ]}
-                        >
-                          {cat}
-                        </Text>
+                        <View style={styles.catSheetRowLeft}>
+                          <Ionicons
+                            name={iconName as any}
+                            size={18}
+                            color={isSelected ? COLORS.accent : COLORS.muted}
+                          />
+                          <Text
+                            style={[
+                              styles.catSheetRowText,
+                              isSelected && styles.catSheetRowTextActive,
+                            ]}
+                          >
+                            {cat}
+                          </Text>
+                        </View>
                         {isSelected && (
-                          <Ionicons name="checkmark" size={19} color={COLORS.accent} />
+                          <Ionicons name="checkmark-circle" size={20} color={COLORS.accent} />
                         )}
                       </TouchableOpacity>
                     );
@@ -711,15 +728,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 15,
+    backgroundColor: COLORS.bg,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
-  catSheetRowDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.sageCard,
+  catSheetRowActive: {
+    backgroundColor: '#fef2f2',
+    borderColor: COLORS.accent,
+  },
+  catSheetRowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
   },
   catSheetRowText: {
-    fontSize: 15.5,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
     color: COLORS.ink,
   },
   catSheetRowTextActive: {

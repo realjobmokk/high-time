@@ -428,32 +428,51 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <View>
-                {POST_TAGS.map((tag, idx) => {
+              <View style={{ gap: 8 }}>
+                {POST_TAGS.map((tag) => {
                   const isActive = selectedTag === tag;
+                  const iconName =
+                    tag === '전체'
+                      ? 'apps-outline'
+                      : tag.includes('세특')
+                      ? 'document-text-outline'
+                      : tag.includes('도서')
+                      ? 'book-outline'
+                      : tag.includes('동아리')
+                      ? 'trophy-outline'
+                      : tag.includes('진로')
+                      ? 'compass-outline'
+                      : 'chatbubble-ellipses-outline';
                   return (
                     <TouchableOpacity
                       key={tag}
                       style={[
                         styles.catSheetRow,
-                        idx < POST_TAGS.length - 1 && styles.catSheetRowDivider,
+                        isActive && styles.catSheetRowActive,
                       ]}
                       onPress={() => {
                         setSelectedTag(tag);
                         setIsTagPanelOpen(false);
                       }}
-                      activeOpacity={0.7}
+                      activeOpacity={0.75}
                     >
-                      <Text
-                        style={[
-                          styles.catSheetRowText,
-                          isActive && styles.catSheetRowTextActive,
-                        ]}
-                      >
-                        {tag}
-                      </Text>
+                      <View style={styles.catSheetRowLeft}>
+                        <Ionicons
+                          name={iconName as any}
+                          size={18}
+                          color={isActive ? COLORS.accent : COLORS.muted}
+                        />
+                        <Text
+                          style={[
+                            styles.catSheetRowText,
+                            isActive && styles.catSheetRowTextActive,
+                          ]}
+                        >
+                          {tag}
+                        </Text>
+                      </View>
                       {isActive && (
-                        <Ionicons name="checkmark" size={19} color={COLORS.accent} />
+                        <Ionicons name="checkmark-circle" size={20} color={COLORS.accent} />
                       )}
                     </TouchableOpacity>
                   );
@@ -744,15 +763,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 15,
+    backgroundColor: COLORS.bg,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
-  catSheetRowDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.sageCard,
+  catSheetRowActive: {
+    backgroundColor: '#fef2f2',
+    borderColor: COLORS.accent,
+  },
+  catSheetRowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
   },
   catSheetRowText: {
-    fontSize: 15.5,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
     color: COLORS.ink,
   },
   catSheetRowTextActive: {
