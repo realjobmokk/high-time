@@ -51,8 +51,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   unreadChatCount = 0,
 }) => {
   const insets = useSafeAreaInsets();
-  // 아이폰 홈 인디케이터 영역까지 하단 탭 배경이 꽉 차도록 하단 안전 여백을 탭 바 내부 패딩으로 흡수
-  const bottomPadding = Platform.OS === 'web' ? 12 : Math.max(12, insets.bottom);
+  // 아이폰 하단 홈바 바로 위까지 아이콘을 자연스럽게 밀착 배치 (과도한 하단 빈 여백 축소)
+  const bottomPadding = Platform.OS === 'web' ? 12 : Math.max(14, insets.bottom - 16);
   // 탭 전환 시 아이콘 알약 영역에 쫀득한 스프링 바운스 적용
   const scaleMap = useRef<Record<TabType, Animated.Value>>({
     home: new Animated.Value(1),
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderTopWidth: 1,
     borderTopColor: COLORS.navBorder,
-    paddingTop: 10,
+    paddingTop: 8,
     paddingBottom: 12,
     paddingHorizontal: 16,
     alignItems: 'center',
