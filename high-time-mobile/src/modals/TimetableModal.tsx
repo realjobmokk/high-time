@@ -128,6 +128,10 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
   // AI 사진 시간표 인식 상태
   const [isAiParsing, setIsAiParsing] = useState(false);
   const [aiPreviewItems, setAiPreviewItems] = useState<ParsedTimetableItem[] | null>(null);
+  const [selectedAiCell, setSelectedAiCell] = useState<{
+    day: WeekdayKey;
+    period: number;
+  } | null>(null);
   const [aiNotice, setAiNotice] = useState<{ type: 'error' | 'success'; text: string } | null>(
     null
   );
@@ -739,71 +743,171 @@ export const TimetableModal: React.FC<TimetableModalProps> = ({
           </View>
         )}
 
-        {/* AI 인식 결과 확인 및 수정 모달 */}
+        {/* AI 인식 결과 확인 및 수정 바텀시트 (5열 미니 시간표 그리드) */}
         <PhoneModal
           visible={aiPreviewItems !== null}
           transparent
-          animationType="fade"
-          onRequestClose={() => setAiPreviewItems(null)}
+          animationType="slide"
+          onRequestClose={() => {
+            setSelectedAiCell(null);
+            setAiPreviewItems(null);
+          }}
         >
           <View style={styles.aiPreviewOverlay}>
             <TouchableOpacity
               style={StyleSheet.absoluteFill}
               activeOpacity={1}
-              onPress={() => setAiPreviewItems(null)}
+              onPress={() => {
+                setSelectedAiCell(null);
+                setAiPreviewItems(null);
+              }}
             />
             <View style={styles.aiPreviewCard}>
+              <View style={styles.aiSheetHandle} />
               <View style={styles.aiPreviewHeader}>
-                <View style={styles.aiPreviewTitleRow}>
-                  <Ionicons name="sparkles" size={18} color={COLORS.accent} />
-                  <Text style={styles.aiPreviewTitle}>
-                    AI 인식 시간표 ({aiPreviewItems?.length || 0}건)
-                  </Text>
-                </View>
-                <TouchableOpacity onPress={() => setAiPreviewItems(null)}>
-                  <Ionicons name="close" size={22} color="#64748b" />
+                <Text style={styles.aiPreviewTitle}>시간표 확인</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    setSelectedAiCell(null);
+                    setAiPreviewItems(null);
+                  }}
+                  hitSlop={8}
+                >
+                  <Ionicons name="close" size={22} color={COLORS.muted} />
                 </TouchableOpacity>
               </View>
-              <Text style={styles.aiPreviewSub}>
-                잘못 인식된 과목명은 직접 수정하거나 삭제한 뒤 반영하세요.
-              </Text>
 
-              <ScrollView style={styles.aiPreviewList} showsVerticalScrollIndicator={false}>
-                {(aiPreviewItems || []).map((item, idx) => (
-                  <View key={`${item.day}-${item.period}-${idx}`} style={styles.aiPreviewRow}>
-                    <View style={styles.aiPreviewBadge}>
-                      <Text style={styles.aiPreviewBadgeText}>
-                        {item.day} {item.period}교시
-                      </Text>
+              {/* 월~금 × 1~7교시 5열 미니 시간표 그리드 */}
+              <View style={styles.aiGridWrap}>
+                {/* 요일 헤더 */}
+                <View style={styles.aiGridHeaderRow}>
+                  <View style={styles.aiGridPeriodCol} />
+                  {DAYS.map((d) => (
+                    <View key={`ai-h-${d}`} style={styles.aiGridDayHeader}>
+                      <Text style={styles.aiGridDayText}>{d}</Text>
                     </View>
-                    <TextInput
-                      style={styles.aiPreviewInput}
-                      value={item.subject}
-                      onChangeText={(txt) => handleUpdateAiItemSubject(idx, txt)}
-                      placeholder="과목명"
-                    />
-                    <TouchableOpacity
-                      style={styles.aiPreviewRemoveBtn}
-                      onPress={() => handleRemoveAiItem(idx)}
-                    >
-                      <Ionicons name="trash-outline" size={16} color="#94a3b8" />
-                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* 1~7교시 행 */}
+                {HIGH_SCHOOL_PERIODS.map((p) => (
+                  <View key={`ai-p-${p.period}`} style={styles.aiGridRow}>
+                    <View style={styles.aiGridPeriodCol}>
+                      <Text style={styles.aiGridPeriodNum}>{p.period}</Text>
+                    </View>
+                    {DAYS.map((d) => {
+                      const foundIdx = (aiPreviewItems || []).findIndex(
+                        (it) => it.day === d && it.period === p.period
+                      );
+                      const found = foundIdx >= 0 ? aiPreviewItems![foundIdx] : null;
+                      const isSel =
+                        selectedAiCell?.day === d && selectedAiCell?.period === p.period;
+                      return (
+                        <TouchableOpacity
+                          key={`ai-c-${d}-${p.period}`}
+                          style={[
+                            styles.aiGridCell,
+                            found && styles.aiGridCellFilled,
+                            isSel && styles.aiGridCellSelected,
+                          ]}
+                          onPress={() => setSelectedAiCell({ day: d, period: p.period })}
+                          activeOpacity={0.75}
+                        >
+                          <Text
+                            style={[
+                              styles.aiGridCellText,
+                              isSel && { color: COLORS.accent },
+                            ]}
+                            numberOfLines={2}
+                          >
+                            {found?.subject || ''}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
                 ))}
-              </ScrollView>
+              </View>
+
+              {/* 선택한 칸만 깔끔하게 1줄 수정 바 표시 */}
+              {selectedAiCell ? (
+                (() => {
+                  const selIdx = (aiPreviewItems || []).findIndex(
+                    (it) =>
+                      it.day === selectedAiCell.day && it.period === selectedAiCell.period
+                  );
+                  const curVal = selIdx >= 0 ? aiPreviewItems![selIdx].subject : '';
+                  return (
+                    <View style={styles.aiEditBar}>
+                      <Text style={styles.aiEditLabel}>
+                        {selectedAiCell.day} {selectedAiCell.period}교시
+                      </Text>
+                      <TextInput
+                        style={styles.aiEditInput}
+                        value={curVal}
+                        onChangeText={(txt) => {
+                          setAiPreviewItems((prev) => {
+                            const list = prev ? [...prev] : [];
+                            const idx = list.findIndex(
+                              (it) =>
+                                it.day === selectedAiCell.day &&
+                                it.period === selectedAiCell.period
+                            );
+                            if (idx >= 0) {
+                              list[idx] = { ...list[idx], subject: txt };
+                            } else if (txt.trim().length > 0) {
+                              list.push({
+                                day: selectedAiCell.day,
+                                period: selectedAiCell.period,
+                                subject: txt,
+                              });
+                            }
+                            return list;
+                          });
+                        }}
+                        placeholder="과목 입력"
+                        placeholderTextColor={COLORS.muted}
+                        returnKeyType="done"
+                        onSubmitEditing={() => setSelectedAiCell(null)}
+                      />
+                      {selIdx >= 0 && (
+                        <TouchableOpacity
+                          style={styles.aiEditDeleteBtn}
+                          onPress={() => {
+                            handleRemoveAiItem(selIdx);
+                            setSelectedAiCell(null);
+                          }}
+                        >
+                          <Ionicons name="trash-outline" size={16} color={COLORS.accent} />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  );
+                })()
+              ) : (
+                <Text style={styles.aiTapHint}>수정할 칸을 눌러 바로 고칠 수 있어요</Text>
+              )}
 
               <View style={styles.aiPreviewActions}>
                 <TouchableOpacity
                   style={styles.aiMergeBtn}
-                  onPress={() => handleApplyAiTimetable('merge')}
+                  onPress={() => {
+                    setSelectedAiCell(null);
+                    handleApplyAiTimetable('merge');
+                  }}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.aiMergeBtnText}>빈 칸에만 추가</Text>
+                  <Text style={styles.aiMergeBtnText}>빈 칸만 추가</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.aiReplaceBtn}
-                  onPress={() => handleApplyAiTimetable('replace')}
+                  onPress={() => {
+                    setSelectedAiCell(null);
+                    handleApplyAiTimetable('replace');
+                  }}
+                  activeOpacity={0.85}
                 >
-                  <Text style={styles.aiReplaceBtnText}>전체 덮어쓰기</Text>
+                  <Text style={styles.aiReplaceBtnText}>시간표 적용</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -1191,109 +1295,161 @@ const styles = StyleSheet.create({
   },
   aiPreviewOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 18,
+    backgroundColor: 'rgba(18, 22, 18, 0.42)',
+    justifyContent: 'flex-end',
   },
   aiPreviewCard: {
     width: '100%',
-    maxHeight: '80%',
-    backgroundColor: COLORS.bg,
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 32,
+    gap: 14,
+  },
+  aiSheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.border,
+    alignSelf: 'center',
   },
   aiPreviewHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  aiPreviewTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    paddingHorizontal: 4,
   },
   aiPreviewTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '800',
     color: COLORS.ink,
   },
-  aiPreviewSub: {
+  aiGridWrap: {
+    backgroundColor: COLORS.bg,
+    borderRadius: 16,
+    padding: 8,
+    gap: 5,
+  },
+  aiGridHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingBottom: 2,
+  },
+  aiGridPeriodCol: {
+    width: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiGridDayHeader: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  aiGridDayText: {
     fontSize: 12,
+    fontWeight: '800',
     color: COLORS.muted,
-    marginBottom: 12,
   },
-  aiPreviewList: {
-    maxHeight: 320,
-    marginBottom: 14,
+  aiGridRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
-  aiPreviewRow: {
+  aiGridPeriodNum: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  aiGridCell: {
+    flex: 1,
+    height: 42,
+    borderRadius: 9,
+    backgroundColor: 'rgba(255, 255, 255, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  aiGridCellFilled: {
+    backgroundColor: COLORS.surface,
+  },
+  aiGridCellSelected: {
+    borderColor: COLORS.accent,
+    backgroundColor: '#fef2f2',
+  },
+  aiGridCellText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.ink,
+    textAlign: 'center',
+  },
+  aiTapHint: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.muted,
+    textAlign: 'center',
+  },
+  aiEditBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  aiPreviewBadge: {
-    backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 6,
-    minWidth: 68,
-    alignItems: 'center',
-  },
-  aiPreviewBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
+  aiEditLabel: {
+    fontSize: 12.5,
+    fontWeight: '800',
     color: COLORS.accent,
   },
-  aiPreviewInput: {
+  aiEditInput: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
     color: COLORS.ink,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 4,
   },
-  aiPreviewRemoveBtn: {
-    padding: 6,
+  aiEditDeleteBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: '#fef2f2',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   aiPreviewActions: {
     flexDirection: 'row',
     gap: 10,
+    marginTop: 2,
   },
   aiMergeBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: '#ffffff',
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: COLORS.sageCard,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   aiMergeBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: COLORS.ink,
   },
   aiReplaceBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
+    flex: 1.3,
+    height: 48,
+    borderRadius: 14,
     backgroundColor: COLORS.accent,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   aiReplaceBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14.5,
+    fontWeight: '800',
     color: '#ffffff',
   },
 });
