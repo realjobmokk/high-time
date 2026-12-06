@@ -19,6 +19,7 @@ interface HeaderProps {
 const TAB_TITLES: Record<TabType, string> = {
   home: 'HighTime',
   board: '게시판',
+  study: '입시·학습',
   chat: '채팅',
   profile: '내 정보',
 };

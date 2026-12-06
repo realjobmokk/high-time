@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 
-export type TabType = 'home' | 'board' | 'chat' | 'profile';
+export type TabType = 'home' | 'board' | 'study' | 'chat' | 'profile';
 
 interface BottomNavProps {
   activeTab: TabType;
@@ -30,6 +30,12 @@ const TABS: {
       label: '게시판',
       activeIcon: 'reader',
       inactiveIcon: 'reader-outline',
+    },
+    {
+      id: 'study',
+      label: '입시·학습',
+      activeIcon: 'school',
+      inactiveIcon: 'school-outline',
     },
     {
       id: 'chat',
@@ -57,6 +63,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   const scaleMap = useRef<Record<TabType, Animated.Value>>({
     home: new Animated.Value(1),
     board: new Animated.Value(1),
+    study: new Animated.Value(1),
     chat: new Animated.Value(1),
     profile: new Animated.Value(1),
   }).current;

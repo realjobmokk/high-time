@@ -6,6 +6,7 @@ import {
   StyleSheet,
   View,
   Text,
+  ScrollView,
   TouchableOpacity,
   Modal,
   StatusBar,
@@ -59,6 +60,7 @@ import { HomeTab } from './src/components/tabs/HomeTab';
 import { MajorBoardTab } from './src/components/tabs/MajorBoardTab';
 import { SchoolBoardTab } from './src/components/tabs/SchoolBoardTab';
 import { CounselingTab } from './src/components/tabs/CounselingTab';
+import { StudyToolsPanel } from './src/components/StudyToolsPanel';
 import { DirectChatTab } from './src/components/tabs/DirectChatTab';
 import { ProfileTab } from './src/components/tabs/ProfileTab';
 import { LoginScreen } from './src/components/LoginScreen';
@@ -202,20 +204,20 @@ export default function App() {
   //  2. 탭 & UI 상태
   // =========================================================
   const [activeTab, setActiveTab] = useState<TabType>('home');
-  const [boardSubTab, setBoardSubTab] = useState<'major' | 'school' | 'counseling'>('major');
+  const [boardSubTab, setBoardSubTab] = useState<'school' | 'major'>('school');
   // 한 번 방문한 탭/세부탭은 마운트 상태를 유지해 재전환 시 끊김(언마운트·재렌더 랙) 제거
   const [mountedTabs, setMountedTabs] = useState<Record<TabType, boolean>>({
     home: true,
     board: false,
+    study: false,
     chat: false,
     profile: false,
   });
   const [mountedBoardSubs, setMountedBoardSubs] = useState<
-    Record<'major' | 'school' | 'counseling', boolean>
+    Record<'school' | 'major', boolean>
   >({
-    major: true,
-    school: false,
-    counseling: false,
+    school: true,
+    major: false,
   });
 
   useEffect(() => {
@@ -228,20 +230,16 @@ export default function App() {
     );
   }, [boardSubTab]);
 
-  // 메인 4탭 좌우 스와이프 및 60/120fps 스프링 전환 애니메이션
-  const TAB_ORDER: TabType[] = ['home', 'board', 'chat', 'profile'];
-  const BOARD_SUB_ORDER: ('major' | 'school' | 'counseling')[] = [
-    'major',
-    'school',
-    'counseling',
-  ];
+  // 메인 5탭 좌우 스와이프 및 60/120fps 스프링 전환 애니메이션
+  const TAB_ORDER: TabType[] = ['home', 'board', 'study', 'chat', 'profile'];
+  const BOARD_SUB_ORDER: ('school' | 'major')[] = ['school', 'major'];
   const tabSlideAnim = React.useRef(new Animated.Value(0)).current;
   const tabFadeAnim = React.useRef(new Animated.Value(1)).current;
   const boardSubSlideAnim = React.useRef(new Animated.Value(0)).current;
   const boardSubFadeAnim = React.useRef(new Animated.Value(1)).current;
   const activeTabRef = React.useRef<TabType>(activeTab);
   activeTabRef.current = activeTab;
-  const boardSubTabRef = React.useRef<'major' | 'school' | 'counseling'>(boardSubTab);
+  const boardSubTabRef = React.useRef<'school' | 'major'>(boardSubTab);
   boardSubTabRef.current = boardSubTab;
   const isChatFullRef = React.useRef<boolean>(false);
 
@@ -280,7 +278,7 @@ export default function App() {
   }, [tabSlideAnim, tabFadeAnim]);
 
   const switchBoardSubTabWithMotion = React.useCallback(
-    (nextSub: 'major' | 'school' | 'counseling') => {
+    (nextSub: 'school' | 'major') => {
       const prevIdx = BOARD_SUB_ORDER.indexOf(boardSubTabRef.current);
       const nextIdx = BOARD_SUB_ORDER.indexOf(nextSub);
       if (prevIdx === nextIdx) return;
@@ -384,13 +382,15 @@ export default function App() {
     })
   ).current;
 
-  // 통합 게시판 세부 탭(major/school/counseling) 이동도 함께 처리하는 내비게이션 헬퍼
+  // 통합 게시판 세부 탭(school/major) 및 입시·학습 탭 이동 헬퍼
   const handleNavigateTab = (
     tab: TabType | 'major' | 'school' | 'counseling'
   ) => {
-    if (tab === 'major' || tab === 'school' || tab === 'counseling') {
+    if (tab === 'major' || tab === 'school') {
       setBoardSubTab(tab);
       switchTabWithMotion('board');
+    } else if (tab === 'counseling') {
+      switchTabWithMotion('study');
     } else {
       switchTabWithMotion(tab);
     }
@@ -2476,13 +2476,12 @@ export default function App() {
 
         {mountedTabs.board && (
           <View style={{ flex: 1, display: activeTab === 'board' ? 'flex' : 'none' }}>
-            {/* 통합 게시판 상단 세부 전환 바 (전공게시판 | 우리학교 | 입시·질문) */}
+            {/* 통합 게시판 상단 세부 전환 바 (우리학교 | 전국·전공) */}
             <View style={styles.boardHubBar}>
               {(
                 [
-                  { id: 'major', label: '전공게시판' },
                   { id: 'school', label: '우리학교' },
-                  { id: 'counseling', label: '입시·질문' },
+                  { id: 'major', label: '전국·전공' },
                 ] as const
               ).map((item) => {
                 const isActive = boardSubTab === item.id;
@@ -2509,21 +2508,6 @@ export default function App() {
                 transform: [{ translateX: boardSubSlideAnim }],
               }}
             >
-              {mountedBoardSubs.major && (
-                <View style={{ flex: 1, display: boardSubTab === 'major' ? 'flex' : 'none' }}>
-                  <MajorBoardTab
-                    posts={visibleMajorPosts}
-                    currentUser={currentUser}
-                    currentSchool={currentSchool}
-                    onSelectPost={handleSelectPost}
-                    onDeletePost={handleDeleteMajorPost}
-                    onOpenWriteModal={() => handleOpenWriteModal('major')}
-                    onToggleLike={handleToggleLike}
-                    onToggleScrap={handleToggleScrap}
-                    onStartDirectChat={handleStartDirectChatFromPost}
-                  />
-                </View>
-              )}
               {mountedBoardSubs.school && (
                 <View style={{ flex: 1, display: boardSubTab === 'school' ? 'flex' : 'none' }}>
                   <SchoolBoardTab
@@ -2545,24 +2529,42 @@ export default function App() {
                   />
                 </View>
               )}
-              {mountedBoardSubs.counseling && (
-                <View
-                  style={{ flex: 1, display: boardSubTab === 'counseling' ? 'flex' : 'none' }}
-                >
-                  <CounselingTab
+              {mountedBoardSubs.major && (
+                <View style={{ flex: 1, display: boardSubTab === 'major' ? 'flex' : 'none' }}>
+                  <MajorBoardTab
+                    posts={visibleMajorPosts}
                     currentUser={currentUser}
                     currentSchool={currentSchool}
-                    directQuestions={directQuestions}
-                    myQuestionIds={loadMyPostIds(myChatKey)}
-                    onOpenAskDirect={(cat, topic) => handleOpenAskModal(cat || '', topic || '')}
-                    onAddQuestionComment={handleAddQuestionComment}
-                    onDeleteQuestion={handleDeleteDirectQuestion}
-                    onDeleteQuestionComment={handleDeleteQuestionComment}
-                    onNavigateMajorBoard={() => switchBoardSubTabWithMotion('major')}
+                    onSelectPost={handleSelectPost}
+                    onDeletePost={handleDeleteMajorPost}
+                    onOpenWriteModal={() => handleOpenWriteModal('major')}
+                    onToggleLike={handleToggleLike}
+                    onToggleScrap={handleToggleScrap}
+                    onStartDirectChat={handleStartDirectChatFromPost}
                   />
                 </View>
               )}
             </Animated.View>
+          </View>
+        )}
+
+        {/* 독립 입시·학습 탭 (내신 계산기 · 고교학점제 선택과목 · 수능 타이머 1탭 즉시 접근) */}
+        {mountedTabs.study && (
+          <View style={{ flex: 1, display: activeTab === 'study' ? 'flex' : 'none' }}>
+            <ScrollView
+              style={{ flex: 1, backgroundColor: COLORS.bg }}
+              contentContainerStyle={{ padding: 16, paddingBottom: 42 }}
+              showsVerticalScrollIndicator={false}
+            >
+              <StudyToolsPanel
+                targetMajor={currentUser.targetMajor}
+                currentSchool={currentSchool}
+                onNavigateMajorBoard={() => {
+                  switchBoardSubTabWithMotion('major');
+                  switchTabWithMotion('board');
+                }}
+              />
+            </ScrollView>
           </View>
         )}
 
@@ -2599,8 +2601,7 @@ export default function App() {
               scrappedMajorPosts={scrappedMajorPostsList}
               onSelectMajorPost={handleSelectPost}
               onNavigateDirectQuestions={() => {
-                switchBoardSubTabWithMotion('counseling');
-                switchTabWithMotion('board');
+                switchTabWithMotion('study');
               }}
               myCommentCount={majorPosts.reduce((acc, p) => acc + p.commentCount, 0)}
               chatRoomCount={chatRooms.length}
