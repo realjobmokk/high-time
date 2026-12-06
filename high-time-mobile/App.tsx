@@ -320,6 +320,7 @@ export default function App() {
     }
   }, [activeTab]);
   const [isNotiModalOpen, setIsNotiModalOpen] = useState(false);
+  const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
   const [isWriteModalOpen, setIsWriteModalOpen] = useState(false);
   const [writeTargetBoard, setWriteTargetBoard] = useState<'major' | 'school'>('major');
   const [isPostDetailOpen, setIsPostDetailOpen] = useState(false);
@@ -2391,6 +2392,8 @@ export default function App() {
             onUpdateProfile={handleUpdateProfile}
             onNavigateChat={() => setActiveTab('chat')}
             onLogout={handleLogout}
+            isSettingsOpen={isProfileSettingsOpen}
+            onCloseSettings={() => setIsProfileSettingsOpen(false)}
           />
         );
       }
@@ -2498,6 +2501,7 @@ export default function App() {
           unreadNotiCount={unreadNotiCount}
           onPressSchoolBadge={handlePressSchoolBadge}
           onPressNotification={() => setIsNotiModalOpen(true)}
+          onPressSettings={() => setIsProfileSettingsOpen(true)}
         />
       )}
 

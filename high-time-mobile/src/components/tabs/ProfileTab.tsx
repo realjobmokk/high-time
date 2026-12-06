@@ -50,6 +50,8 @@ interface ProfileTabProps {
   }) => void;
   onNavigateChat?: () => void;
   onLogout: () => void;
+  isSettingsOpen?: boolean;
+  onCloseSettings?: () => void;
 }
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
@@ -68,9 +70,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onUpdateProfile,
   onNavigateChat,
   onLogout,
+  isSettingsOpen = false,
+  onCloseSettings,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [isPushSettingsOpen, setIsPushSettingsOpen] = useState(false);
   const userSettingsKey = buildUserChatKey(
     currentUser.username,
     currentUser.name,
@@ -92,13 +95,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     });
   };
 
-  const enabledNotiCount = Object.values(notiSettings).filter(Boolean).length;
   const {
     overlayFade: settingsOverlayFade,
     sheetSlideY: settingsSlideY,
     closeWithSlide: closeSettingsWithSlide,
     dragHandlers: settingsDragHandlers,
-  } = useSwipeDownDismiss(isPushSettingsOpen, () => setIsPushSettingsOpen(false));
+  } = useSwipeDownDismiss(isSettingsOpen, () => onCloseSettings?.());
   const [name, setName] = useState(currentUser.name);
   const [nickname, setNickname] = useState(
     currentUser.nickname || `${currentUser.name}학생`
@@ -430,68 +432,9 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </View>
       )}
 
-      {/* 4. 설정 메뉴 (푸시 알림 설정 · 프로필 설정 · 로그아웃 · 앱 정보) */}
-      <View style={styles.sectionBlock}>
-        <Text style={styles.sectionTitle}>설정</Text>
-        <View style={styles.activityListCard}>
-          <TouchableOpacity
-            style={styles.activityRow}
-            onPress={() => setIsPushSettingsOpen(true)}
-            activeOpacity={0.7}
-          >
-            <View style={styles.activityIconWrap}>
-              <Ionicons name="notifications-outline" size={18} color={COLORS.ink} />
-            </View>
-            <Text style={styles.activityRowLabel}>푸시 알림 설정</Text>
-            <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.muted, marginRight: 4 }}>
-              {enabledNotiCount === 0 ? '모두 꺼짐' : `${enabledNotiCount}개 켜짐`}
-            </Text>
-            <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
-          </TouchableOpacity>
-
-          <View style={styles.activityDivider} />
-
-          <TouchableOpacity
-            style={styles.activityRow}
-            onPress={() => setIsEditing((prev) => !prev)}
-            activeOpacity={0.7}
-          >
-            <View style={styles.activityIconWrap}>
-              <Ionicons name="person-outline" size={18} color={COLORS.ink} />
-            </View>
-            <Text style={styles.activityRowLabel}>프로필 및 희망 전공 설정</Text>
-            <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
-          </TouchableOpacity>
-
-          <View style={styles.activityDivider} />
-
-          <View style={styles.activityRow}>
-            <View style={styles.activityIconWrap}>
-              <Ionicons name="information-circle-outline" size={18} color={COLORS.muted} />
-            </View>
-            <Text style={styles.activityRowLabel}>앱 버전</Text>
-            <Text style={{ fontSize: 12.5, fontWeight: '600', color: COLORS.muted }}>v1.0.0</Text>
-          </View>
-
-          <View style={styles.activityDivider} />
-
-          <TouchableOpacity
-            style={styles.activityRow}
-            onPress={onLogout}
-            activeOpacity={0.7}
-          >
-            <View style={styles.activityIconWrap}>
-              <Ionicons name="log-out-outline" size={18} color={COLORS.muted} />
-            </View>
-            <Text style={styles.menuTextMuted}>로그아웃</Text>
-            <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* 푸시 알림 항목별 ON/OFF 설정 바텀시트 모달 */}
+      {/* 상단 톱니바퀴(⚙️) 버튼으로 열리는 설정 바텀시트 모달 (푸시 알림 + 프로필 + 로그아웃) */}
       <PhoneModal
-        visible={isPushSettingsOpen}
+        visible={isSettingsOpen}
         animationType="none"
         transparent
         onRequestClose={closeSettingsWithSlide}
@@ -514,6 +457,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               backgroundColor: COLORS.bg,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
+              maxHeight: '85%',
               paddingBottom: 28,
               transform: [{ translateY: settingsSlideY }],
             }}
@@ -533,96 +477,158 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                   borderBottomColor: COLORS.border,
                 }}
               >
-                <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.ink }}>
-                  푸시 알림 설정
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Ionicons name="settings-outline" size={19} color={COLORS.ink} />
+                  <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.ink }}>설정</Text>
+                </View>
                 <TouchableOpacity onPress={closeSettingsWithSlide}>
                   <Ionicons name="close" size={22} color={COLORS.muted} />
                 </TouchableOpacity>
               </View>
             </View>
 
-            <View style={{ paddingHorizontal: 18, paddingTop: 14, gap: 10 }}>
-              {(
-                [
-                  {
-                    key: 'comment' as const,
-                    title: '댓글 알림',
-                    sub: '내 게시글·입시 질문에 새 댓글이 달릴 때',
-                    icon: 'chatbox-ellipses-outline' as const,
-                  },
-                  {
-                    key: 'like' as const,
-                    title: '좋아요 알림',
-                    sub: '내 게시글에 새로운 공감이 눌릴 때',
-                    icon: 'heart-outline' as const,
-                  },
-                  {
-                    key: 'hot' as const,
-                    title: '인기 게시글 알림',
-                    sub: '내가 올린 글이 인기 게시글에 올랐을 때',
-                    icon: 'flame-outline' as const,
-                  },
-                  {
-                    key: 'chat' as const,
-                    title: '1:1 채팅 알림',
-                    sub: '새로운 1:1 채팅 메시지가 도착했을 때',
-                    icon: 'chatbubble-ellipses-outline' as const,
-                  },
-                  {
-                    key: 'schedule' as const,
-                    title: '일정 다가옴 알림',
-                    sub: '내 캘린더 일정 D-1 · D-Day · 30분 전',
-                    icon: 'calendar-outline' as const,
-                  },
-                ]
-              ).map((item) => (
-                <View
-                  key={item.key}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    backgroundColor: COLORS.surface,
-                    borderRadius: 14,
-                    paddingHorizontal: 14,
-                    paddingVertical: 12,
-                    borderWidth: 1,
-                    borderColor: COLORS.border,
-                    gap: 12,
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 }}>
-                    <View
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: 10,
-                        backgroundColor: COLORS.sageCard,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Ionicons name={item.icon} size={17} color={COLORS.ink} />
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 14, paddingBottom: 16, gap: 18 }}
+            >
+              {/* 1) 푸시 알림 설정 */}
+              <View style={{ gap: 8 }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: COLORS.muted, paddingLeft: 4 }}>
+                  푸시 알림 설정
+                </Text>
+                {(
+                  [
+                    {
+                      key: 'comment' as const,
+                      title: '댓글 알림',
+                      sub: '내 게시글·입시 질문에 새 댓글이 달릴 때',
+                      icon: 'chatbox-ellipses-outline' as const,
+                    },
+                    {
+                      key: 'like' as const,
+                      title: '좋아요 알림',
+                      sub: '내 게시글에 새로운 공감이 눌릴 때',
+                      icon: 'heart-outline' as const,
+                    },
+                    {
+                      key: 'hot' as const,
+                      title: '인기 게시글 알림',
+                      sub: '내가 올린 글이 인기 게시글에 올랐을 때',
+                      icon: 'flame-outline' as const,
+                    },
+                    {
+                      key: 'chat' as const,
+                      title: '1:1 채팅 알림',
+                      sub: '새로운 1:1 채팅 메시지가 도착했을 때',
+                      icon: 'chatbubble-ellipses-outline' as const,
+                    },
+                    {
+                      key: 'schedule' as const,
+                      title: '일정 다가옴 알림',
+                      sub: '내 캘린더 일정 D-1 · D-Day · 30분 전',
+                      icon: 'calendar-outline' as const,
+                    },
+                  ]
+                ).map((item) => (
+                  <View
+                    key={item.key}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      backgroundColor: COLORS.surface,
+                      borderRadius: 14,
+                      paddingHorizontal: 14,
+                      paddingVertical: 11,
+                      borderWidth: 1,
+                      borderColor: COLORS.border,
+                      gap: 12,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 }}>
+                      <View
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: 10,
+                          backgroundColor: COLORS.sageCard,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Ionicons name={item.icon} size={17} color={COLORS.ink} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13.5, fontWeight: '700', color: COLORS.ink }}>
+                          {item.title}
+                        </Text>
+                        <Text style={{ fontSize: 11.5, color: COLORS.muted, marginTop: 2 }}>
+                          {item.sub}
+                        </Text>
+                      </View>
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.ink }}>
-                        {item.title}
-                      </Text>
-                      <Text style={{ fontSize: 11.5, color: COLORS.muted, marginTop: 2 }}>
-                        {item.sub}
-                      </Text>
-                    </View>
+                    <Switch
+                      value={notiSettings[item.key]}
+                      onValueChange={() => handleToggleNotiSetting(item.key)}
+                      trackColor={{ false: '#d4d8d0', true: COLORS.accent }}
+                      thumbColor="#ffffff"
+                    />
                   </View>
-                  <Switch
-                    value={notiSettings[item.key]}
-                    onValueChange={() => handleToggleNotiSetting(item.key)}
-                    trackColor={{ false: '#d4d8d0', true: COLORS.accent }}
-                    thumbColor="#ffffff"
-                  />
+                ))}
+              </View>
+
+              {/* 2) 프로필 및 계정 설정 */}
+              <View style={{ gap: 8 }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: COLORS.muted, paddingLeft: 4 }}>
+                  프로필 및 계정
+                </Text>
+                <View style={styles.activityListCard}>
+                  <TouchableOpacity
+                    style={styles.activityRow}
+                    onPress={() => {
+                      closeSettingsWithSlide();
+                      setIsEditing(true);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.activityIconWrap}>
+                      <Ionicons name="person-outline" size={18} color={COLORS.ink} />
+                    </View>
+                    <Text style={styles.activityRowLabel}>프로필 및 희망 전공 수정</Text>
+                    <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
+                  </TouchableOpacity>
+
+                  <View style={styles.activityDivider} />
+
+                  <View style={styles.activityRow}>
+                    <View style={styles.activityIconWrap}>
+                      <Ionicons name="information-circle-outline" size={18} color={COLORS.muted} />
+                    </View>
+                    <Text style={styles.activityRowLabel}>앱 버전</Text>
+                    <Text style={{ fontSize: 12.5, fontWeight: '600', color: COLORS.muted }}>
+                      v1.0.0
+                    </Text>
+                  </View>
+
+                  <View style={styles.activityDivider} />
+
+                  <TouchableOpacity
+                    style={styles.activityRow}
+                    onPress={() => {
+                      closeSettingsWithSlide();
+                      onLogout();
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.activityIconWrap}>
+                      <Ionicons name="log-out-outline" size={18} color={COLORS.accent} />
+                    </View>
+                    <Text style={[styles.activityRowLabel, { color: COLORS.accent }]}>로그아웃</Text>
+                    <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
+                  </TouchableOpacity>
                 </View>
-              ))}
-            </View>
+              </View>
+            </ScrollView>
           </Animated.View>
         </Animated.View>
       </PhoneModal>

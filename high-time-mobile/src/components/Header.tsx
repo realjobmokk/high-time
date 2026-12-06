@@ -27,8 +27,10 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab = 'home',
   unreadNotiCount,
   onPressNotification,
+  onPressSettings,
 }) => {
   const isHome = activeTab === 'home';
+  const isProfile = activeTab === 'profile';
 
   return (
     <View style={styles.header}>
@@ -49,9 +51,18 @@ export const Header: React.FC<HeaderProps> = ({
         <Text style={styles.title}>{TAB_TITLES[activeTab]}</Text>
       )}
 
-      {/* 우측 알림 아이콘 */}
+      {/* 우측 알림 & 프로필 설정(톱니바퀴) 아이콘 */}
       <View style={styles.headerRight}>
-        {/* 알림 아이콘 (프로필 탭 톱니바퀴·재인증 모달 진입 제거) */}
+        {isProfile && onPressSettings && (
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={onPressSettings}
+            activeOpacity={0.7}
+            accessibilityLabel="설정"
+          >
+            <Ionicons name="settings-outline" size={22} color={COLORS.ink} />
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           style={styles.iconButton}
           onPress={onPressNotification}
