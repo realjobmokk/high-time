@@ -909,7 +909,26 @@ export default function App() {
       isScrappedByUser: myScrapIds.has(post.id),
       isLikedByUser: myLikeIds.has(post.id),
     }));
-    setMajorPosts(dbMajor);
+    // 실제 DB 게시글을 최상단에 유지하고, 전공별 기본 익명 시드 게시글을 하단에 병합
+    const dbIds = new Set(dbMajor.map((p) => p.id));
+    setMajorPosts((prev) => {
+      const prevById = new Map(prev.map((p) => [p.id, p]));
+      const mergedSeeds = INITIAL_MAJOR_POSTS.filter((p) => !dbIds.has(p.id)).map((seed) => {
+        const existing = prevById.get(seed.id);
+        const liked = myLikeIds.has(seed.id);
+        const scrapped = myScrapIds.has(seed.id);
+        return {
+          ...seed,
+          likes: existing ? existing.likes : seed.likes + (liked ? 1 : 0),
+          scraps: existing ? existing.scraps : seed.scraps + (scrapped ? 1 : 0),
+          comments: existing ? existing.comments : seed.comments,
+          commentCount: existing ? existing.commentCount : seed.commentCount,
+          isLikedByUser: liked,
+          isScrappedByUser: scrapped,
+        };
+      });
+      return [...dbMajor, ...mergedSeeds];
+    });
 
     if (!isLoggedIn || !currentUser.name) return;
     // 스토리지에 저장된 이미 확인한 댓글/좋아요/인기글 상태 동기화 (재알림 방지)
@@ -1856,7 +1875,9 @@ export default function App() {
           const counts = loadSeenLikeCounts(myChatKey);
           counts[postId] = nextLikes;
           saveSeenLikeCounts(myChatKey, counts);
-          updateMajorPostInDb(postId, { likes: nextLikes });
+          if (!postId.startsWith('seed-major-')) {
+            updateMajorPostInDb(postId, { likes: nextLikes });
+          }
         }
         return {
           ...post,
@@ -1884,7 +1905,9 @@ export default function App() {
         const nextScraps = Math.max(0, post.scraps + (scrapped ? -1 : 1));
         if (!isPreviewMode) {
           toggleMyScrapIdStorage(myChatKey, postId, nextScrapped);
-          updateMajorPostInDb(postId, { scraps: nextScraps });
+          if (!postId.startsWith('seed-major-')) {
+            updateMajorPostInDb(postId, { scraps: nextScraps });
+          }
         }
         return {
           ...post,
@@ -1912,7 +1935,7 @@ export default function App() {
       prev.map((post) => {
         if (post.id !== postId) return post;
         const updated = [...(post.comments || []), comment];
-        if (!isPreviewMode) {
+        if (!isPreviewMode && !postId.startsWith('seed-major-')) {
           updateMajorPostInDb(postId, { comments: updated, commentCount: updated.length });
         }
         return { ...post, comments: updated, commentCount: updated.length };
@@ -1934,7 +1957,7 @@ export default function App() {
         prev.map((post) => {
           if (post.id !== postId) return post;
           const updated = (post.comments || []).filter((c) => c.id !== commentId);
-          if (!isPreviewMode) {
+          if (!isPreviewMode && !postId.startsWith('seed-major-')) {
             updateMajorPostInDb(postId, { comments: updated, commentCount: updated.length });
           }
           return { ...post, comments: updated, commentCount: updated.length };
