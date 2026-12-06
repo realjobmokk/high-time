@@ -36,6 +36,92 @@ const DEFAULT_SUBJECTS: SubjectGradeItem[] = [
 ];
 
 const STORAGE_KEY = 'hightime_grade_calculator_v1';
+const ADMISSION_STORAGE_KEY = 'hightime_admission_type_v1';
+
+type AdmissionType = 'gyogwa' | 'jonghap' | 'rural' | 'regional' | 'opportunity';
+
+interface AdmissionTrackMeta {
+  key: AdmissionType;
+  label: string;
+  desc: string;
+}
+
+const ADMISSION_TRACKS: AdmissionTrackMeta[] = [
+  {
+    key: 'gyogwa',
+    label: '학생부교과',
+    desc: '내신 정량 평가 중심 · 기준 컷 그대로 적용 (수능 최저 확인 필수)',
+  },
+  {
+    key: 'jonghap',
+    label: '학생부종합',
+    desc: '세특·진로활동 정성 평가 반영 · 교과 대비 약 0.3~0.5등급 완화',
+  },
+  {
+    key: 'rural',
+    label: '농어촌',
+    desc: '정원외 농어촌 특별전형(6년/12년) · 일반 대비 약 0.5~0.8등급 완화',
+  },
+  {
+    key: 'regional',
+    label: '지역인재',
+    desc: '비수도권 고교 출신 지역인재 전형 · 지방 거점·사립대 약 0.4~0.6등급 완화',
+  },
+  {
+    key: 'opportunity',
+    label: '기회균형',
+    desc: '기회균형·고른기회·사회배려 전형 · 일반 대비 약 0.4~0.8등급 완화',
+  },
+];
+
+/** 비수도권 지역인재 전형 해당 대학 목록 */
+const NON_CAPITAL_UNIS = new Set([
+  'KAIST',
+  '포스텍',
+  '부산대',
+  '경북대',
+  '충남대',
+  '전남대',
+  '충북대',
+  '강원대',
+  '동아대',
+  '한남대',
+  '호서대',
+  '백석대',
+  '영남대',
+  '부산교대',
+  '대구교대',
+  '한국교원대',
+]);
+
+/** 지역인재 선택 시 계열별 비수도권 대학이 부족할 때 보강할 지방 거점·사립대 풀 */
+const REGIONAL_FALLBACK_UNIS: UniversityCutItem[] = [
+  { name: '부산대', dept: '관련 전공', cut: 2.55 },
+  { name: '경북대', dept: '관련 전공', cut: 2.6 },
+  { name: '충남대', dept: '관련 전공', cut: 3.15 },
+  { name: '전남대', dept: '관련 전공', cut: 3.25 },
+  { name: '충북대', dept: '관련 전공', cut: 3.65 },
+  { name: '강원대', dept: '관련 전공', cut: 4.15 },
+  { name: '동아대', dept: '관련 전공', cut: 4.8 },
+  { name: '영남대', dept: '관련 전공', cut: 4.85 },
+  { name: '한남대', dept: '관련 전공', cut: 5.2 },
+  { name: '호서대', dept: '관련 전공', cut: 5.65 },
+];
+
+/** 전형별 컷라인 보정치 산출 (등급 숫자가 커질수록 합격선이 완만함) */
+function getAdjustedCut(baseCut: number, admissionType: AdmissionType): number {
+  let delta = 0;
+  if (admissionType === 'jonghap') {
+    delta = baseCut <= 1.5 ? 0.25 : baseCut <= 2.5 ? 0.4 : 0.5;
+  } else if (admissionType === 'rural') {
+    delta = baseCut <= 1.5 ? 0.45 : baseCut <= 2.5 ? 0.65 : 0.85;
+  } else if (admissionType === 'regional') {
+    delta = baseCut <= 1.5 ? 0.35 : baseCut <= 2.5 ? 0.5 : 0.65;
+  } else if (admissionType === 'opportunity') {
+    delta = baseCut <= 1.5 ? 0.4 : baseCut <= 2.5 ? 0.6 : 0.8;
+  }
+  return Math.min(8.5, Number((baseCut + delta).toFixed(2)));
+}
 
 interface TimerPreset {
   id: string;
@@ -355,9 +441,28 @@ interface UniversityMatchResult {
   safe: UniversityCutItem[];
 }
 
-/** 내 관심 진로 DB에서 내신 평균 등급과 대학별 컷라인을 직접 비교해 소신/적정/안정 대학 산출 */
-function getMatchedUniversities(avg: number, trackKey: MajorTrackKey): UniversityMatchResult {
-  const pool = MAJOR_UNIVERSITY_DB[trackKey] || MAJOR_UNIVERSITY_DB.general;
+/** 내 관심 진로 + 선택 전형(교과·종합·농어촌·지역인재·기회균형)을 반영해 소신/적정/안정 대학 산출 */
+function getMatchedUniversities(
+  avg: number,
+  trackKey: MajorTrackKey,
+  admissionType: AdmissionType
+): UniversityMatchResult {
+  const rawPool = MAJOR_UNIVERSITY_DB[trackKey] || MAJOR_UNIVERSITY_DB.general;
+
+  // 지역인재 전형은 비수도권 대학만 대상 (부족할 경우 거점·지방대 풀로 보강)
+  let basePool = rawPool;
+  if (admissionType === 'regional') {
+    const nonCapital = rawPool.filter((u) => NON_CAPITAL_UNIS.has(u.name));
+    const existingNames = new Set(nonCapital.map((u) => u.name));
+    const extras = REGIONAL_FALLBACK_UNIS.filter((u) => !existingNames.has(u.name));
+    basePool = [...nonCapital, ...extras];
+  }
+
+  // 전형별 보정 컷라인 적용
+  const pool = basePool.map((u) => ({
+    ...u,
+    cut: getAdjustedCut(u.cut, admissionType),
+  }));
 
   const reach = pool
     .filter((u) => {
@@ -401,6 +506,28 @@ interface StudyToolsPanelProps {
 export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({ targetMajor }) => {
   const majorTrack = useMemo(() => resolveMajorTrack(targetMajor), [targetMajor]);
   const [toolTab, setToolTab] = useState<'grade' | 'timer'>('grade');
+  const [admissionType, setAdmissionType] = useState<AdmissionType>(() => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem(ADMISSION_STORAGE_KEY) as AdmissionType | null;
+        if (saved && ADMISSION_TRACKS.some((t) => t.key === saved)) return saved;
+      }
+    } catch {}
+    return 'gyogwa';
+  });
+
+  useEffect(() => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(ADMISSION_STORAGE_KEY, admissionType);
+      }
+    } catch {}
+  }, [admissionType]);
+
+  const activeAdmission = useMemo(
+    () => ADMISSION_TRACKS.find((t) => t.key === admissionType) || ADMISSION_TRACKS[0],
+    [admissionType]
+  );
 
   // ===== 1. 내신 등급 계산기 상태 =====
   const [subjects, setSubjects] = useState<SubjectGradeItem[]>(() => {
@@ -450,10 +577,13 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({ targetMajor })
     return {
       totalAvg: totalCredits > 0 ? totalNum.toFixed(2) : '-',
       coreAvg: coreCredits > 0 ? coreNum.toFixed(2) : '-',
-      matched: totalCredits > 0 ? getMatchedUniversities(basisAvg, majorTrack.key) : null,
+      matched:
+        totalCredits > 0
+          ? getMatchedUniversities(basisAvg, majorTrack.key, admissionType)
+          : null,
       totalCredits,
     };
-  }, [subjects, majorTrack.key]);
+  }, [subjects, majorTrack.key, admissionType]);
 
   const updateSubject = (id: string, patch: Partial<SubjectGradeItem>) => {
     setSubjects((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
@@ -614,6 +744,36 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({ targetMajor })
                 </View>
               </View>
 
+              {/* 수시 전형 선택 칩 (학생부교과 / 학생부종합 / 농어촌 / 지역인재 / 기회균형) */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.admissionTabRow}
+              >
+                {ADMISSION_TRACKS.map((track) => {
+                  const active = admissionType === track.key;
+                  return (
+                    <TouchableOpacity
+                      key={track.key}
+                      style={[styles.admissionChip, active && styles.admissionChipActive]}
+                      onPress={() => setAdmissionType(track.key)}
+                      activeOpacity={0.78}
+                    >
+                      <Text
+                        style={[
+                          styles.admissionChipText,
+                          active && styles.admissionChipTextActive,
+                        ]}
+                      >
+                        {track.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              <Text style={styles.admissionHint}>{activeAdmission.desc}</Text>
+
               <View style={{ gap: 10 }}>
                 {gradeStats.matched.safe.length > 0 && (
                   <View style={{ gap: 6 }}>
@@ -686,7 +846,7 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({ targetMajor })
               </View>
 
               <Text style={styles.guideDisclaimer}>
-                * 일반고 수시 교과·학종 70% 컷 참고치이며, 학과·전형·수능 최저에 따라 달라질 수 있습니다.
+                * {activeAdmission.label} 기준 예상 참고치이며, 실제 모집요강·수능 최저·세특 경쟁력·대학별 환산식에 따라 달라질 수 있습니다.
               </Text>
             </View>
           )}
@@ -994,6 +1154,41 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '700',
     color: COLORS.ink,
+  },
+  admissionTabRow: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingVertical: 2,
+  },
+  admissionChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 99,
+    backgroundColor: COLORS.sageCard,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  admissionChipActive: {
+    backgroundColor: COLORS.ink,
+    borderColor: COLORS.ink,
+  },
+  admissionChipText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  admissionChipTextActive: {
+    color: '#ffffff',
+  },
+  admissionHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.muted,
+    backgroundColor: COLORS.sageCard,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    lineHeight: 16,
   },
   guideRows: {
     gap: 8,
