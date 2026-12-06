@@ -40,10 +40,7 @@ import {
   findLoginIdByNameAndSchool,
   resetPasswordByLoginIdAndName,
 } from '../services/supabaseService';
-import {
-  isPortOneConfigured,
-  requestPortOneIdentityVerification,
-} from '../services/portoneService';
+import { requestPortOneIdentityVerification } from '../services/portoneService';
 
 interface LoginScreenProps {
   initialUser: CurrentUser;
@@ -514,27 +511,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     setCertHolderBirth(verifiedBirth);
     setCertFileName(`2026학년도_재학증명서_${verifiedName}.pdf`);
     setStep(3);
-  };
-
-  // 회원가입 2단계: PASS 본인인증 확인 (수동/폴백)
-  const handlePassVerify = () => {
-    if (!passName.trim() || !passBirth.trim() || !passPhone.trim()) {
-      Alert.alert('PASS 본인인증', '이름(실명), 생년월일 6자리, 휴대폰 번호를 모두 입력해주세요.');
-      return;
-    }
-    if (passBirth.trim().length !== 6) {
-      Alert.alert('생년월일 확인', '생년월일 6자리(YYMMDD)를 정확히 입력해주세요.');
-      return;
-    }
-
-    setIsPassVerifying(true);
-    setTimeout(() => {
-      setIsPassVerifying(false);
-      setCertHolderName(passName.trim());
-      setCertHolderBirth(passBirth.trim());
-      setCertFileName(`2026학년도_재학증명서_${passName.trim()}.pdf`);
-      setStep(3);
-    }, 500);
   };
 
   // 회원가입 3단계: 나이스 전국 고등학교 검색

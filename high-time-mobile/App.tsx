@@ -59,7 +59,6 @@ import { COLORS } from './src/theme/colors';
 import { HomeTab } from './src/components/tabs/HomeTab';
 import { MajorBoardTab } from './src/components/tabs/MajorBoardTab';
 import { SchoolBoardTab } from './src/components/tabs/SchoolBoardTab';
-import { CounselingTab } from './src/components/tabs/CounselingTab';
 import { StudyToolsPanel } from './src/components/StudyToolsPanel';
 import { DirectChatTab } from './src/components/tabs/DirectChatTab';
 import { ProfileTab } from './src/components/tabs/ProfileTab';
@@ -446,7 +445,7 @@ export default function App() {
   // 네이티브(iOS/Android) 로그인 시 OS 시스템 푸시 알림 권한 요청
   React.useEffect(() => {
     if (isPreviewMode || !isLoggedIn || Platform.OS === 'web') return;
-    requestPushPermission().catch(() => {});
+    requestPushPermission().catch(() => { });
   }, [isPreviewMode, isLoggedIn]);
 
   // OS 자체 푸시 알림(iOS/Android 네이티브 알림바 & 브라우저 시스템 알림) 즉시 발송 (React 19 배치 누락 방지)
@@ -755,8 +754,8 @@ export default function App() {
       res.alreadyReported
         ? '이미 신고하신 게시글입니다.'
         : hideForMe
-        ? '신고가 접수되었으며, 해당 게시글을 내 화면에서 숨겼습니다.'
-        : '신고가 정상적으로 접수되었습니다. 검토 후 조치하겠습니다.'
+          ? '신고가 접수되었으며, 해당 게시글을 내 화면에서 숨겼습니다.'
+          : '신고가 정상적으로 접수되었습니다. 검토 후 조치하겠습니다.'
     );
   };
   // 이미 벨 알림으로 등록한 채팅 메시지 / 댓글 ID 기록 (중복 알림 방지 + 영구 저장)
@@ -1319,48 +1318,9 @@ export default function App() {
       () => syncMajorRef.current(),
       () => refreshSchoolPosts()
     );
-    const poll = setInterval(async () => {
+    const poll = setInterval(() => {
       syncMajorRef.current();
       refreshSchoolPosts();
-      const dbQuestions = await fetchDirectQuestionsFromDb();
-      if (dbQuestions) {
-        setDirectQuestions(dbQuestions);
-        // 내가 올린 입시 질문에 새 댓글이 달렸을 때 푸시 알림 발송
-        const myPostIds = loadMyPostIds(myChatKey);
-        const incomingQNotis: NotificationItem[] = [];
-        let addedQSeen = false;
-        for (const q of dbQuestions) {
-          if (!myPostIds.has(q.id) || !q.answer) continue;
-          let parsedComments: any[] = [];
-          try {
-            const p = JSON.parse(q.answer);
-            if (Array.isArray(p)) parsedComments = p;
-          } catch { }
-          for (const c of parsedComments) {
-            if (!c?.id || seenCommentNotiIdsRef.current.has(c.id)) continue;
-            const isSelf =
-              c.author === currentUser.name ||
-              (Boolean(currentUser.nickname) && c.author === currentUser.nickname);
-            if (isSelf) {
-              seenCommentNotiIdsRef.current.add(c.id);
-              addedQSeen = true;
-              continue;
-            }
-            seenCommentNotiIdsRef.current.add(c.id);
-            addedQSeen = true;
-            incomingQNotis.push({
-              id: `q-comment-noti-${c.id}`,
-              type: 'comment',
-              title: '내 입시 질문에 새 답변이 달렸어요',
-              message: `${c.isAnonymous ? '익명' : c.author}: ${c.content}`,
-              time: c.createdAt || '방금 전',
-              isRead: false,
-            });
-          }
-        }
-        if (addedQSeen) saveSeenCommentIds(myChatKey, seenCommentNotiIdsRef.current);
-        if (incomingQNotis.length > 0) dispatchPushNotifications(incomingQNotis);
-      }
     }, 30000);
     return () => {
       unsubscribePosts();
@@ -1785,7 +1745,7 @@ export default function App() {
           }
         } catch { }
         // 네트워크 지연으로 로그아웃이 멈추지 않도록 백그라운드 로그아웃 처리
-        signOutSupabaseAuth().catch(() => {});
+        signOutSupabaseAuth().catch(() => { });
         // iOS 확인 모달이 완전히 닫힌 뒤 로그인 화면으로 전환 (UIKit 모달 멈춤 방지)
         const finishLogout = () => {
           setGooglePendingUser(null);
@@ -2439,37 +2399,58 @@ export default function App() {
   };
 
   // =========================================================
-  //  5. 현재 활성 탭에 따른 본문 화면 렌더링 (Lazy Keep-Alive로 탭 전환 끊김 제거)
+  //  5. 파생 목록 메모이제이션 (렌더링 중 반복 정렬 · localStorage JSON.parse 제거)
   // =========================================================
+  const visibleMajorPosts = React.useMemo(
+    () => majorPosts.filter((p) => !hiddenPostIds.has(p.id)),
+    [majorPosts, hiddenPostIds]
+  );
+
+  const visibleSchoolPosts = React.useMemo(
+    () => schoolPosts.filter((p) => !hiddenPostIds.has(p.id)),
+    [schoolPosts, hiddenPostIds]
+  );
+
+  const hotMajorPosts = React.useMemo(
+    () => [...visibleMajorPosts].sort((a, b) => b.likes - a.likes),
+    [visibleMajorPosts]
+  );
+
+  const myMajorPostsList = React.useMemo(() => {
+    if (!mountedTabs.profile) return [];
+    return majorPosts.filter(
+      (p) =>
+        Boolean(p.isMine) ||
+        (p.author.school === currentSchool.name &&
+          (p.author.nickname === currentUser.name ||
+            (Boolean(currentUser.nickname) &&
+              p.author.nickname === currentUser.nickname)))
+    );
+  }, [mountedTabs.profile, majorPosts, currentSchool.name, currentUser.name, currentUser.nickname]);
+
+  const mySchoolPostsList = React.useMemo(() => {
+    if (!mountedTabs.profile) return [];
+    return schoolPosts.filter(
+      (p) =>
+        Boolean(p.isMine) ||
+        p.author === currentUser.name ||
+        (Boolean(currentUser.nickname) && p.author === currentUser.nickname)
+    );
+  }, [mountedTabs.profile, schoolPosts, currentUser.name, currentUser.nickname]);
+
+  const scrappedMajorPostsList = React.useMemo(
+    () => (mountedTabs.profile ? majorPosts.filter((p) => Boolean(p.isScrappedByUser)) : []),
+    [mountedTabs.profile, majorPosts]
+  );
+
+  const myDirectQuestionsList = React.useMemo(() => {
+    if (!mountedTabs.profile || directQuestions.length === 0) return [];
+    const myIds = loadMyPostIds(myChatKey);
+    return directQuestions.filter((q) => myIds.has(q.id));
+  }, [mountedTabs.profile, directQuestions, myChatKey]);
+
+  // 현재 활성 탭에 따른 본문 화면 렌더링 (Lazy Keep-Alive로 탭 전환 끊김 제거)
   const renderTabContent = () => {
-    const myMajorPostsList = mountedTabs.profile
-      ? majorPosts.filter(
-          (p) =>
-            Boolean(p.isMine) ||
-            (p.author.school === currentSchool.name &&
-              (p.author.nickname === currentUser.name ||
-                (Boolean(currentUser.nickname) &&
-                  p.author.nickname === currentUser.nickname)))
-        )
-      : [];
-    const mySchoolPostsList = mountedTabs.profile
-      ? schoolPosts.filter(
-          (p) =>
-            Boolean(p.isMine) ||
-            p.author === currentUser.name ||
-            (Boolean(currentUser.nickname) && p.author === currentUser.nickname)
-        )
-      : [];
-    const scrappedMajorPostsList = mountedTabs.profile
-      ? majorPosts.filter((p) => Boolean(p.isScrappedByUser))
-      : [];
-    const myDirectQuestionsList = mountedTabs.profile
-      ? directQuestions.filter((q) => loadMyPostIds(myChatKey).has(q.id))
-      : [];
-
-    const visibleMajorPosts = majorPosts.filter((p) => !hiddenPostIds.has(p.id));
-    const visibleSchoolPosts = schoolPosts.filter((p) => !hiddenPostIds.has(p.id));
-
     return (
       <View style={{ flex: 1 }}>
         {mountedTabs.home && (
@@ -2478,7 +2459,7 @@ export default function App() {
               isPreviewMode={isPreviewMode}
               currentUser={currentUser}
               currentSchool={currentSchool}
-              hotPosts={[...visibleMajorPosts].sort((a, b) => b.likes - a.likes)}
+              hotPosts={hotMajorPosts}
               customTimetable={customTimetable}
               onAddOrUpdateTimetableBlock={handleAddOrUpdateTimetableBlock}
               onDeleteTimetableBlock={handleDeleteTimetableBlock}
