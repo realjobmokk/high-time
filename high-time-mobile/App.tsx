@@ -106,7 +106,10 @@ import {
   fetchUserByLoginId,
 } from './src/services/supabaseService';
 import { searchNeisHighSchools } from './src/services/neisService';
-import { sendBrowserPushNotification } from './src/services/pushNotificationService';
+import {
+  sendBrowserPushNotification,
+  requestPushPermission,
+} from './src/services/pushNotificationService';
 
 export default function App() {
   // 랜딩페이지 임베드(?preview=1) 시 로그인 화면 없이 바로 체험 모드로 진입
@@ -348,11 +351,14 @@ export default function App() {
     isPreviewMode ? PREVIEW_NOTIFICATIONS : INITIAL_NOTIFICATIONS
   );
   const notificationsLoadedKeyRef = React.useRef<string>('');
-  const [pushToast, setPushToast] = useState<NotificationItem | null>(null);
-  const pushToastY = React.useRef(new Animated.Value(-110)).current;
-  const pushToastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 인앱 상단 푸시 배너 + OS/브라우저 시스템 푸시 알림 통합 발송
+  // 네이티브(iOS/Android) 로그인 시 OS 시스템 푸시 알림 권한 요청
+  React.useEffect(() => {
+    if (isPreviewMode || !isLoggedIn || Platform.OS === 'web') return;
+    requestPushPermission().catch(() => {});
+  }, [isPreviewMode, isLoggedIn]);
+
+  // OS 자체 푸시 알림(iOS/Android 네이티브 알림바 & 브라우저 시스템 알림)만 발송 (인앱 배너 없음)
   const dispatchPushNotifications = React.useCallback(
     (incoming: NotificationItem[]) => {
       if (isPreviewMode || incoming.length === 0) return;
@@ -366,31 +372,14 @@ export default function App() {
         return [...fresh.reverse(), ...prev];
       });
 
-      // 상태 업데이트 이후 신규 알림에 대해서만 시스템 푸시 및 상단 배너 표시
       setTimeout(() => {
         if (newlyAdded.length === 0) return;
-        const latest = newlyAdded[newlyAdded.length - 1];
-        sendBrowserPushNotification(latest.title, latest.message, latest.id);
-
-        setPushToast(latest);
-        pushToastY.setValue(-110);
-        Animated.spring(pushToastY, {
-          toValue: 0,
-          bounciness: 6,
-          useNativeDriver: Platform.OS !== 'web',
-        }).start();
-
-        if (pushToastTimerRef.current) clearTimeout(pushToastTimerRef.current);
-        pushToastTimerRef.current = setTimeout(() => {
-          Animated.timing(pushToastY, {
-            toValue: -110,
-            duration: 220,
-            useNativeDriver: Platform.OS !== 'web',
-          }).start(() => setPushToast(null));
-        }, 4200);
+        for (const item of newlyAdded) {
+          sendBrowserPushNotification(item.title, item.message, item.id);
+        }
       }, 0);
     },
-    [isPreviewMode, pushToastY]
+    [isPreviewMode]
   );
 
   // 로그인한 사용자별 알림 내역 로컬 저장소 복원 (새로고침 시에도 읽음/알림 유지)
@@ -2465,86 +2454,6 @@ export default function App() {
   return renderWithWebPhoneFrame(
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="dark-content" />
-
-      {/* 인앱 상단 푸시 알림 토스트 배너 (일정 다가옴 · 댓글 · 인기글 · 채팅) */}
-      {pushToast && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            top: 10,
-            left: 14,
-            right: 14,
-            zIndex: 9999,
-            transform: [{ translateY: pushToastY }],
-          }}
-        >
-          <TouchableOpacity
-            activeOpacity={0.92}
-            onPress={() => {
-              const target = pushToast;
-              setPushToast(null);
-              if (target.type === 'chat' && target.roomId) {
-                setActiveChatRoomId(target.roomId);
-                setActiveTab('chat');
-              } else if (target.postId && target.boardType === 'school') {
-                setBoardSubTab('school');
-                setActiveTab('board');
-              } else if (target.postId) {
-                const found = majorPosts.find((p) => p.id === target.postId);
-                if (found) {
-                  setSelectedPost(found);
-                  setIsPostDetailOpen(true);
-                }
-              } else {
-                setIsNotiModalOpen(true);
-              }
-            }}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 11,
-              backgroundColor: COLORS.ink,
-              borderRadius: 16,
-              paddingHorizontal: 14,
-              paddingVertical: 12,
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 8 },
-              shadowOpacity: 0.25,
-              shadowRadius: 16,
-              elevation: 10,
-            }}
-          >
-            <View
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 10,
-                backgroundColor: COLORS.accent,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text style={{ fontSize: 15, color: '#ffffff', fontWeight: '800' }}>
-                {pushToast.type === 'hot' ? '🔥' : pushToast.type === 'notice' ? '📅' : '💬'}
-              </Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}
-                numberOfLines={1}
-              >
-                {pushToast.title}
-              </Text>
-              <Text
-                style={{ fontSize: 12, color: '#d4d8d0', marginTop: 2 }}
-                numberOfLines={1}
-              >
-                {pushToast.message}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </Animated.View>
-      )}
 
       {/* 상단 고정 헤더 (1:1 채팅방 전체화면 진입 시 숨김) */}
       {!(activeTab === 'chat' && isChatRoomFullOpen) && (
