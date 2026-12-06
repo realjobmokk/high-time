@@ -1,4 +1,4 @@
-// 알림 센터 모달 컴포넌트 (카테고리 탭 분리 + 새 알림/읽은 알림 구분)
+// 알림 센터 모달 컴포넌트 (날짜 기준 그룹화: 오늘 / 어제 / 이번 주 / 이전 알림)
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
@@ -28,26 +28,65 @@ interface NotificationModalProps {
   onSelectNotification: (item: NotificationItem) => void;
 }
 
-type NotiFilterTab = 'all' | 'activity' | 'chat' | 'schedule';
+type DateGroupKey = 'today' | 'yesterday' | 'thisWeek' | 'earlier';
 
-const FILTER_TABS: { id: NotiFilterTab; label: string }[] = [
-  { id: 'all', label: '전체' },
-  { id: 'activity', label: '활동' },
-  { id: 'chat', label: '채팅' },
-  { id: 'schedule', label: '일정·공지' },
+const DATE_GROUP_ORDER: { key: DateGroupKey; label: string }[] = [
+  { key: 'today', label: '오늘' },
+  { key: 'yesterday', label: '어제' },
+  { key: 'thisWeek', label: '이번 주' },
+  { key: 'earlier', label: '이전 알림' },
 ];
 
-function matchNotiCategory(item: NotificationItem, tab: NotiFilterTab): boolean {
-  if (tab === 'all') return true;
-  if (tab === 'chat') return item.type === 'chat';
-  if (tab === 'schedule') return item.type === 'notice';
-  // activity: 댓글, 좋아요, 인기글, 질문
-  return (
-    item.type === 'comment' ||
-    item.type === 'like' ||
-    item.type === 'hot' ||
-    item.type === 'question'
-  );
+/** 알림의 시간 표기(방금 전, N분 전, 어제, N일 전, MM/DD 등)를 날짜 그룹으로 분류 */
+function getNotificationDateGroup(item: NotificationItem): DateGroupKey {
+  const raw = String(item.time || '').trim();
+
+  // 1) 오늘 표기
+  if (
+    !raw ||
+    raw === '방금 전' ||
+    raw === '오늘' ||
+    raw.includes('초 전') ||
+    raw.includes('분 전') ||
+    raw.includes('시간 전') ||
+    raw.startsWith('오전') ||
+    raw.startsWith('오후') ||
+    /^\d{1,2}:\d{2}$/.test(raw)
+  ) {
+    return 'today';
+  }
+
+  // 2) 어제 표기
+  if (raw === '어제' || raw === '1일 전') {
+    return 'yesterday';
+  }
+
+  // 3) N일 전 표기
+  const daysAgoMatch = raw.match(/^(\d+)일\s*전$/);
+  if (daysAgoMatch) {
+    const days = Number(daysAgoMatch[1]);
+    if (days <= 1) return 'yesterday';
+    if (days <= 6) return 'thisWeek';
+    return 'earlier';
+  }
+
+  // 4) MM/DD 또는 YYYY.MM.DD 날짜 표기
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const mdMatch = raw.match(/^(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})$/);
+  if (mdMatch) {
+    const year = mdMatch[1] ? Number(mdMatch[1]) : now.getFullYear();
+    const month = Number(mdMatch[2]) - 1;
+    const day = Number(mdMatch[3]);
+    const itemDayMs = new Date(year, month, day).getTime();
+    const diffDays = Math.floor((startOfToday - itemDayMs) / (24 * 60 * 60 * 1000));
+    if (diffDays <= 0) return 'today';
+    if (diffDays === 1) return 'yesterday';
+    if (diffDays <= 6) return 'thisWeek';
+    return 'earlier';
+  }
+
+  return 'earlier';
 }
 
 export const NotificationModal: React.FC<NotificationModalProps> = ({
@@ -57,8 +96,6 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
   onMarkAllAsRead,
   onSelectNotification,
 }) => {
-  const [activeFilter, setActiveFilter] = useState<NotiFilterTab>('all');
-
   const getIcon = (item: NotificationItem) => {
     switch (item.type) {
       case 'chat':
@@ -100,31 +137,23 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
     setPushPerm(next);
   };
 
-  // 탭별 읽지 않은 알림 개수 집계
-  const unreadCounts = useMemo(() => {
-    const counts: Record<NotiFilterTab, number> = {
-      all: 0,
-      activity: 0,
-      chat: 0,
-      schedule: 0,
+  // 날짜별 그룹화 (오늘 / 어제 / 이번 주 / 이전 알림)
+  const groupedSections = useMemo(() => {
+    const buckets: Record<DateGroupKey, NotificationItem[]> = {
+      today: [],
+      yesterday: [],
+      thisWeek: [],
+      earlier: [],
     };
-    for (const n of notifications) {
-      if (n.isRead) continue;
-      counts.all += 1;
-      if (matchNotiCategory(n, 'activity')) counts.activity += 1;
-      else if (matchNotiCategory(n, 'chat')) counts.chat += 1;
-      else if (matchNotiCategory(n, 'schedule')) counts.schedule += 1;
+    for (const item of notifications) {
+      const key = getNotificationDateGroup(item);
+      buckets[key].push(item);
     }
-    return counts;
+    return DATE_GROUP_ORDER.filter((g) => buckets[g.key].length > 0).map((g) => ({
+      ...g,
+      items: buckets[g.key],
+    }));
   }, [notifications]);
-
-  // 현재 선택된 카테고리의 알림을 새 알림 / 읽은 알림으로 분리
-  const filteredList = useMemo(
-    () => notifications.filter((n) => matchNotiCategory(n, activeFilter)),
-    [notifications, activeFilter]
-  );
-  const unreadItems = useMemo(() => filteredList.filter((n) => !n.isRead), [filteredList]);
-  const readItems = useMemo(() => filteredList.filter((n) => n.isRead), [filteredList]);
 
   const renderNotiCard = (item: NotificationItem) => {
     const iconInfo = getIcon(item);
@@ -154,15 +183,6 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
     );
   };
 
-  const emptyLabel =
-    activeFilter === 'activity'
-      ? '아직 댓글·좋아요·인기글 알림이 없습니다.'
-      : activeFilter === 'chat'
-        ? '아직 1:1 채팅 알림이 없습니다.'
-        : activeFilter === 'schedule'
-          ? '아직 일정·공지 알림이 없습니다.'
-          : '도착한 알림이 없습니다.';
-
   return (
     <PhoneModal visible={visible} animationType="none" transparent onRequestClose={closeWithSlide}>
       <Animated.View style={[styles.overlay, { opacity: overlayFade }]}>
@@ -191,38 +211,6 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
             </View>
           </View>
 
-          {/* 카테고리 분류 탭 (전체 | 활동 | 채팅 | 일정·공지) */}
-          <View style={styles.filterBar}>
-            {FILTER_TABS.map((tab) => {
-              const isActive = activeFilter === tab.id;
-              const badge = unreadCounts[tab.id];
-              return (
-                <TouchableOpacity
-                  key={tab.id}
-                  style={[styles.filterTab, isActive && styles.filterTabActive]}
-                  onPress={() => setActiveFilter(tab.id)}
-                  activeOpacity={0.78}
-                >
-                  <Text style={[styles.filterTabText, isActive && styles.filterTabTextActive]}>
-                    {tab.label}
-                  </Text>
-                  {badge > 0 && (
-                    <View style={[styles.filterBadge, isActive && styles.filterBadgeActive]}>
-                      <Text
-                        style={[
-                          styles.filterBadgeText,
-                          isActive && styles.filterBadgeTextActive,
-                        ]}
-                      >
-                        {badge > 99 ? '99+' : badge}
-                      </Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
           {/* 브라우저/OS 푸시 알림 권한 요청 배너 (미허용 시 표시) */}
           {pushPerm === 'default' && (
             <View style={styles.pushBanner}>
@@ -242,28 +230,24 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
             </View>
           )}
 
-          {/* 알림 목록 (새 알림 / 읽은 알림 섹션 분리) */}
+          {/* 날짜 기준 알림 목록 (오늘 / 어제 / 이번 주 / 이전 알림) */}
           <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
-            {filteredList.length === 0 ? (
+            {groupedSections.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Ionicons name="notifications-off-outline" size={38} color="#cbd5e1" />
-                <Text style={styles.emptyText}>{emptyLabel}</Text>
+                <Text style={styles.emptyText}>도착한 알림이 없습니다.</Text>
               </View>
             ) : (
-              <View style={{ paddingBottom: 16 }}>
-                {unreadItems.length > 0 && (
-                  <View style={styles.sectionBlock}>
-                    <Text style={styles.sectionHeader}>새 알림 ({unreadItems.length})</Text>
-                    {unreadItems.map(renderNotiCard)}
+              <View style={{ paddingBottom: 18 }}>
+                {groupedSections.map((section) => (
+                  <View key={section.key} style={styles.sectionBlock}>
+                    <View style={styles.sectionHeaderRow}>
+                      <Text style={styles.sectionHeader}>{section.label}</Text>
+                      <Text style={styles.sectionCount}>{section.items.length}</Text>
+                    </View>
+                    {section.items.map(renderNotiCard)}
                   </View>
-                )}
-
-                {readItems.length > 0 && (
-                  <View style={styles.sectionBlock}>
-                    <Text style={styles.sectionHeader}>읽은 알림</Text>
-                    {readItems.map(renderNotiCard)}
-                  </View>
-                )}
+                ))}
               </View>
             )}
           </ScrollView>
@@ -327,56 +311,6 @@ const styles = StyleSheet.create({
   closeBtn: {
     padding: 2,
   },
-  filterBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    backgroundColor: COLORS.bg,
-  },
-  filterTab: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 99,
-    backgroundColor: COLORS.sageCard,
-  },
-  filterTabActive: {
-    backgroundColor: COLORS.ink,
-  },
-  filterTabText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: COLORS.muted,
-  },
-  filterTabTextActive: {
-    color: '#ffffff',
-  },
-  filterBadge: {
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: COLORS.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  filterBadgeActive: {
-    backgroundColor: COLORS.accent,
-  },
-  filterBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  filterBadgeTextActive: {
-    color: '#ffffff',
-  },
   pushBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -396,18 +330,28 @@ const styles = StyleSheet.create({
   },
   list: {
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 12,
   },
   sectionBlock: {
-    marginBottom: 12,
+    marginBottom: 16,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+    paddingHorizontal: 4,
   },
   sectionHeader: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.ink,
+    letterSpacing: -0.2,
+  },
+  sectionCount: {
     fontSize: 11.5,
     fontWeight: '700',
     color: COLORS.muted,
-    marginBottom: 6,
-    marginTop: 4,
-    paddingHorizontal: 4,
   },
   emptyContainer: {
     alignItems: 'center',
@@ -424,7 +368,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 11,
     paddingVertical: 13,
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     borderRadius: 12,
     marginBottom: 6,
     backgroundColor: COLORS.surface,
