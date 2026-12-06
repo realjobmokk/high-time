@@ -1607,23 +1607,6 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
                 })()}
               </>
             )}
-
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-              <TouchableOpacity style={styles.sheetSubBtn} onPress={handleOpenAdiga}>
-                <Text style={styles.sheetSubBtnText}>어디가 입결 ↗</Text>
-              </TouchableOpacity>
-              {onNavigateMajorBoard && (
-                <TouchableOpacity
-                  style={styles.sheetPrimaryBtn}
-                  onPress={() => {
-                    setShowUniModal(false);
-                    onNavigateMajorBoard();
-                  }}
-                >
-                  <Text style={styles.sheetPrimaryText}>전공게시판 질문</Text>
-                </TouchableOpacity>
-              )}
-            </View>
           </Pressable>
         </Pressable>
       </Modal>
