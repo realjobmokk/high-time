@@ -705,9 +705,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          authMode === 'login' && styles.scrollContentCentered,
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* 상단 브랜드 로고 영역 (공식 학사모 + HT 앱 아이콘) */}
-        <View style={styles.brandSection}>
+        <View style={[styles.brandSection, authMode === 'login' && { marginBottom: 32 }]}>
           <Image
             source={require('../../assets/icon.png')}
             style={{ width: 64, height: 64, borderRadius: 16, marginBottom: 10 }}
@@ -724,19 +730,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </Text>
         </View>
 
-        {/* 메인 카드 (오류 시 좌우로 흔들림) */}
-        <Animated.View style={[styles.card, { transform: [{ translateX: shakeAnim }] }]}>
+        {/* 메인 영역 (로그인 시 카드 도형 없이 배경 위에 깔끔하게 배치, 회원가입 시 카드 유지) */}
+        <Animated.View
+          style={[
+            authMode === 'login' ? styles.loginBareContainer : styles.card,
+            { transform: [{ translateX: shakeAnim }] },
+          ]}
+        >
           {/* ==============================================================
-              MODE A: [로그인] 화면
-              (위: 카카오톡 · Google 계속하기 / 중간: 아이디·비밀번호 / 아래: 찾기·회원가입)
+              MODE A: [로그인] 화면 (배경 위에 바로 배치, 군더더기 제거)
              ============================================================== */}
           {authMode === 'login' && (
             <View>
-              <Text style={styles.stepTitle}>로그인</Text>
-              <Text style={styles.stepDesc}>
-                카카오톡·Google 계정 또는 아이디로 빠르게 시작해 보세요.
-              </Text>
-
               {/* 1) 소셜 로그인 (카카오톡 · Google) */}
               <TouchableOpacity
                 style={[styles.kakaoBtn, { marginBottom: 10 }, isKakaoLoading && { opacity: 0.6 }]}
@@ -785,7 +790,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>아이디</Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, styles.loginBareInput]}
                   value={loginId}
                   onChangeText={(t) => {
                     setLoginId(t);
@@ -802,7 +807,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>비밀번호</Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, styles.loginBareInput]}
                   value={loginPassword}
                   onChangeText={(t) => {
                     setLoginPassword(t);
@@ -1823,6 +1828,16 @@ const styles = StyleSheet.create({
     maxWidth: 480,
     width: '100%',
     alignSelf: 'center',
+  },
+  scrollContentCentered: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
+  loginBareContainer: {
+    width: '100%',
+  },
+  loginBareInput: {
+    backgroundColor: '#ffffff',
   },
   brandSection: {
     alignItems: 'center',
