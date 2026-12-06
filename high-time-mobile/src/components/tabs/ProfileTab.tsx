@@ -11,6 +11,7 @@ import {
   Image,
   Switch,
   Animated,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -586,8 +587,11 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                   <TouchableOpacity
                     style={styles.activityRow}
                     onPress={() => {
-                      closeSettingsWithSlide();
-                      setIsEditing(true);
+                      // iOS에서 모달 2개가 동시에 열리며 화면이 멈추는 현상 방지: 설정 모달 완전 닫힘 후 열기
+                      onCloseSettings?.();
+                      setTimeout(() => {
+                        setIsEditing(true);
+                      }, Platform.OS === 'web' ? 0 : 320);
                     }}
                     activeOpacity={0.7}
                   >
@@ -615,8 +619,11 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                   <TouchableOpacity
                     style={styles.activityRow}
                     onPress={() => {
-                      closeSettingsWithSlide();
-                      onLogout();
+                      // iOS 네이티브 모달 중첩 데드락 방지: 설정 모달을 먼저 완전히 닫고 로그아웃 확인창 표시
+                      onCloseSettings?.();
+                      setTimeout(() => {
+                        onLogout();
+                      }, Platform.OS === 'web' ? 0 : 320);
                     }}
                     activeOpacity={0.7}
                   >

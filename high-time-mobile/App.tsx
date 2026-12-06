@@ -1623,20 +1623,30 @@ export default function App() {
 
   /** 로그아웃 (확인 모달 후 처음 로그인 화면으로 돌아가기) */
   const handleLogout = () => {
+    setIsProfileSettingsOpen(false);
     setDeleteConfirmModal({
       title: '로그아웃',
       message: '정말 로그아웃하시겠습니까?',
       confirmLabel: '로그아웃',
-      onConfirm: async () => {
+      onConfirm: () => {
         try {
           if (typeof localStorage !== 'undefined') {
             localStorage.removeItem('hightime_local_auth_session');
           }
         } catch { }
-        await signOutSupabaseAuth();
-        setGooglePendingUser(null);
-        setIsLoggedIn(false);
-        setActiveTab('home');
+        // 네트워크 지연으로 로그아웃이 멈추지 않도록 백그라운드 로그아웃 처리
+        signOutSupabaseAuth().catch(() => {});
+        // iOS 확인 모달이 완전히 닫힌 뒤 로그인 화면으로 전환 (UIKit 모달 멈춤 방지)
+        const finishLogout = () => {
+          setGooglePendingUser(null);
+          setIsLoggedIn(false);
+          setActiveTab('home');
+        };
+        if (Platform.OS === 'web') {
+          finishLogout();
+        } else {
+          setTimeout(finishLogout, 220);
+        }
       },
     });
   };
