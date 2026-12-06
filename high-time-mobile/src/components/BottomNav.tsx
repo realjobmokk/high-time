@@ -33,7 +33,7 @@ const TABS: {
     },
     {
       id: 'study',
-      label: '입시·학습',
+      label: '입시',
       activeIcon: 'school',
       inactiveIcon: 'school-outline',
     },
@@ -95,13 +95,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <Animated.View
               style={[
                 styles.iconPill,
-                isActive && styles.iconPillActive,
                 { transform: [{ scale: scaleMap[tab.id] }] },
               ]}
             >
               <Ionicons
                 name={isActive ? tab.activeIcon : tab.inactiveIcon}
-                size={23}
+                size={22}
                 color={isActive ? COLORS.accent : COLORS.navMuted}
               />
               {tab.id === 'chat' && unreadChatCount > 0 && (
@@ -112,6 +111,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 </View>
               )}
             </Animated.View>
+            <Text
+              style={[styles.tabLabel, isActive && styles.tabLabelActive]}
+              numberOfLines={1}
+            >
+              {tab.label}
+            </Text>
           </TouchableOpacity>
         );
       })}
@@ -133,19 +138,27 @@ const styles = StyleSheet.create({
   },
   navItem: {
     flex: 1,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 3,
   },
   iconPill: {
-    width: 52,
-    height: 34,
-    borderRadius: 12,
+    width: 44,
+    height: 26,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-  iconPillActive: {
-    backgroundColor: COLORS.accentNavPill,
+  tabLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: COLORS.navMuted,
+    letterSpacing: -0.2,
+  },
+  tabLabelActive: {
+    color: COLORS.accent,
+    fontWeight: '800',
   },
   chatBadge: {
     position: 'absolute',

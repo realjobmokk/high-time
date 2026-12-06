@@ -999,14 +999,12 @@ const styles = StyleSheet.create({
     gap: 26,
   },
 
-  // 1. 학생 프로필 통합 카드
+  // 1. 학생 프로필 통합 카드 (Apple HIG 무테두리 순백 카드)
   profileCard: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 16,
-    padding: 18,
-    gap: 14,
+    borderRadius: 20,
+    padding: 20,
+    gap: 15,
   },
   profileTopRow: {
     flexDirection: 'row',
@@ -1054,7 +1052,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
     borderWidth: 2,
     borderColor: COLORS.surface,
     alignItems: 'center',
@@ -1169,24 +1167,23 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: COLORS.ink,
     letterSpacing: -0.34,
   },
   activityListCard: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 14,
+    borderRadius: 20,
     overflow: 'hidden',
   },
   activityRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 15,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    minHeight: 54,
   },
   activityIconWrap: {
     width: 32,

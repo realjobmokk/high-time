@@ -816,7 +816,7 @@ const styles = StyleSheet.create({
   },
   postList: {
     width: '100%',
-    gap: 10,
+    gap: 12,
   },
   emptyWrap: {
     alignItems: 'center',
@@ -827,16 +827,14 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.border,
   },
   emptyText: {
-    fontSize: 13,
+    fontSize: 13.5,
     color: COLORS.muted,
   },
   postCard: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 14,
-    padding: 16,
-    gap: 8,
+    borderRadius: 18,
+    padding: 18,
+    gap: 9,
   },
   cardTop: {
     flexDirection: 'row',
@@ -851,8 +849,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   catBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     color: COLORS.accent,
   },
   cardTopRight: {
@@ -861,21 +859,21 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   postTime: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.muted,
   },
   cardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 16.5,
+    fontWeight: '800',
     color: COLORS.ink,
-    lineHeight: 24,
+    lineHeight: 23,
     letterSpacing: -0.34,
   },
   cardSnippet: {
-    fontSize: 13,
+    fontSize: 14,
     color: COLORS.muted,
-    lineHeight: 19,
-    letterSpacing: -0.26,
+    lineHeight: 20,
+    letterSpacing: -0.24,
   },
   cardFooter: {
     flexDirection: 'row',
@@ -916,17 +914,17 @@ const styles = StyleSheet.create({
   },
   authorText: {
     flex: 1,
-    fontSize: 11,
-    fontWeight: '500',
+    fontSize: 12,
+    fontWeight: '600',
     color: COLORS.muted,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 10,
   },
   metaText: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.muted,
   },
   metaTextLiked: {
@@ -963,17 +961,17 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   writeBtn: {
-    backgroundColor: COLORS.ink,
-    borderRadius: 10,
-    minHeight: 46,
+    backgroundColor: COLORS.accent,
+    borderRadius: 14,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   writeBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '800',
     color: '#ffffff',
   },
   detailOverlay: {

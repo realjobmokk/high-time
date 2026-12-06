@@ -765,8 +765,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   readStatusText: {
-    fontSize: 9,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     marginBottom: 1,
   },
   readStatusDone: {
@@ -778,22 +778,20 @@ const styles = StyleSheet.create({
   bubble: {
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 16,
+    borderRadius: 18,
     maxWidth: '82%',
   },
   bubbleHighTimeMe: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
     borderBottomRightRadius: 4,
   },
   bubbleHighTimePeer: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderBottomLeftRadius: 4,
   },
   msgText: {
-    fontSize: 13.5,
-    lineHeight: 19,
+    fontSize: 14.5,
+    lineHeight: 20,
   },
   msgTextHighTimeMe: {
     color: '#ffffff',
@@ -803,7 +801,7 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   msgTime: {
-    fontSize: 9,
+    fontSize: 11,
     color: COLORS.muted,
   },
   blockErrorBar: {
@@ -834,18 +832,18 @@ const styles = StyleSheet.create({
   },
   chatInput: {
     flex: 1,
-    backgroundColor: COLORS.searchBg,
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    fontSize: 13,
+    backgroundColor: COLORS.bg,
+    borderRadius: 20,
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    fontSize: 14.5,
     color: COLORS.ink,
   },
   sendBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: COLORS.ink,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
