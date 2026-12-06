@@ -713,17 +713,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         showsVerticalScrollIndicator={false}
       >
         {/* 상단 브랜드 로고 영역 (공식 학사모 + HT 앱 아이콘) */}
-        <View style={[styles.brandSection, authMode === 'login' && { marginBottom: 32 }]}>
+        <View style={[styles.brandSection, authMode === 'login' && { marginBottom: 22 }]}>
           <Image
             source={require('../../assets/icon.png')}
-            style={{ width: 64, height: 64, borderRadius: 16, marginBottom: 10 }}
+            style={{ width: 48, height: 48, borderRadius: 13, marginBottom: 8 }}
             resizeMode="cover"
           />
           <View style={styles.brandTitleRow}>
             <Text style={styles.brandTitle}>HighTime</Text>
-            <View style={styles.brandTag}>
-              <Text style={styles.brandTagText}>고교타임</Text>
-            </View>
+            <Text style={styles.brandTagPlain}>고교타임</Text>
           </View>
           <Text style={styles.brandSubtitle}>
             대한민국 고등학생 전용 인증 커뮤니티 & 나이스 학교생활 플랫폼
@@ -786,17 +784,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <View style={styles.orDividerLine} />
               </View>
 
-              {/* 2) 아이디 / 비밀번호 입력 */}
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>아이디</Text>
+              {/* 2) 아이디 / 비밀번호 입력 (도형 박스 없이 깔끔한 밑줄형) */}
+              <View style={styles.loginInputGroup}>
+                <Text style={styles.loginInputLabel}>아이디</Text>
                 <TextInput
-                  style={[styles.input, styles.loginBareInput]}
+                  style={styles.loginBareInput}
                   value={loginId}
                   onChangeText={(t) => {
                     setLoginId(t);
                     setLoginErrorMsg(null);
                   }}
                   placeholder="아이디를 입력하세요"
+                  placeholderTextColor={COLORS.muted}
                   keyboardType="ascii-capable"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -804,16 +803,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 />
               </View>
 
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>비밀번호</Text>
+              <View style={styles.loginInputGroup}>
+                <Text style={styles.loginInputLabel}>비밀번호</Text>
                 <TextInput
-                  style={[styles.input, styles.loginBareInput]}
+                  style={styles.loginBareInput}
                   value={loginPassword}
                   onChangeText={(t) => {
                     setLoginPassword(t);
                     setLoginErrorMsg(null);
                   }}
                   placeholder="비밀번호를 입력하세요"
+                  placeholderTextColor={COLORS.muted}
                   secureTextEntry
                   onSubmitEditing={handleDbLogin}
                 />
@@ -1853,66 +1853,77 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 22,
-    paddingVertical: 28,
-    maxWidth: 480,
+    paddingVertical: 24,
+    maxWidth: 460,
     width: '100%',
     alignSelf: 'center',
   },
   scrollContentCentered: {
     flexGrow: 1,
     justifyContent: 'center',
+    maxWidth: 340,
+    paddingHorizontal: 24,
   },
   loginBareContainer: {
     width: '100%',
   },
+  loginInputGroup: {
+    marginBottom: 12,
+  },
+  loginInputLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.muted,
+    marginBottom: 2,
+  },
   loginBareInput: {
-    backgroundColor: '#ffffff',
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingVertical: 8,
+    paddingHorizontal: 2,
+    fontSize: 13,
+    color: COLORS.ink,
+    backgroundColor: 'transparent',
   },
   brandSection: {
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   logoCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 13,
     backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   logoText: {
     color: '#ffffff',
-    fontSize: 15,
-    lineHeight: 16,
+    fontSize: 14,
+    lineHeight: 15,
     fontWeight: '900',
     letterSpacing: -0.3,
   },
   brandTitleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
+    alignItems: 'baseline',
+    gap: 6,
+    marginBottom: 3,
   },
   brandTitle: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '800',
     color: COLORS.ink,
     letterSpacing: -0.5,
   },
-  brandTag: {
-    backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  brandTagText: {
-    fontSize: 11,
+  brandTagPlain: {
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.accent,
   },
   brandSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     color: COLORS.muted,
     fontWeight: '500',
     textAlign: 'center',
@@ -2351,14 +2362,14 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   finishBtn: {
-    marginTop: 14,
+    marginTop: 10,
     backgroundColor: COLORS.ink,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 10,
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 8,
   },
   finishBtnText: {
     color: '#ffffff',
@@ -2368,8 +2379,8 @@ const styles = StyleSheet.create({
   orDividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginTop: 16,
+    gap: 8,
+    marginTop: 14,
     marginBottom: 12,
   },
   orDividerLine: {
@@ -2378,7 +2389,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.border,
   },
   orDividerText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '600',
     color: COLORS.muted,
   },
@@ -2386,13 +2397,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 9,
+    gap: 8,
     backgroundColor: '#FEE500',
-    borderRadius: 10,
-    paddingVertical: 13,
+    borderRadius: 8,
+    paddingVertical: 10.5,
   },
   kakaoBtnText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: '#191919',
   },
@@ -2400,16 +2411,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingVertical: 13,
+    borderRadius: 8,
+    paddingVertical: 10.5,
   },
   googleLogoImg: {
-    width: 19,
-    height: 19,
+    width: 17,
+    height: 17,
   },
   googleGBadge: {
     width: 22,
