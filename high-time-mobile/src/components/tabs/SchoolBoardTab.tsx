@@ -180,38 +180,62 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
             </Text>
           </View>
 
-          {isCategoryOpen && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.categoryAccordionPanel}
-              contentContainerStyle={styles.categoryAccordionContent}
-            >
-              {SCHOOL_CATEGORIES.map((cat) => {
-                const isSelected = selectedCategory === cat;
-                return (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[styles.filterChip, isSelected && styles.filterChipActive]}
-                    onPress={() => {
-                      setSelectedCategory(cat);
-                      setIsCategoryOpen(false);
-                    }}
-                    activeOpacity={0.75}
-                  >
-                    <Text
-                      style={[
-                        styles.filterChipText,
-                        isSelected && styles.filterChipTextActive,
-                      ]}
-                    >
-                      {cat}
-                    </Text>
+          {/* 카테고리 선택 바텀시트 (모든 카테고리를 한눈에 직관적으로 선택) */}
+          <PhoneModal
+            visible={isCategoryOpen}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setIsCategoryOpen(false)}
+          >
+            <View style={styles.catSheetOverlay}>
+              <TouchableOpacity
+                style={StyleSheet.absoluteFill}
+                activeOpacity={1}
+                onPress={() => setIsCategoryOpen(false)}
+              />
+              <View style={styles.catSheetBox}>
+                <View style={styles.catSheetHandle} />
+                <View style={styles.catSheetHeader}>
+                  <Text style={styles.catSheetTitle}>카테고리</Text>
+                  <TouchableOpacity onPress={() => setIsCategoryOpen(false)} hitSlop={8}>
+                    <Ionicons name="close" size={22} color={COLORS.muted} />
                   </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          )}
+                </View>
+
+                <View>
+                  {SCHOOL_CATEGORIES.map((cat, idx) => {
+                    const isSelected = selectedCategory === cat;
+                    return (
+                      <TouchableOpacity
+                        key={cat}
+                        style={[
+                          styles.catSheetRow,
+                          idx < SCHOOL_CATEGORIES.length - 1 && styles.catSheetRowDivider,
+                        ]}
+                        onPress={() => {
+                          setSelectedCategory(cat);
+                          setIsCategoryOpen(false);
+                        }}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.catSheetRowText,
+                            isSelected && styles.catSheetRowTextActive,
+                          ]}
+                        >
+                          {cat}
+                        </Text>
+                        {isSelected && (
+                          <Ionicons name="checkmark" size={19} color={COLORS.accent} />
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+          </PhoneModal>
         </View>
 
         {/* 게시글 목록 */}
@@ -650,19 +674,57 @@ const styles = StyleSheet.create({
   categoryToggleTextActive: {
     color: COLORS.accent,
   },
-  categoryAccordionPanel: {
-    flexGrow: 0,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
+  catSheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(18, 22, 18, 0.36)',
+    justifyContent: 'flex-end',
   },
-  categoryAccordionContent: {
+  catSheetBox: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 34,
+    gap: 10,
+  },
+  catSheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.border,
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
+  catSheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  catSheetTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  catSheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 15,
+  },
+  catSheetRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.sageCard,
+  },
+  catSheetRowText: {
+    fontSize: 15.5,
+    fontWeight: '600',
+    color: COLORS.ink,
+  },
+  catSheetRowTextActive: {
+    fontWeight: '800',
+    color: COLORS.accent,
   },
   filterChip: {
     backgroundColor: COLORS.surface,

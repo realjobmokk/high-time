@@ -406,42 +406,62 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* 카테고리 아코디언 패널 (항상 깔끔한 1줄 가로 스크롤) */}
-        {isTagPanelOpen && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.accordionPanel}
-            contentContainerStyle={styles.accordionPanelContent}
-          >
-            {POST_TAGS.map((tag) => {
-              const isActive = selectedTag === tag;
-              return (
-                <TouchableOpacity
-                  key={tag}
-                  style={[
-                    styles.accordionChip,
-                    isActive && styles.accordionChipActive,
-                  ]}
-                  onPress={() => {
-                    setSelectedTag(tag);
-                    setIsTagPanelOpen(false);
-                  }}
-                  activeOpacity={0.75}
-                >
-                  <Text
-                    style={[
-                      styles.accordionChipText,
-                      isActive && styles.accordionChipTextActive,
-                    ]}
-                  >
-                    {tag}
-                  </Text>
+        {/* 카테고리 선택 바텀시트 (모든 카테고리를 한눈에 직관적으로 선택) */}
+        <PhoneModal
+          visible={isTagPanelOpen}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setIsTagPanelOpen(false)}
+        >
+          <View style={styles.catSheetOverlay}>
+            <TouchableOpacity
+              style={StyleSheet.absoluteFill}
+              activeOpacity={1}
+              onPress={() => setIsTagPanelOpen(false)}
+            />
+            <View style={styles.catSheetBox}>
+              <View style={styles.catSheetHandle} />
+              <View style={styles.catSheetHeader}>
+                <Text style={styles.catSheetTitle}>카테고리</Text>
+                <TouchableOpacity onPress={() => setIsTagPanelOpen(false)} hitSlop={8}>
+                  <Ionicons name="close" size={22} color={COLORS.muted} />
                 </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
+              </View>
+
+              <View>
+                {POST_TAGS.map((tag, idx) => {
+                  const isActive = selectedTag === tag;
+                  return (
+                    <TouchableOpacity
+                      key={tag}
+                      style={[
+                        styles.catSheetRow,
+                        idx < POST_TAGS.length - 1 && styles.catSheetRowDivider,
+                      ]}
+                      onPress={() => {
+                        setSelectedTag(tag);
+                        setIsTagPanelOpen(false);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.catSheetRowText,
+                          isActive && styles.catSheetRowTextActive,
+                        ]}
+                      >
+                        {tag}
+                      </Text>
+                      {isActive && (
+                        <Ionicons name="checkmark" size={19} color={COLORS.accent} />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+        </PhoneModal>
 
         {renderPostList()}
       </ScrollView>
@@ -687,40 +707,57 @@ const styles = StyleSheet.create({
   toolbarBtnTextActive: {
     color: COLORS.accent,
   },
-  accordionPanel: {
-    flexGrow: 0,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
+  catSheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(18, 22, 18, 0.36)',
+    justifyContent: 'flex-end',
   },
-  accordionPanelContent: {
+  catSheetBox: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 34,
+    gap: 10,
+  },
+  catSheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.border,
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
+  catSheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    justifyContent: 'space-between',
+    marginBottom: 4,
   },
-  accordionChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: COLORS.sageCard,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+  catSheetTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.ink,
   },
-  accordionChipActive: {
-    backgroundColor: COLORS.accent,
-    borderColor: COLORS.accent,
+  catSheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 15,
   },
-  accordionChipText: {
-    fontSize: 12,
+  catSheetRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.sageCard,
+  },
+  catSheetRowText: {
+    fontSize: 15.5,
     fontWeight: '600',
     color: COLORS.ink,
   },
-  accordionChipTextActive: {
-    color: '#ffffff',
-    fontWeight: '700',
+  catSheetRowTextActive: {
+    fontWeight: '800',
+    color: COLORS.accent,
   },
   searchInput: {
     flex: 1,
