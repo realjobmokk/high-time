@@ -13,6 +13,7 @@ import {
   Platform,
   useWindowDimensions,
   Animated,
+  Easing,
   PanResponder,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -196,13 +197,46 @@ export default function App() {
   // =========================================================
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const [boardSubTab, setBoardSubTab] = useState<'major' | 'school' | 'counseling'>('major');
+  // 한 번 방문한 탭/세부탭은 마운트 상태를 유지해 재전환 시 끊김(언마운트·재렌더 랙) 제거
+  const [mountedTabs, setMountedTabs] = useState<Record<TabType, boolean>>({
+    home: true,
+    board: false,
+    chat: false,
+    profile: false,
+  });
+  const [mountedBoardSubs, setMountedBoardSubs] = useState<
+    Record<'major' | 'school' | 'counseling', boolean>
+  >({
+    major: true,
+    school: false,
+    counseling: false,
+  });
 
-  // 메인 4탭 좌우 스와이프 및 부드러운 슬라이드/페이드 전환 애니메이션
+  useEffect(() => {
+    setMountedTabs((prev) => (prev[activeTab] ? prev : { ...prev, [activeTab]: true }));
+  }, [activeTab]);
+
+  useEffect(() => {
+    setMountedBoardSubs((prev) =>
+      prev[boardSubTab] ? prev : { ...prev, [boardSubTab]: true }
+    );
+  }, [boardSubTab]);
+
+  // 메인 4탭 좌우 스와이프 및 60/120fps 스프링 전환 애니메이션
   const TAB_ORDER: TabType[] = ['home', 'board', 'chat', 'profile'];
+  const BOARD_SUB_ORDER: ('major' | 'school' | 'counseling')[] = [
+    'major',
+    'school',
+    'counseling',
+  ];
   const tabSlideAnim = React.useRef(new Animated.Value(0)).current;
   const tabFadeAnim = React.useRef(new Animated.Value(1)).current;
+  const boardSubSlideAnim = React.useRef(new Animated.Value(0)).current;
+  const boardSubFadeAnim = React.useRef(new Animated.Value(1)).current;
   const activeTabRef = React.useRef<TabType>(activeTab);
   activeTabRef.current = activeTab;
+  const boardSubTabRef = React.useRef<'major' | 'school' | 'counseling'>(boardSubTab);
+  boardSubTabRef.current = boardSubTab;
   const isChatFullRef = React.useRef<boolean>(false);
 
   const switchTabWithMotion = React.useCallback((nextTab: TabType) => {
@@ -211,24 +245,70 @@ export default function App() {
     if (prevIdx === nextIdx) return;
 
     const dir = nextIdx > prevIdx ? 1 : -1;
+    setMountedTabs((prev) => (prev[nextTab] ? prev : { ...prev, [nextTab]: true }));
     setActiveTab(nextTab);
-    tabSlideAnim.setValue(dir * 38);
-    tabFadeAnim.setValue(0.35);
 
-    Animated.parallel([
-      Animated.spring(tabSlideAnim, {
-        toValue: 0,
-        tension: 95,
-        friction: 13,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-      Animated.timing(tabFadeAnim, {
-        toValue: 1,
-        duration: 180,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-    ]).start();
+    tabSlideAnim.stopAnimation();
+    tabFadeAnim.stopAnimation();
+    tabSlideAnim.setValue(dir * 20);
+    tabFadeAnim.setValue(0.76);
+
+    requestAnimationFrame(() => {
+      Animated.parallel([
+        Animated.spring(tabSlideAnim, {
+          toValue: 0,
+          damping: 28,
+          stiffness: 310,
+          mass: 0.85,
+          overshootClamping: true,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(tabFadeAnim, {
+          toValue: 1,
+          duration: 190,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ]).start();
+    });
   }, [tabSlideAnim, tabFadeAnim]);
+
+  const switchBoardSubTabWithMotion = React.useCallback(
+    (nextSub: 'major' | 'school' | 'counseling') => {
+      const prevIdx = BOARD_SUB_ORDER.indexOf(boardSubTabRef.current);
+      const nextIdx = BOARD_SUB_ORDER.indexOf(nextSub);
+      if (prevIdx === nextIdx) return;
+
+      const dir = nextIdx > prevIdx ? 1 : -1;
+      setMountedBoardSubs((prev) => (prev[nextSub] ? prev : { ...prev, [nextSub]: true }));
+      setBoardSubTab(nextSub);
+
+      boardSubSlideAnim.stopAnimation();
+      boardSubFadeAnim.stopAnimation();
+      boardSubSlideAnim.setValue(dir * 16);
+      boardSubFadeAnim.setValue(0.8);
+
+      requestAnimationFrame(() => {
+        Animated.parallel([
+          Animated.spring(boardSubSlideAnim, {
+            toValue: 0,
+            damping: 28,
+            stiffness: 330,
+            mass: 0.8,
+            overshootClamping: true,
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+          Animated.timing(boardSubFadeAnim, {
+            toValue: 1,
+            duration: 170,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+        ]).start();
+      });
+    },
+    [boardSubSlideAnim, boardSubFadeAnim]
+  );
 
   const tabSwipeResponder = React.useRef(
     PanResponder.create({
@@ -2279,30 +2359,57 @@ export default function App() {
   };
 
   // =========================================================
-  //  5. 현재 활성 탭에 따른 본문 화면 렌더링
+  //  5. 현재 활성 탭에 따른 본문 화면 렌더링 (Lazy Keep-Alive로 탭 전환 끊김 제거)
   // =========================================================
   const renderTabContent = () => {
-    switch (activeTab) {
-      case 'home':
-        return (
-          <HomeTab
-            isPreviewMode={isPreviewMode}
-            currentUser={currentUser}
-            currentSchool={currentSchool}
-            hotPosts={[...majorPosts].sort((a, b) => b.likes - a.likes)}
-            customTimetable={customTimetable}
-            onAddOrUpdateTimetableBlock={handleAddOrUpdateTimetableBlock}
-            onDeleteTimetableBlock={handleDeleteTimetableBlock}
-            onReplaceTimetableBlocks={handleReplaceTimetableBlocks}
-            onNavigateTab={handleNavigateTab}
-            onOpenWriteModal={handleOpenWriteModal}
-            onSelectPost={handleSelectPost}
-            onOpenAskModal={() => handleOpenAskModal()}
-          />
-        );
-      case 'board':
-        return (
-          <View style={{ flex: 1 }}>
+    const myMajorPostsList = mountedTabs.profile
+      ? majorPosts.filter(
+          (p) =>
+            Boolean(p.isMine) ||
+            (p.author.school === currentSchool.name &&
+              (p.author.nickname === currentUser.name ||
+                (Boolean(currentUser.nickname) &&
+                  p.author.nickname === currentUser.nickname)))
+        )
+      : [];
+    const mySchoolPostsList = mountedTabs.profile
+      ? schoolPosts.filter(
+          (p) =>
+            Boolean(p.isMine) ||
+            p.author === currentUser.name ||
+            (Boolean(currentUser.nickname) && p.author === currentUser.nickname)
+        )
+      : [];
+    const scrappedMajorPostsList = mountedTabs.profile
+      ? majorPosts.filter((p) => Boolean(p.isScrappedByUser))
+      : [];
+    const myDirectQuestionsList = mountedTabs.profile
+      ? directQuestions.filter((q) => loadMyPostIds(myChatKey).has(q.id))
+      : [];
+
+    return (
+      <View style={{ flex: 1 }}>
+        {mountedTabs.home && (
+          <View style={{ flex: 1, display: activeTab === 'home' ? 'flex' : 'none' }}>
+            <HomeTab
+              isPreviewMode={isPreviewMode}
+              currentUser={currentUser}
+              currentSchool={currentSchool}
+              hotPosts={[...majorPosts].sort((a, b) => b.likes - a.likes)}
+              customTimetable={customTimetable}
+              onAddOrUpdateTimetableBlock={handleAddOrUpdateTimetableBlock}
+              onDeleteTimetableBlock={handleDeleteTimetableBlock}
+              onReplaceTimetableBlocks={handleReplaceTimetableBlocks}
+              onNavigateTab={handleNavigateTab}
+              onOpenWriteModal={handleOpenWriteModal}
+              onSelectPost={handleSelectPost}
+              onOpenAskModal={() => handleOpenAskModal()}
+            />
+          </View>
+        )}
+
+        {mountedTabs.board && (
+          <View style={{ flex: 1, display: activeTab === 'board' ? 'flex' : 'none' }}>
             {/* 통합 게시판 상단 세부 전환 바 (전공게시판 | 우리학교 | 입시·질문) */}
             <View style={styles.boardHubBar}>
               {(
@@ -2317,7 +2424,7 @@ export default function App() {
                   <TouchableOpacity
                     key={item.id}
                     style={styles.boardHubBtn}
-                    onPress={() => setBoardSubTab(item.id)}
+                    onPress={() => switchBoardSubTabWithMotion(item.id)}
                     activeOpacity={0.8}
                   >
                     <Text style={[styles.boardHubText, isActive && styles.boardHubTextActive]}>
@@ -2329,110 +2436,111 @@ export default function App() {
               })}
             </View>
 
-            <View style={{ flex: 1 }}>
-              {boardSubTab === 'major' && (
-                <MajorBoardTab
-                  posts={majorPosts}
-                  currentUser={currentUser}
-                  currentSchool={currentSchool}
-                  onSelectPost={handleSelectPost}
-                  onDeletePost={handleDeleteMajorPost}
-                  onOpenWriteModal={() => handleOpenWriteModal('major')}
-                  onToggleLike={handleToggleLike}
-                  onToggleScrap={handleToggleScrap}
-                  onStartDirectChat={handleStartDirectChatFromPost}
-                />
+            <Animated.View
+              style={{
+                flex: 1,
+                opacity: boardSubFadeAnim,
+                transform: [{ translateX: boardSubSlideAnim }],
+              }}
+            >
+              {mountedBoardSubs.major && (
+                <View style={{ flex: 1, display: boardSubTab === 'major' ? 'flex' : 'none' }}>
+                  <MajorBoardTab
+                    posts={majorPosts}
+                    currentUser={currentUser}
+                    currentSchool={currentSchool}
+                    onSelectPost={handleSelectPost}
+                    onDeletePost={handleDeleteMajorPost}
+                    onOpenWriteModal={() => handleOpenWriteModal('major')}
+                    onToggleLike={handleToggleLike}
+                    onToggleScrap={handleToggleScrap}
+                    onStartDirectChat={handleStartDirectChatFromPost}
+                  />
+                </View>
               )}
-              {boardSubTab === 'school' && (
-                <SchoolBoardTab
-                  currentSchool={currentSchool}
-                  currentUser={currentUser}
-                  posts={schoolPosts}
-                  onDeletePost={handleDeleteSchoolPost}
-                  onOpenWriteModal={(cat) => handleOpenWriteModal('school', cat)}
-                  onToggleLike={handleToggleSchoolLike}
-                  onAddComment={handleAddSchoolComment}
-                  onDeleteComment={handleDeleteSchoolComment}
-                />
+              {mountedBoardSubs.school && (
+                <View style={{ flex: 1, display: boardSubTab === 'school' ? 'flex' : 'none' }}>
+                  <SchoolBoardTab
+                    currentSchool={currentSchool}
+                    currentUser={currentUser}
+                    posts={schoolPosts}
+                    onDeletePost={handleDeleteSchoolPost}
+                    onOpenWriteModal={(cat) => handleOpenWriteModal('school', cat)}
+                    onToggleLike={handleToggleSchoolLike}
+                    onAddComment={handleAddSchoolComment}
+                    onDeleteComment={handleDeleteSchoolComment}
+                  />
+                </View>
               )}
-              {boardSubTab === 'counseling' && (
-                <CounselingTab
-                  currentUser={currentUser}
-                  currentSchool={currentSchool}
-                  directQuestions={directQuestions}
-                  myQuestionIds={loadMyPostIds(myChatKey)}
-                  onOpenAskDirect={(cat, topic) => handleOpenAskModal(cat || '', topic || '')}
-                  onAddQuestionComment={handleAddQuestionComment}
-                  onDeleteQuestion={handleDeleteDirectQuestion}
-                  onDeleteQuestionComment={handleDeleteQuestionComment}
-                  onNavigateMajorBoard={() => setBoardSubTab('major')}
-                />
+              {mountedBoardSubs.counseling && (
+                <View
+                  style={{ flex: 1, display: boardSubTab === 'counseling' ? 'flex' : 'none' }}
+                >
+                  <CounselingTab
+                    currentUser={currentUser}
+                    currentSchool={currentSchool}
+                    directQuestions={directQuestions}
+                    myQuestionIds={loadMyPostIds(myChatKey)}
+                    onOpenAskDirect={(cat, topic) => handleOpenAskModal(cat || '', topic || '')}
+                    onAddQuestionComment={handleAddQuestionComment}
+                    onDeleteQuestion={handleDeleteDirectQuestion}
+                    onDeleteQuestionComment={handleDeleteQuestionComment}
+                    onNavigateMajorBoard={() => switchBoardSubTabWithMotion('major')}
+                  />
+                </View>
               )}
-            </View>
+            </Animated.View>
           </View>
-        );
-      case 'chat':
-        return (
-          <DirectChatTab
-            chatRooms={chatRooms}
-            currentUser={currentUser}
-            currentSchool={currentSchool}
-            onUpdateChatRoom={handleUpdateChatRoom}
-            onMarkRoomRead={handleMarkRoomRead}
-            onLeaveChatRoom={handleLeaveChatRoom}
-            onStartPeerChat={handleStartPeerChat}
-            initialOpenRoomId={activeChatRoomId}
-            onRoomOpenChange={(isOpen) => {
-              setIsChatRoomFullOpen(isOpen);
-              if (!isOpen) setActiveChatRoomId(null);
-            }}
-            onNavigateBoard={() => setActiveTab('board')}
-          />
-        );
-      case 'profile': {
-        const myMajorPostsList = majorPosts.filter(
-          (p) =>
-            Boolean(p.isMine) ||
-            (p.author.school === currentSchool.name &&
-              (p.author.nickname === currentUser.name ||
-                (Boolean(currentUser.nickname) &&
-                  p.author.nickname === currentUser.nickname)))
-        );
-        const mySchoolPostsList = schoolPosts.filter(
-          (p) =>
-            Boolean(p.isMine) ||
-            p.author === currentUser.name ||
-            (Boolean(currentUser.nickname) && p.author === currentUser.nickname)
-        );
-        const scrappedMajorPostsList = majorPosts.filter((p) => Boolean(p.isScrappedByUser));
-        const mySavedPostIds = loadMyPostIds(myChatKey);
-        const myDirectQuestionsList = directQuestions.filter((q) => mySavedPostIds.has(q.id));
-        return (
-          <ProfileTab
-            currentUser={currentUser}
-            currentSchool={currentSchool}
-            myMajorPostCount={myMajorPostsList.length}
-            mySchoolPostCount={mySchoolPostsList.length}
-            myMajorPosts={myMajorPostsList}
-            mySchoolPosts={mySchoolPostsList}
-            myDirectQuestions={myDirectQuestionsList}
-            scrappedMajorPosts={scrappedMajorPostsList}
-            onSelectMajorPost={handleSelectPost}
-            onNavigateDirectQuestions={() => {
-              setBoardSubTab('counseling');
-              setActiveTab('board');
-            }}
-            myCommentCount={majorPosts.reduce((acc, p) => acc + p.commentCount, 0)}
-            chatRoomCount={chatRooms.length}
-            onUpdateProfile={handleUpdateProfile}
-            onNavigateChat={() => setActiveTab('chat')}
-            onLogout={handleLogout}
-            isSettingsOpen={isProfileSettingsOpen}
-            onCloseSettings={() => setIsProfileSettingsOpen(false)}
-          />
-        );
-      }
-    }
+        )}
+
+        {mountedTabs.chat && (
+          <View style={{ flex: 1, display: activeTab === 'chat' ? 'flex' : 'none' }}>
+            <DirectChatTab
+              chatRooms={chatRooms}
+              currentUser={currentUser}
+              currentSchool={currentSchool}
+              onUpdateChatRoom={handleUpdateChatRoom}
+              onMarkRoomRead={handleMarkRoomRead}
+              onLeaveChatRoom={handleLeaveChatRoom}
+              onStartPeerChat={handleStartPeerChat}
+              initialOpenRoomId={activeChatRoomId}
+              onRoomOpenChange={(isOpen) => {
+                setIsChatRoomFullOpen(isOpen);
+                if (!isOpen) setActiveChatRoomId(null);
+              }}
+              onNavigateBoard={() => switchTabWithMotion('board')}
+            />
+          </View>
+        )}
+
+        {mountedTabs.profile && (
+          <View style={{ flex: 1, display: activeTab === 'profile' ? 'flex' : 'none' }}>
+            <ProfileTab
+              currentUser={currentUser}
+              currentSchool={currentSchool}
+              myMajorPostCount={myMajorPostsList.length}
+              mySchoolPostCount={mySchoolPostsList.length}
+              myMajorPosts={myMajorPostsList}
+              mySchoolPosts={mySchoolPostsList}
+              myDirectQuestions={myDirectQuestionsList}
+              scrappedMajorPosts={scrappedMajorPostsList}
+              onSelectMajorPost={handleSelectPost}
+              onNavigateDirectQuestions={() => {
+                switchBoardSubTabWithMotion('counseling');
+                switchTabWithMotion('board');
+              }}
+              myCommentCount={majorPosts.reduce((acc, p) => acc + p.commentCount, 0)}
+              chatRoomCount={chatRooms.length}
+              onUpdateProfile={handleUpdateProfile}
+              onNavigateChat={() => switchTabWithMotion('chat')}
+              onLogout={handleLogout}
+              isSettingsOpen={isProfileSettingsOpen}
+              onCloseSettings={() => setIsProfileSettingsOpen(false)}
+            />
+          </View>
+        )}
+      </View>
+    );
   };
 
   // =========================================================
