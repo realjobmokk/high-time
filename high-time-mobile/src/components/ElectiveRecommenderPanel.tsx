@@ -974,23 +974,32 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
 
   return (
     <View style={{ gap: 18 }}>
-      {/* 1) 목표 대학 선택 영역 (배경 위에 바로, 글자 최소) */}
-      <View style={styles.topPlain}>
+      {/* 1) 목표 대학 히어로 배너 카드 (시그니처 레드 — 아래 과목 리스트와 확실한 구분) */}
+      <View style={styles.uniHeroCard}>
         <View style={styles.rowBetween}>
-          <Text style={styles.sectionLabel}>목표 대학 · {majorTrack.label}</Text>
-          <TouchableOpacity onPress={() => setShowUniPicker(true)} activeOpacity={0.75}>
-            <Text style={styles.accentAction}>+ 대학 추가</Text>
+          <View style={styles.majorBadge}>
+            <Text style={styles.majorBadgeText}>{majorTrack.label}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.uniHeroAddBtn}
+            onPress={() => setShowUniPicker(true)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="add" size={15} color={COLORS.accent} />
+            <Text style={styles.uniHeroAddText}>대학 추가</Text>
           </TouchableOpacity>
         </View>
+
+        <Text style={styles.uniHeroTitle}>내 목표 대학</Text>
 
         <View style={styles.uniChipWrap}>
           {savedState.targetUniversities.length === 0 ? (
             <TouchableOpacity
               style={styles.uniAddGhost}
               onPress={() => setShowUniPicker(true)}
-              activeOpacity={0.75}
+              activeOpacity={0.8}
             >
-              <Ionicons name="add" size={14} color={COLORS.muted} />
+              <Ionicons name="add-circle-outline" size={18} color="#ffffff" />
               <Text style={styles.uniAddGhostText}>목표 대학을 선택해 보세요</Text>
             </TouchableOpacity>
           ) : (
@@ -999,10 +1008,10 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
                 key={`sel-${uni}`}
                 style={styles.uniChip}
                 onPress={() => toggleTargetUni(uni)}
-                activeOpacity={0.75}
+                activeOpacity={0.8}
               >
                 <Text style={styles.uniChipText}>{uni}</Text>
-                <Ionicons name="close" size={12} color="rgba(255,255,255,0.75)" />
+                <Ionicons name="close" size={14} color={COLORS.accent} />
               </TouchableOpacity>
             ))
           )}
@@ -1010,7 +1019,7 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
 
         {loadingUnis.length > 0 && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-            <ActivityIndicator size="small" color={COLORS.accent} />
+            <ActivityIndicator size="small" color="#ffffff" />
             <Text style={styles.loadingText}>{loadingUnis.join(', ')} 검색 중...</Text>
           </View>
         )}
@@ -1276,57 +1285,85 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  topPlain: {
-    paddingHorizontal: 4,
-    gap: 10,
+  uniHeroCard: {
+    backgroundColor: COLORS.accent,
+    borderRadius: 24,
+    padding: 22,
+    gap: 14,
   },
-  sectionLabel: {
-    fontSize: 13,
+  majorBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 99,
+  },
+  majorBadgeText: {
+    fontSize: 12,
     fontWeight: '700',
-    color: COLORS.muted,
+    color: '#ffffff',
   },
-  accentAction: {
-    fontSize: 13,
+  uniHeroAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 99,
+  },
+  uniHeroAddText: {
+    fontSize: 12.5,
     fontWeight: '800',
     color: COLORS.accent,
+  },
+  uniHeroTitle: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#ffffff',
+    letterSpacing: -0.5,
   },
   uniChipWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 7,
+    gap: 8,
   },
   uniAddGhost: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 99,
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
+    borderStyle: 'dashed',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 16,
   },
   uniAddGhostText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.muted,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#ffffff',
   },
   uniChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: COLORS.accent,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
+    gap: 6,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 15,
+    paddingVertical: 10,
     borderRadius: 99,
   },
   uniChipText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#ffffff',
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: COLORS.accent,
   },
   loadingText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
-    color: COLORS.muted,
+    color: 'rgba(255, 255, 255, 0.88)',
   },
 
   /* 필터 바 */
