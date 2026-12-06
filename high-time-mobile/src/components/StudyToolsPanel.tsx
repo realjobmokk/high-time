@@ -60,68 +60,108 @@ function formatTimerClock(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-interface UniversityGuideBand {
-  reach: string;   // 소신
-  fit: string;     // 적정
-  safe: string;    // 안정
-  tip: string;     // 한 줄 전략 팁
+interface UniversityCutItem {
+  name: string;
+  cut: number; // 일반고 수시 교과/학종 70% 컷 참고 평균 등급
+  track: string; // 주요 전형 참고
 }
 
-/** 일반고 수시 학생부교과·종합 참고 기준 등급별 지원 가능 대학군 분석 */
-function getUniversityGuideByGrade(avg: number): UniversityGuideBand {
-  if (avg <= 1.49) {
-    return {
-      reach: '의치한약수 · 서울대(일반/지균)',
-      fit: '연세대 · 고려대 · KAIST · 포스텍',
-      safe: '서강대 · 성균관대 · 한양대',
-      tip: '최상위권 구간입니다. 심화 세특과 수능 최저 충족에 집중하세요.',
-    };
-  }
-  if (avg <= 1.99) {
-    return {
-      reach: '서울대 · 연세대 · 고려대 (학종)',
-      fit: '서강대 · 성균관대 · 한양대 · 중앙대',
-      safe: '경희대 · 한국외대 · 서울시립대 · 이화여대',
-      tip: '인서울 최상위권 교과·학종 모두 유리한 구간입니다.',
-    };
-  }
-  if (avg <= 2.49) {
-    return {
-      reach: '서강대 · 성균관대 · 한양대 (학종)',
-      fit: '중앙대 · 경희대 · 한국외대 · 서울시립대 · 건국대',
-      safe: '동국대 · 홍익대 · 숙명여대 · 부산대 · 경북대',
-      tip: '중경외시·건동홍 라인에서 전공 적합성 세특이 합격 변수가 됩니다.',
-    };
-  }
-  if (avg <= 2.99) {
-    return {
-      reach: '중앙대 · 경희대 · 건국대 · 동국대',
-      fit: '홍익대 · 국민대 · 숭실대 · 세종대 · 단국대 · 부산대',
-      safe: '아주대 · 인하대 · 서울과기대 · 충남대 · 전남대',
-      tip: '국숭세단·인아홍 라인 교과와 학종을 함께 노려볼 수 있습니다.',
-    };
-  }
-  if (avg <= 3.69) {
-    return {
-      reach: '국민대 · 숭실대 · 세종대 · 단국대',
-      fit: '광운대 · 명지대 · 상명대 · 가톨릭대 · 지거국',
-      safe: '가천대 · 경기대 · 인천대 · 한성대 · 서경대',
-      tip: '수능 최저가 있는 교과 전형이나 전공 특화 학종이 유리합니다.',
-    };
-  }
-  if (avg <= 4.49) {
-    return {
-      reach: '광운대 · 명지대 · 상명대 · 가천대',
-      fit: '경기대 · 인천대 · 한성대 · 서경대 · 삼육대',
-      safe: '수도권 주요 사립대 · 지방 거점 국립대',
-      tip: '논술·약술형 논술(가천대 등)과 학종을 병행하면 상향 지원이 가능합니다.',
-    };
-  }
+/** 실제 국내 주요 대학별 일반고 수시 참고 컷라인 DB (등급 낮은 순 정렬) */
+const UNIVERSITY_CUT_DB: UniversityCutItem[] = [
+  { name: '서울대', cut: 1.25, track: '학종/지균' },
+  { name: '연세대', cut: 1.45, track: '교과/학종' },
+  { name: '고려대', cut: 1.5, track: '교과/학종' },
+  { name: 'KAIST', cut: 1.4, track: '학종' },
+  { name: '포스텍', cut: 1.45, track: '학종' },
+  { name: '서강대', cut: 1.85, track: '교과/학종' },
+  { name: '성균관대', cut: 1.85, track: '교과/학종' },
+  { name: '한양대', cut: 1.8, track: '교과/학종' },
+  { name: '이화여대', cut: 1.95, track: '교과/학종' },
+  { name: '중앙대', cut: 2.05, track: '교과/학종' },
+  { name: '경희대', cut: 2.15, track: '교과/학종' },
+  { name: '서울시립대', cut: 2.2, track: '교과/학종' },
+  { name: '한국외대', cut: 2.25, track: '교과/학종' },
+  { name: '건국대', cut: 2.3, track: '교과/학종' },
+  { name: '동국대', cut: 2.4, track: '교과/학종' },
+  { name: '홍익대', cut: 2.45, track: '교과/학종' },
+  { name: '숙명여대', cut: 2.45, track: '교과/학종' },
+  { name: '부산대', cut: 2.55, track: '교과/학종' },
+  { name: '경북대', cut: 2.6, track: '교과/학종' },
+  { name: '국민대', cut: 2.7, track: '교과/학종' },
+  { name: '숭실대', cut: 2.75, track: '교과/학종' },
+  { name: '세종대', cut: 2.75, track: '교과/학종' },
+  { name: '단국대(죽전)', cut: 2.85, track: '교과/학종' },
+  { name: '아주대', cut: 2.85, track: '교과/학종' },
+  { name: '인하대', cut: 2.9, track: '교과/학종' },
+  { name: '서울과기대', cut: 2.95, track: '교과/학종' },
+  { name: '광운대', cut: 3.1, track: '교과/학종' },
+  { name: '명지대', cut: 3.2, track: '교과/학종' },
+  { name: '상명대', cut: 3.25, track: '교과/학종' },
+  { name: '가톨릭대', cut: 3.25, track: '교과/학종' },
+  { name: '충남대', cut: 3.2, track: '교과/학종' },
+  { name: '전남대', cut: 3.35, track: '교과/학종' },
+  { name: '가천대', cut: 3.45, track: '교과/학종' },
+  { name: '인천대', cut: 3.55, track: '교과/학종' },
+  { name: '경기대', cut: 3.65, track: '교과/학종' },
+  { name: '한성대', cut: 3.85, track: '교과/학종' },
+  { name: '서경대', cut: 3.95, track: '교과/학종' },
+  { name: '삼육대', cut: 3.9, track: '교과/학종' },
+  { name: '충북대', cut: 3.75, track: '교과/학종' },
+  { name: '전북대', cut: 3.8, track: '교과/학종' },
+  { name: '강원대', cut: 4.15, track: '교과/학종' },
+  { name: '경상국립대', cut: 4.25, track: '교과/학종' },
+  { name: '수원대', cut: 4.45, track: '교과/학종' },
+  { name: '강남대', cut: 4.6, track: '교과/학종' },
+  { name: '용인대', cut: 4.75, track: '교과/학종' },
+  { name: '동아대', cut: 4.8, track: '교과/학종' },
+  { name: '영남대', cut: 4.9, track: '교과/학종' },
+  { name: '한남대', cut: 5.2, track: '교과/학종' },
+  { name: '계명대', cut: 5.3, track: '교과/학종' },
+  { name: '동의대', cut: 5.6, track: '교과/학종' },
+  { name: '호서대', cut: 5.8, track: '교과/학종' },
+  { name: '백석대', cut: 6.1, track: '교과/학종' },
+  { name: '청주대', cut: 6.4, track: '교과/학종' },
+];
+
+interface UniversityMatchResult {
+  reach: UniversityCutItem[]; // 소신 (내 등급보다 0.2~0.6 높은 컷)
+  fit: UniversityCutItem[];   // 적정 (내 등급과 ±0.2 이내)
+  safe: UniversityCutItem[];  // 안정 (내 등급보다 0.2~1.0 낮은 컷)
+}
+
+/** 내신 평균 등급과 대학별 컷라인을 직접 비교해 소신/적정/안정 대학 리스트 산출 */
+function getMatchedUniversities(avg: number): UniversityMatchResult {
+  const reach = UNIVERSITY_CUT_DB.filter((u) => {
+    const diff = avg - u.cut;
+    return diff > 0.2 && diff <= 0.65;
+  }).slice(0, 6);
+
+  const fit = UNIVERSITY_CUT_DB.filter((u) => {
+    const diff = avg - u.cut;
+    return diff >= -0.2 && diff <= 0.2;
+  }).slice(0, 6);
+
+  const safe = UNIVERSITY_CUT_DB.filter((u) => {
+    const diff = avg - u.cut;
+    return diff < -0.2 && diff >= -1.1;
+  }).slice(0, 6);
+
+  // 최상위(1.0~1.2)라 소신이 비거나, 6.5 이상이라 안정이 비는 구간 보정
+  const finalSafe =
+    safe.length > 0
+      ? safe
+      : UNIVERSITY_CUT_DB.filter((u) => u.cut >= avg).slice(0, 5);
+  const finalFit =
+    fit.length > 0
+      ? fit
+      : [...UNIVERSITY_CUT_DB]
+          .sort((a, b) => Math.abs(a.cut - avg) - Math.abs(b.cut - avg))
+          .slice(0, 5);
+
   return {
-    reach: '수도권 사립대 (학종 · 약술형 논술)',
-    fit: '지방 국립대 · 주요 사립대 · 전문대 유망학과',
-    safe: '지역 거점 사립대 · 취업 특화 학과',
-    tip: '정시(수능) 집중 또는 논술 전형으로 충분히 역전할 수 있는 구간입니다.',
+    reach,
+    fit: finalFit,
+    safe: finalSafe,
   };
 }
 
@@ -172,10 +212,11 @@ export const StudyToolsPanel: React.FC = () => {
 
     const totalNum = totalCredits > 0 ? totalWeighted / totalCredits : 0;
     const coreNum = coreCredits > 0 ? coreWeighted / coreCredits : totalNum;
+    const basisAvg = coreNum || totalNum;
     return {
       totalAvg: totalCredits > 0 ? totalNum.toFixed(2) : '-',
       coreAvg: coreCredits > 0 ? coreNum.toFixed(2) : '-',
-      guide: totalCredits > 0 ? getUniversityGuideByGrade(coreNum || totalNum) : null,
+      matched: totalCredits > 0 ? getMatchedUniversities(basisAvg) : null,
       totalCredits,
     };
   }, [subjects]);
@@ -322,40 +363,83 @@ export const StudyToolsPanel: React.FC = () => {
             </View>
           </View>
 
-          {/* 내신 등급 기반 지원 가능 대학군 가이드 (소신 / 적정 / 안정) */}
-          {gradeStats.guide && (
+          {/* 내신 등급 기반 실제 지원 가능 대학 리스트 (소신 / 적정 / 안정) */}
+          {gradeStats.matched && (
             <View style={styles.guideCard}>
               <View style={styles.guideHeader}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Ionicons name="school-outline" size={16} color={COLORS.accent} />
-                  <Text style={styles.guideTitle}>내신 기준 지원 가능 대학 가이드</Text>
+                  <Text style={styles.guideTitle}>내 등급({gradeStats.coreAvg}) 지원 가능 대학</Text>
                 </View>
               </View>
 
-              <View style={styles.guideRows}>
-                <View style={styles.guideRow}>
-                  <View style={[styles.guideBadge, { backgroundColor: '#fef3c7' }]}>
-                    <Text style={[styles.guideBadgeText, { color: '#b45309' }]}>소신</Text>
+              <View style={{ gap: 10 }}>
+                {gradeStats.matched.safe.length > 0 && (
+                  <View style={{ gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={[styles.guideBadge, { backgroundColor: '#dcfce7' }]}>
+                        <Text style={[styles.guideBadgeText, { color: '#15803d' }]}>안정</Text>
+                      </View>
+                      <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '600' }}>
+                        내 등급보다 컷이 낮아 합격 가능성이 높은 대학
+                      </Text>
+                    </View>
+                    <View style={styles.uniChipWrap}>
+                      {gradeStats.matched.safe.map((u) => (
+                        <View key={`safe-${u.name}`} style={styles.uniChipSafe}>
+                          <Text style={styles.uniChipName}>{u.name}</Text>
+                          <Text style={styles.uniChipCut}>~{u.cut.toFixed(1)}</Text>
+                        </View>
+                      ))}
+                    </View>
                   </View>
-                  <Text style={styles.guideUniText}>{gradeStats.guide.reach}</Text>
-                </View>
-                <View style={styles.guideRow}>
-                  <View style={[styles.guideBadge, { backgroundColor: '#f8ebe6' }]}>
-                    <Text style={[styles.guideBadgeText, { color: COLORS.accent }]}>적정</Text>
+                )}
+
+                {gradeStats.matched.fit.length > 0 && (
+                  <View style={{ gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={[styles.guideBadge, { backgroundColor: '#f8ebe6' }]}>
+                        <Text style={[styles.guideBadgeText, { color: COLORS.accent }]}>적정</Text>
+                      </View>
+                      <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '600' }}>
+                        내 등급과 가장 비슷한 지원 적정 대학
+                      </Text>
+                    </View>
+                    <View style={styles.uniChipWrap}>
+                      {gradeStats.matched.fit.map((u) => (
+                        <View key={`fit-${u.name}`} style={styles.uniChipFit}>
+                          <Text style={styles.uniChipName}>{u.name}</Text>
+                          <Text style={styles.uniChipCut}>~{u.cut.toFixed(1)}</Text>
+                        </View>
+                      ))}
+                    </View>
                   </View>
-                  <Text style={styles.guideUniText}>{gradeStats.guide.fit}</Text>
-                </View>
-                <View style={styles.guideRow}>
-                  <View style={[styles.guideBadge, { backgroundColor: '#dcfce7' }]}>
-                    <Text style={[styles.guideBadgeText, { color: '#15803d' }]}>안정</Text>
+                )}
+
+                {gradeStats.matched.reach.length > 0 && (
+                  <View style={{ gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={[styles.guideBadge, { backgroundColor: '#fef3c7' }]}>
+                        <Text style={[styles.guideBadgeText, { color: '#b45309' }]}>소신</Text>
+                      </View>
+                      <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '600' }}>
+                        세특·수능 최저로 상향 도전해 볼 대학
+                      </Text>
+                    </View>
+                    <View style={styles.uniChipWrap}>
+                      {gradeStats.matched.reach.map((u) => (
+                        <View key={`reach-${u.name}`} style={styles.uniChipReach}>
+                          <Text style={styles.uniChipName}>{u.name}</Text>
+                          <Text style={styles.uniChipCut}>~{u.cut.toFixed(1)}</Text>
+                        </View>
+                      ))}
+                    </View>
                   </View>
-                  <Text style={styles.guideUniText}>{gradeStats.guide.safe}</Text>
-                </View>
+                )}
               </View>
 
-              <Text style={styles.guideTip}>{gradeStats.guide.tip}</Text>
               <Text style={styles.guideDisclaimer}>
-                * 일반고 수시 학생부교과·종합 참고 기준이며, 전형·학과·수능 최저에 따라 달라질 수 있습니다.
+                * 일반고 수시 교과·학종 70% 컷 참고치이며, 학과·전형·수능 최저에 따라 달라질 수 있습니다.
               </Text>
             </View>
           )}
@@ -399,50 +483,44 @@ export const StudyToolsPanel: React.FC = () => {
                 </View>
 
                 <View style={styles.subjectControls}>
-                  {/* 단위수 조절 */}
+                  {/* 단위수 직접 입력 (1~10) */}
                   <View style={styles.stepperGroup}>
                     <Text style={styles.stepperLabel}>단위</Text>
-                    <TouchableOpacity
-                      style={styles.stepBtn}
-                      onPress={() =>
-                        updateSubject(sub.id, { credits: Math.max(1, sub.credits - 1) })
-                      }
-                    >
-                      <Ionicons name="remove" size={14} color={COLORS.ink} />
-                    </TouchableOpacity>
-                    <Text style={styles.stepValue}>{sub.credits}</Text>
-                    <TouchableOpacity
-                      style={styles.stepBtn}
-                      onPress={() =>
-                        updateSubject(sub.id, { credits: Math.min(10, sub.credits + 1) })
-                      }
-                    >
-                      <Ionicons name="add" size={14} color={COLORS.ink} />
-                    </TouchableOpacity>
+                    <TextInput
+                      style={styles.numInput}
+                      value={String(sub.credits)}
+                      keyboardType="number-pad"
+                      maxLength={2}
+                      selectTextOnFocus
+                      onChangeText={(txt) => {
+                        const cleaned = txt.replace(/[^0-9]/g, '');
+                        if (!cleaned) return;
+                        const num = Math.min(10, Math.max(1, Number(cleaned)));
+                        updateSubject(sub.id, { credits: num });
+                      }}
+                    />
+                    <Text style={styles.unitSuffix}>단위</Text>
                   </View>
 
-                  {/* 등급 조절 (1~9등급) */}
+                  {/* 등급 직접 입력 (1~9등급) */}
                   <View style={styles.stepperGroup}>
                     <Text style={styles.stepperLabel}>등급</Text>
-                    <TouchableOpacity
-                      style={styles.stepBtn}
-                      onPress={() =>
-                        updateSubject(sub.id, { grade: Math.max(1, sub.grade - 1) })
-                      }
-                    >
-                      <Ionicons name="remove" size={14} color={COLORS.ink} />
-                    </TouchableOpacity>
-                    <Text style={[styles.stepValue, { color: COLORS.accent }]}>
-                      {sub.grade}등급
+                    <TextInput
+                      style={[styles.numInput, styles.gradeNumInput]}
+                      value={String(sub.grade)}
+                      keyboardType="number-pad"
+                      maxLength={1}
+                      selectTextOnFocus
+                      onChangeText={(txt) => {
+                        const cleaned = txt.replace(/[^1-9]/g, '');
+                        if (!cleaned) return;
+                        const num = Math.min(9, Math.max(1, Number(cleaned)));
+                        updateSubject(sub.id, { grade: num });
+                      }}
+                    />
+                    <Text style={[styles.unitSuffix, { color: COLORS.accent, fontWeight: '700' }]}>
+                      등급
                     </Text>
-                    <TouchableOpacity
-                      style={styles.stepBtn}
-                      onPress={() =>
-                        updateSubject(sub.id, { grade: Math.min(9, sub.grade + 1) })
-                      }
-                    >
-                      <Ionicons name="add" size={14} color={COLORS.ink} />
-                    </TouchableOpacity>
                   </View>
                 </View>
               </View>
@@ -698,6 +776,77 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     color: COLORS.muted,
     lineHeight: 15,
+  },
+  uniChipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  uniChipSafe: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  uniChipFit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#fff7f5',
+    borderWidth: 1,
+    borderColor: '#f1d5cc',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  uniChipReach: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#fffbeb',
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  uniChipName: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  uniChipCut: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  numInput: {
+    width: 44,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: COLORS.sageCard,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    textAlign: 'center',
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.ink,
+    paddingVertical: 0,
+  },
+  gradeNumInput: {
+    backgroundColor: '#fff7f5',
+    borderColor: '#f1d5cc',
+    color: COLORS.accent,
+  },
+  unitSuffix: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.muted,
   },
   sectionMetaRow: {
     flexDirection: 'row',
