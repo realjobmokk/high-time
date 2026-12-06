@@ -1480,31 +1480,69 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
                 <Text style={styles.emptyText}>내신 과목을 입력하면 추천 대학이 표시돼요</Text>
               </View>
             ) : (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
-                {gradeStats.matched.safe.length > 0 && (
-                  <View style={styles.tierGroup}>
-                    <Text style={[styles.tierLabel, { color: '#15803d' }]}>안정</Text>
-                    <Text style={styles.tierUnis}>
-                      {gradeStats.matched.safe.map((u) => `${u.name} ${u.dept}`).join(' · ')}
-                    </Text>
-                  </View>
-                )}
-                {gradeStats.matched.fit.length > 0 && (
-                  <View style={styles.tierGroup}>
-                    <Text style={[styles.tierLabel, { color: COLORS.accent }]}>적정</Text>
-                    <Text style={styles.tierUnis}>
-                      {gradeStats.matched.fit.map((u) => `${u.name} ${u.dept}`).join(' · ')}
-                    </Text>
-                  </View>
-                )}
-                {gradeStats.matched.reach.length > 0 && (
-                  <View style={styles.tierGroup}>
-                    <Text style={[styles.tierLabel, { color: '#b45309' }]}>소신</Text>
-                    <Text style={styles.tierUnis}>
-                      {gradeStats.matched.reach.map((u) => `${u.name} ${u.dept}`).join(' · ')}
-                    </Text>
-                  </View>
-                )}
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 6 }}>
+                {(
+                  [
+                    {
+                      key: 'safe',
+                      label: '안정',
+                      color: '#15803d',
+                      bg: '#eafaf0',
+                      list: gradeStats.matched.safe,
+                    },
+                    {
+                      key: 'fit',
+                      label: '적정',
+                      color: COLORS.accent,
+                      bg: '#fef2f2',
+                      list: gradeStats.matched.fit,
+                    },
+                    {
+                      key: 'reach',
+                      label: '소신',
+                      color: '#b45309',
+                      bg: '#fffbeb',
+                      list: gradeStats.matched.reach,
+                    },
+                  ] as const
+                )
+                  .filter((tier) => tier.list.length > 0)
+                  .map((tier) => (
+                    <View key={tier.key} style={styles.tierCard}>
+                      <View style={styles.tierHeaderRow}>
+                        <View style={[styles.tierPill, { backgroundColor: tier.bg }]}>
+                          <Text style={[styles.tierPillText, { color: tier.color }]}>
+                            {tier.label}
+                          </Text>
+                        </View>
+                        <Text style={styles.tierCountText}>{tier.list.length}곳</Text>
+                      </View>
+
+                      <View>
+                        {tier.list.map((u, idx) => (
+                          <View
+                            key={`${tier.key}-${u.name}-${u.dept}`}
+                            style={[
+                              styles.uniRow,
+                              idx < tier.list.length - 1 && styles.uniRowDivider,
+                            ]}
+                          >
+                            <View style={styles.uniRowLeft}>
+                              <Text style={styles.uniRowName} numberOfLines={1}>
+                                {u.name}
+                              </Text>
+                              <Text style={styles.uniRowDept} numberOfLines={1}>
+                                {u.dept}
+                              </Text>
+                            </View>
+                            <View style={styles.uniCutBadge}>
+                              <Text style={styles.uniCutText}>{u.cut.toFixed(1)}</Text>
+                            </View>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  ))}
               </ScrollView>
             )}
 
@@ -2023,17 +2061,72 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.ink,
   },
-  tierGroup: {
-    gap: 4,
+  tierCard: {
+    backgroundColor: COLORS.bg,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 6,
+    gap: 8,
   },
-  tierLabel: {
-    fontSize: 13,
+  tierHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  tierPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 99,
+  },
+  tierPillText: {
+    fontSize: 12,
     fontWeight: '800',
   },
-  tierUnis: {
-    fontSize: 14,
-    fontWeight: '600',
+  tierCountText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  uniRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 11,
+    gap: 10,
+  },
+  uniRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  uniRowLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8,
+  },
+  uniRowName: {
+    fontSize: 14.5,
+    fontWeight: '800',
     color: COLORS.ink,
-    lineHeight: 22,
+  },
+  uniRowDept: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  uniCutBadge: {
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  uniCutText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.ink,
+    fontVariant: ['tabular-nums'],
   },
 });
