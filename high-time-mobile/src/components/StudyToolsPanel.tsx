@@ -60,6 +60,71 @@ function formatTimerClock(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+interface UniversityGuideBand {
+  reach: string;   // 소신
+  fit: string;     // 적정
+  safe: string;    // 안정
+  tip: string;     // 한 줄 전략 팁
+}
+
+/** 일반고 수시 학생부교과·종합 참고 기준 등급별 지원 가능 대학군 분석 */
+function getUniversityGuideByGrade(avg: number): UniversityGuideBand {
+  if (avg <= 1.49) {
+    return {
+      reach: '의치한약수 · 서울대(일반/지균)',
+      fit: '연세대 · 고려대 · KAIST · 포스텍',
+      safe: '서강대 · 성균관대 · 한양대',
+      tip: '최상위권 구간입니다. 심화 세특과 수능 최저 충족에 집중하세요.',
+    };
+  }
+  if (avg <= 1.99) {
+    return {
+      reach: '서울대 · 연세대 · 고려대 (학종)',
+      fit: '서강대 · 성균관대 · 한양대 · 중앙대',
+      safe: '경희대 · 한국외대 · 서울시립대 · 이화여대',
+      tip: '인서울 최상위권 교과·학종 모두 유리한 구간입니다.',
+    };
+  }
+  if (avg <= 2.49) {
+    return {
+      reach: '서강대 · 성균관대 · 한양대 (학종)',
+      fit: '중앙대 · 경희대 · 한국외대 · 서울시립대 · 건국대',
+      safe: '동국대 · 홍익대 · 숙명여대 · 부산대 · 경북대',
+      tip: '중경외시·건동홍 라인에서 전공 적합성 세특이 합격 변수가 됩니다.',
+    };
+  }
+  if (avg <= 2.99) {
+    return {
+      reach: '중앙대 · 경희대 · 건국대 · 동국대',
+      fit: '홍익대 · 국민대 · 숭실대 · 세종대 · 단국대 · 부산대',
+      safe: '아주대 · 인하대 · 서울과기대 · 충남대 · 전남대',
+      tip: '국숭세단·인아홍 라인 교과와 학종을 함께 노려볼 수 있습니다.',
+    };
+  }
+  if (avg <= 3.69) {
+    return {
+      reach: '국민대 · 숭실대 · 세종대 · 단국대',
+      fit: '광운대 · 명지대 · 상명대 · 가톨릭대 · 지거국',
+      safe: '가천대 · 경기대 · 인천대 · 한성대 · 서경대',
+      tip: '수능 최저가 있는 교과 전형이나 전공 특화 학종이 유리합니다.',
+    };
+  }
+  if (avg <= 4.49) {
+    return {
+      reach: '광운대 · 명지대 · 상명대 · 가천대',
+      fit: '경기대 · 인천대 · 한성대 · 서경대 · 삼육대',
+      safe: '수도권 주요 사립대 · 지방 거점 국립대',
+      tip: '논술·약술형 논술(가천대 등)과 학종을 병행하면 상향 지원이 가능합니다.',
+    };
+  }
+  return {
+    reach: '수도권 사립대 (학종 · 약술형 논술)',
+    fit: '지방 국립대 · 주요 사립대 · 전문대 유망학과',
+    safe: '지역 거점 사립대 · 취업 특화 학과',
+    tip: '정시(수능) 집중 또는 논술 전형으로 충분히 역전할 수 있는 구간입니다.',
+  };
+}
+
 export const StudyToolsPanel: React.FC = () => {
   const [toolTab, setToolTab] = useState<'grade' | 'timer'>('grade');
 
@@ -105,9 +170,12 @@ export const StudyToolsPanel: React.FC = () => {
       }
     }
 
+    const totalNum = totalCredits > 0 ? totalWeighted / totalCredits : 0;
+    const coreNum = coreCredits > 0 ? coreWeighted / coreCredits : totalNum;
     return {
-      totalAvg: totalCredits > 0 ? (totalWeighted / totalCredits).toFixed(2) : '-',
-      coreAvg: coreCredits > 0 ? (coreWeighted / coreCredits).toFixed(2) : '-',
+      totalAvg: totalCredits > 0 ? totalNum.toFixed(2) : '-',
+      coreAvg: coreCredits > 0 ? coreNum.toFixed(2) : '-',
+      guide: totalCredits > 0 ? getUniversityGuideByGrade(coreNum || totalNum) : null,
       totalCredits,
     };
   }, [subjects]);
@@ -253,6 +321,44 @@ export const StudyToolsPanel: React.FC = () => {
               </Text>
             </View>
           </View>
+
+          {/* 내신 등급 기반 지원 가능 대학군 가이드 (소신 / 적정 / 안정) */}
+          {gradeStats.guide && (
+            <View style={styles.guideCard}>
+              <View style={styles.guideHeader}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="school-outline" size={16} color={COLORS.accent} />
+                  <Text style={styles.guideTitle}>내신 기준 지원 가능 대학 가이드</Text>
+                </View>
+              </View>
+
+              <View style={styles.guideRows}>
+                <View style={styles.guideRow}>
+                  <View style={[styles.guideBadge, { backgroundColor: '#fef3c7' }]}>
+                    <Text style={[styles.guideBadgeText, { color: '#b45309' }]}>소신</Text>
+                  </View>
+                  <Text style={styles.guideUniText}>{gradeStats.guide.reach}</Text>
+                </View>
+                <View style={styles.guideRow}>
+                  <View style={[styles.guideBadge, { backgroundColor: '#f8ebe6' }]}>
+                    <Text style={[styles.guideBadgeText, { color: COLORS.accent }]}>적정</Text>
+                  </View>
+                  <Text style={styles.guideUniText}>{gradeStats.guide.fit}</Text>
+                </View>
+                <View style={styles.guideRow}>
+                  <View style={[styles.guideBadge, { backgroundColor: '#dcfce7' }]}>
+                    <Text style={[styles.guideBadgeText, { color: '#15803d' }]}>안정</Text>
+                  </View>
+                  <Text style={styles.guideUniText}>{gradeStats.guide.safe}</Text>
+                </View>
+              </View>
+
+              <Text style={styles.guideTip}>{gradeStats.guide.tip}</Text>
+              <Text style={styles.guideDisclaimer}>
+                * 일반고 수시 학생부교과·종합 참고 기준이며, 전형·학과·수능 최저에 따라 달라질 수 있습니다.
+              </Text>
+            </View>
+          )}
 
           <View style={styles.sectionMetaRow}>
             <Text style={styles.sectionMetaText}>
@@ -533,6 +639,65 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: COLORS.muted,
+  },
+  guideCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 15,
+    gap: 10,
+  },
+  guideHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  guideTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  guideRows: {
+    gap: 8,
+  },
+  guideRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  guideBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    minWidth: 40,
+    alignItems: 'center',
+  },
+  guideBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  guideUniText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.ink,
+    lineHeight: 18,
+  },
+  guideTip: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.ink,
+    backgroundColor: COLORS.sageCard,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 10,
+    lineHeight: 17,
+  },
+  guideDisclaimer: {
+    fontSize: 10.5,
+    color: COLORS.muted,
+    lineHeight: 15,
   },
   sectionMetaRow: {
     flexDirection: 'row',
