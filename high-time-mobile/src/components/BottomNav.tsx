@@ -1,6 +1,7 @@
 // 하단 4개 핵심 탭 내비게이션 바 컴포넌트 (Figma v2.0 에디토리얼 디자인 적용)
 import React, { useEffect, useRef } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, Animated, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 
@@ -49,6 +50,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   onChangeTab,
   unreadChatCount = 0,
 }) => {
+  const insets = useSafeAreaInsets();
+  // 아이폰 홈 인디케이터 영역까지 하단 탭 배경이 꽉 차도록 하단 안전 여백을 탭 바 내부 패딩으로 흡수
+  const bottomPadding = Platform.OS === 'web' ? 12 : Math.max(12, insets.bottom);
   // 탭 전환 시 아이콘 알약 영역에 쫀득한 스프링 바운스 적용
   const scaleMap = useRef<Record<TabType, Animated.Value>>({
     home: new Animated.Value(1),
@@ -70,7 +74,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   }, [activeTab]);
 
   return (
-    <View style={styles.bottomNav}>
+    <View style={[styles.bottomNav, { paddingBottom: bottomPadding }]}>
       {TABS.map((tab) => {
         const isActive = activeTab === tab.id;
         return (

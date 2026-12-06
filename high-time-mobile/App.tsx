@@ -8,7 +8,6 @@ import {
   Text,
   TouchableOpacity,
   Modal,
-  SafeAreaView,
   StatusBar,
   Alert,
   Platform,
@@ -16,6 +15,7 @@ import {
   Animated,
   PanResponder,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 // 타입 정의
 import {
@@ -1145,7 +1145,7 @@ export default function App() {
           try {
             const p = JSON.parse(q.answer);
             if (Array.isArray(p)) parsedComments = p;
-          } catch {}
+          } catch { }
           for (const c of parsedComments) {
             if (!c?.id || seenCommentNotiIdsRef.current.has(c.id)) continue;
             const isSelf =
@@ -1194,7 +1194,7 @@ export default function App() {
             if (Array.isArray(parsed)) events = parsed;
           }
         }
-      } catch {}
+      } catch { }
 
       if (events.length === 0 && myChatKey) {
         const dbEvents = await fetchUserCalendarEventsFromDb(myChatKey);
@@ -1212,7 +1212,7 @@ export default function App() {
             if (Array.isArray(parsed)) parsed.forEach((id) => sentSet.add(String(id)));
           }
         }
-      } catch {}
+      } catch { }
 
       const now = new Date();
       const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
@@ -1292,7 +1292,7 @@ export default function App() {
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem(sentKey, JSON.stringify(Array.from(sentSet).slice(-120)));
           }
-        } catch {}
+        } catch { }
       }
       if (upcomingNotis.length > 0) {
         dispatchPushNotifications(upcomingNotis);
@@ -2463,7 +2463,7 @@ export default function App() {
   }
 
   return renderWithWebPhoneFrame(
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="dark-content" />
 
       {/* 인앱 상단 푸시 알림 토스트 배너 (일정 다가옴 · 댓글 · 인기글 · 채팅) */}
