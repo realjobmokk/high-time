@@ -37,6 +37,8 @@ import {
   loginWithUsernamePassword,
   signInWithGoogleOAuth,
   signInWithKakaoOAuth,
+  findLoginIdByNameAndSchool,
+  resetPasswordByLoginIdAndName,
 } from '../services/supabaseService';
 
 interface LoginScreenProps {
@@ -139,6 +141,51 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [isGoogleLoading, setIsGoogleLoading] = useState<boolean>(false);
   const [isKakaoLoading, setIsKakaoLoading] = useState<boolean>(false);
   const [loginErrorMsg, setLoginErrorMsg] = useState<string | null>(googleLoginError);
+
+  // 아이디/비밀번호 찾기 모달 상태
+  const [showFindModal, setShowFindModal] = useState<boolean>(false);
+  const [findTab, setFindTab] = useState<'id' | 'pw'>('id');
+  const [findName, setFindName] = useState('');
+  const [findSchool, setFindSchool] = useState('');
+  const [findLoginIdInput, setFindLoginIdInput] = useState('');
+  const [findNewPassword, setFindNewPassword] = useState('');
+  const [findLoading, setFindLoading] = useState(false);
+  const [findResultMsg, setFindResultMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const openFindModal = () => {
+    setFindTab('id');
+    setFindResultMsg(null);
+    setShowFindModal(true);
+  };
+
+  const handleFindIdSubmit = async () => {
+    setFindLoading(true);
+    setFindResultMsg(null);
+    const res = await findLoginIdByNameAndSchool(findName, findSchool);
+    setFindLoading(false);
+    if (res.found) {
+      setFindResultMsg({
+        ok: true,
+        text: `가입된 아이디: ${res.loginIds.join(', ')}`,
+      });
+    } else {
+      setFindResultMsg({
+        ok: false,
+        text: res.message || '일치하는 계정을 찾지 못했습니다.',
+      });
+    }
+  };
+
+  const handleResetPwSubmit = async () => {
+    setFindLoading(true);
+    setFindResultMsg(null);
+    const res = await resetPasswordByLoginIdAndName(findLoginIdInput, findName, findNewPassword);
+    setFindLoading(false);
+    setFindResultMsg({ ok: res.success, text: res.message });
+    if (res.success) {
+      setFindNewPassword('');
+    }
+  };
 
   const handleGoogleLogin = async (intent: 'login' | 'signup' = 'login') => {
     setLoginErrorMsg(null);
@@ -677,57 +724,64 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </Text>
         </View>
 
-        {/* 상단 [로그인] / [회원가입] 전환 탭 */}
-        <View style={styles.modeTabContainer}>
-          <TouchableOpacity
-            style={[styles.modeTab, authMode === 'login' && styles.modeTabActive]}
-            onPress={() => {
-              setAuthMode('login');
-              setLoginErrorMsg(null);
-            }}
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name="log-in-outline"
-              size={16}
-              color={authMode === 'login' ? '#ffffff' : '#64748b'}
-            />
-            <Text style={[styles.modeTabText, authMode === 'login' && styles.modeTabTextActive]}>
-              로그인
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.modeTab, authMode === 'signup' && styles.modeTabActive]}
-            onPress={() => {
-              setAuthMode('signup');
-              setStep(1);
-            }}
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name="person-add-outline"
-              size={16}
-              color={authMode === 'signup' ? '#ffffff' : '#64748b'}
-            />
-            <Text style={[styles.modeTabText, authMode === 'signup' && styles.modeTabTextActive]}>
-              회원가입 (계정 생성)
-            </Text>
-          </TouchableOpacity>
-        </View>
-
         {/* 메인 카드 (오류 시 좌우로 흔들림) */}
         <Animated.View style={[styles.card, { transform: [{ translateX: shakeAnim }] }]}>
           {/* ==============================================================
-              MODE A: [로그인] 화면 (아이디 + 비밀번호 기반 DB 인증)
+              MODE A: [로그인] 화면
+              (위: 카카오톡 · Google 계속하기 / 중간: 아이디·비밀번호 / 아래: 찾기·회원가입)
              ============================================================== */}
           {authMode === 'login' && (
             <View>
-              <Text style={styles.stepTitle}>회원 로그인</Text>
+              <Text style={styles.stepTitle}>로그인</Text>
               <Text style={styles.stepDesc}>
-                회원가입 시 생성한 아이디와 비밀번호를 입력해 주세요. 등록되지 않은 계정은 로그인이 제한됩니다.
+                카카오톡·Google 계정 또는 아이디로 빠르게 시작해 보세요.
               </Text>
 
+              {/* 1) 소셜 로그인 (카카오톡 · Google) */}
+              <TouchableOpacity
+                style={[styles.kakaoBtn, { marginBottom: 10 }, isKakaoLoading && { opacity: 0.6 }]}
+                onPress={() => handleKakaoLogin('login')}
+                disabled={isKakaoLoading || isGoogleLoading}
+                activeOpacity={0.85}
+              >
+                {isKakaoLoading ? (
+                  <ActivityIndicator color="#191919" />
+                ) : (
+                  <>
+                    <Ionicons name="chatbubble" size={17} color="#191919" />
+                    <Text style={styles.kakaoBtnText}>카카오톡으로 계속하기</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.googleBtn, isGoogleLoading && { opacity: 0.6 }]}
+                onPress={() => handleGoogleLogin('login')}
+                disabled={isGoogleLoading || isKakaoLoading}
+                activeOpacity={0.85}
+              >
+                {isGoogleLoading ? (
+                  <ActivityIndicator color={COLORS.ink} />
+                ) : (
+                  <>
+                    <Image
+                      source={require('../../assets/google-g.png')}
+                      style={styles.googleLogoImg}
+                      resizeMode="contain"
+                    />
+                    <Text style={styles.googleBtnText}>Google로 계속하기</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              {/* 구분선 */}
+              <View style={styles.orDividerRow}>
+                <View style={styles.orDividerLine} />
+                <Text style={styles.orDividerText}>또는 아이디로 로그인</Text>
+                <View style={styles.orDividerLine} />
+              </View>
+
+              {/* 2) 아이디 / 비밀번호 입력 */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>아이디</Text>
                 <TextInput
@@ -783,61 +837,30 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 )}
               </TouchableOpacity>
 
-              {/* 구분선 & Google 소셜 로그인 */}
-              <View style={styles.orDividerRow}>
-                <View style={styles.orDividerLine} />
-                <Text style={styles.orDividerText}>또는</Text>
-                <View style={styles.orDividerLine} />
+              {/* 3) 하단 액션: 아이디/비밀번호 찾기 | 회원가입 */}
+              <View style={styles.loginFooterRow}>
+                <TouchableOpacity
+                  style={styles.loginFooterBtn}
+                  onPress={openFindModal}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.loginFooterBtnText}>아이디/비밀번호 찾기</Text>
+                </TouchableOpacity>
+                <View style={styles.loginFooterDivider} />
+                <TouchableOpacity
+                  style={styles.loginFooterBtn}
+                  onPress={() => {
+                    setAuthMode('signup');
+                    setStep(1);
+                    setLoginErrorMsg(null);
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.loginFooterBtnText, styles.loginFooterSignupText]}>
+                    회원가입
+                  </Text>
+                </TouchableOpacity>
               </View>
-
-              <TouchableOpacity
-                style={[styles.kakaoBtn, { marginBottom: 10 }, isKakaoLoading && { opacity: 0.6 }]}
-                onPress={() => handleKakaoLogin('login')}
-                disabled={isKakaoLoading || isGoogleLoading}
-                activeOpacity={0.85}
-              >
-                {isKakaoLoading ? (
-                  <ActivityIndicator color="#191919" />
-                ) : (
-                  <>
-                    <Ionicons name="chatbubble" size={17} color="#191919" />
-                    <Text style={styles.kakaoBtnText}>카카오톡으로 계속하기</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.googleBtn, isGoogleLoading && { opacity: 0.6 }]}
-                onPress={() => handleGoogleLogin('login')}
-                disabled={isGoogleLoading || isKakaoLoading}
-                activeOpacity={0.85}
-              >
-                {isGoogleLoading ? (
-                  <ActivityIndicator color={COLORS.ink} />
-                ) : (
-                  <>
-                    <Image
-                      source={require('../../assets/google-g.png')}
-                      style={styles.googleLogoImg}
-                      resizeMode="contain"
-                    />
-                    <Text style={styles.googleBtnText}>Google 계정으로 계속하기</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.switchModeLink}
-                onPress={() => {
-                  setAuthMode('signup');
-                  setStep(1);
-                }}
-              >
-                <Text style={styles.switchModeLinkText}>
-                  아직 계정이 없으신가요?{' '}
-                  <Text style={{ color: '#dc2626', fontWeight: '800' }}>회원가입 하러가기 →</Text>
-                </Text>
-              </TouchableOpacity>
             </View>
           )}
 
@@ -846,6 +869,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
              ============================================================== */}
           {authMode === 'signup' && (
             <View>
+              <TouchableOpacity
+                style={styles.backToLoginRow}
+                onPress={() => {
+                  setAuthMode('login');
+                  setLoginErrorMsg(null);
+                }}
+                activeOpacity={0.75}
+              >
+                <Ionicons name="arrow-back" size={16} color={COLORS.muted} />
+                <Text style={styles.backToLoginText}>로그인으로 돌아가기</Text>
+              </TouchableOpacity>
+
               <View style={styles.stepBar}>
                 {[
                   { num: 1, label: '1.계정생성' },
@@ -1600,6 +1635,179 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </View>
         </View>
       </PhoneModal>
+
+      {/* 아이디 / 비밀번호 찾기 모달 */}
+      <PhoneModal
+        visible={showFindModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowFindModal(false)}
+      >
+        <View style={styles.findOverlay}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setShowFindModal(false)}
+          />
+          <View style={styles.findCard}>
+            <View style={styles.findHeader}>
+              <Text style={styles.findTitle}>아이디 / 비밀번호 찾기</Text>
+              <TouchableOpacity
+                onPress={() => setShowFindModal(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Ionicons name="close" size={20} color={COLORS.muted} />
+              </TouchableOpacity>
+            </View>
+
+            {/* 내부 전환 탭 (아이디 찾기 | 비밀번호 재설정) */}
+            <View style={styles.findTabRow}>
+              <TouchableOpacity
+                style={[styles.findTabBtn, findTab === 'id' && styles.findTabBtnActive]}
+                onPress={() => {
+                  setFindTab('id');
+                  setFindResultMsg(null);
+                }}
+              >
+                <Text
+                  style={[styles.findTabText, findTab === 'id' && styles.findTabTextActive]}
+                >
+                  아이디 찾기
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.findTabBtn, findTab === 'pw' && styles.findTabBtnActive]}
+                onPress={() => {
+                  setFindTab('pw');
+                  setFindResultMsg(null);
+                }}
+              >
+                <Text
+                  style={[styles.findTabText, findTab === 'pw' && styles.findTabTextActive]}
+                >
+                  비밀번호 재설정
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {findTab === 'id' ? (
+              <View style={{ gap: 10 }}>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>가입 실명</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={findName}
+                    onChangeText={setFindName}
+                    placeholder="예: 홍길동"
+                  />
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>재학 학교명</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={findSchool}
+                    onChangeText={setFindSchool}
+                    placeholder="예: 서울고등학교"
+                    onSubmitEditing={handleFindIdSubmit}
+                  />
+                </View>
+                {findResultMsg && (
+                  <View
+                    style={[
+                      styles.findResultBox,
+                      findResultMsg.ok ? styles.findResultOk : styles.findResultErr,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.findResultText,
+                        findResultMsg.ok ? { color: '#15803d' } : { color: '#dc2626' },
+                      ]}
+                    >
+                      {findResultMsg.text}
+                    </Text>
+                  </View>
+                )}
+                <TouchableOpacity
+                  style={[styles.finishBtn, findLoading && { opacity: 0.6 }]}
+                  onPress={handleFindIdSubmit}
+                  disabled={findLoading}
+                  activeOpacity={0.85}
+                >
+                  {findLoading ? (
+                    <ActivityIndicator color="#ffffff" />
+                  ) : (
+                    <Text style={styles.finishBtnText}>아이디 조회하기</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={{ gap: 10 }}>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>아이디</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={findLoginIdInput}
+                    onChangeText={setFindLoginIdInput}
+                    placeholder="가입한 아이디 입력"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>가입 실명</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={findName}
+                    onChangeText={setFindName}
+                    placeholder="예: 홍길동"
+                  />
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>새 비밀번호 (4자 이상)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={findNewPassword}
+                    onChangeText={setFindNewPassword}
+                    placeholder="새 비밀번호를 입력하세요"
+                    secureTextEntry
+                    onSubmitEditing={handleResetPwSubmit}
+                  />
+                </View>
+                {findResultMsg && (
+                  <View
+                    style={[
+                      styles.findResultBox,
+                      findResultMsg.ok ? styles.findResultOk : styles.findResultErr,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.findResultText,
+                        findResultMsg.ok ? { color: '#15803d' } : { color: '#dc2626' },
+                      ]}
+                    >
+                      {findResultMsg.text}
+                    </Text>
+                  </View>
+                )}
+                <TouchableOpacity
+                  style={[styles.finishBtn, findLoading && { opacity: 0.6 }]}
+                  onPress={handleResetPwSubmit}
+                  disabled={findLoading}
+                  activeOpacity={0.85}
+                >
+                  {findLoading ? (
+                    <ActivityIndicator color="#ffffff" />
+                  ) : (
+                    <Text style={styles.finishBtnText}>비밀번호 변경하기</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </View>
+      </PhoneModal>
     </SafeAreaView>
   );
 };
@@ -2176,5 +2384,116 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: COLORS.ink,
+  },
+  loginFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 18,
+    gap: 14,
+  },
+  loginFooterBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+  },
+  loginFooterBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  loginFooterSignupText: {
+    color: COLORS.accent,
+    fontWeight: '800',
+  },
+  loginFooterDivider: {
+    width: 1,
+    height: 12,
+    backgroundColor: COLORS.border,
+  },
+  backToLoginRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 14,
+    alignSelf: 'flex-start',
+  },
+  backToLoginText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  findOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  findCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    padding: 20,
+    gap: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+  findHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  findTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  findTabRow: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.sageCard,
+    borderRadius: 10,
+    padding: 3,
+    gap: 4,
+  },
+  findTabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  findTabBtnActive: {
+    backgroundColor: COLORS.surface,
+  },
+  findTabText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  findTabTextActive: {
+    color: COLORS.ink,
+    fontWeight: '800',
+  },
+  findResultBox: {
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+  },
+  findResultOk: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#bbf7d0',
+  },
+  findResultErr: {
+    backgroundColor: '#fef2f2',
+    borderColor: '#fecaca',
+  },
+  findResultText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    lineHeight: 18,
   },
 });

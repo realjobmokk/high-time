@@ -1048,6 +1048,99 @@ export async function loginWithUsernamePassword(
   };
 }
 
+/**
+ * 아이디 찾기: 가입 시 입력한 실명 + 학교명으로 아이디(login_id) 조회
+ */
+export async function findLoginIdByNameAndSchool(
+  name: string,
+  schoolName: string
+): Promise<{ found: boolean; loginIds: string[]; message?: string }> {
+  const cleanName = name.trim();
+  const cleanSchool = schoolName.trim();
+  if (!cleanName || !cleanSchool) {
+    return { found: false, loginIds: [], message: '이름과 학교명을 모두 입력해 주세요.' };
+  }
+  if (!supabase) {
+    return { found: false, loginIds: [], message: 'DB 연결을 확인할 수 없습니다.' };
+  }
+
+  const { data, error } = await supabase
+    .from('users')
+    .select('login_id, school_name')
+    .eq('name', cleanName)
+    .ilike('school_name', `%${cleanSchool}%`)
+    .not('login_id', 'is', null);
+
+  if (error || !data || data.length === 0) {
+    return {
+      found: false,
+      loginIds: [],
+      message: '일치하는 가입 계정을 찾지 못했습니다. 이름과 학교명을 확인해 주세요.',
+    };
+  }
+
+  const ids = Array.from(
+    new Set(
+      data
+        .map((r: any) => String(r.login_id || '').trim())
+        .filter((id: string) => Boolean(id))
+    )
+  );
+  if (ids.length === 0) {
+    return { found: false, loginIds: [], message: '일치하는 아이디가 없습니다.' };
+  }
+
+  return { found: true, loginIds: ids };
+}
+
+/**
+ * 비밀번호 재설정: 아이디 + 가입 실명 확인 후 새 비밀번호를 SHA-256 해시로 업데이트
+ */
+export async function resetPasswordByLoginIdAndName(
+  loginId: string,
+  name: string,
+  newPassword: string
+): Promise<{ success: boolean; message: string }> {
+  const cleanId = loginId.trim().toLowerCase();
+  const cleanName = name.trim();
+  if (!cleanId || !cleanName || !newPassword) {
+    return { success: false, message: '아이디, 이름, 새 비밀번호를 모두 입력해 주세요.' };
+  }
+  if (newPassword.length < 4) {
+    return { success: false, message: '새 비밀번호는 4자 이상으로 입력해 주세요.' };
+  }
+  if (!supabase) {
+    return { success: false, message: 'DB 연결을 확인할 수 없습니다.' };
+  }
+
+  const { data, error } = await supabase
+    .from('users')
+    .select('login_id, name')
+    .eq('login_id', cleanId)
+    .eq('name', cleanName)
+    .limit(1);
+
+  if (error || !data || data.length === 0) {
+    return {
+      success: false,
+      message: '아이디와 이름이 일치하는 계정을 찾을 수 없습니다.',
+    };
+  }
+
+  const hashedPassword = await hashPassword(newPassword);
+  const { error: updateErr } = await supabase
+    .from('users')
+    .update({ password: hashedPassword })
+    .eq('login_id', cleanId)
+    .eq('name', cleanName);
+
+  if (updateErr) {
+    return { success: false, message: '비밀번호 변경 중 오류가 발생했습니다.' };
+  }
+
+  return { success: true, message: '비밀번호가 성공적으로 변경되었습니다. 새 비밀번호로 로그인해 주세요.' };
+}
+
 /** 소셜 로그인 + PASS 본인인증 + 재학증명서 PDF 대조 검증 완료된 학생 정보를 DB에 저장 */
 export async function saveVerifiedUserToDb(
   user: CurrentUser,
