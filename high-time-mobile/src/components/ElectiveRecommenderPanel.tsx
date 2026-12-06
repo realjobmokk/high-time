@@ -1313,7 +1313,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
     paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 99,
@@ -1341,7 +1341,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   filterPillActive: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
   },
   filterPillText: {
     fontSize: 12.5,
@@ -1441,7 +1441,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pickCircleActive: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
   },
 
   /* 바텀시트 */
@@ -1487,7 +1487,7 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   customAddBtn: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
     paddingHorizontal: 16,
     borderRadius: 14,
     alignItems: 'center',
@@ -1510,7 +1510,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.sageCard,
   },
   presetChipActive: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
   },
   presetChipText: {
     fontSize: 13,
@@ -1544,7 +1544,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 50,
     borderRadius: 15,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },

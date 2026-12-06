@@ -1022,7 +1022,10 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
               activeOpacity={0.78}
             >
               <View style={styles.rowBetween}>
-                <Text style={styles.quickLabel}>목표 등급</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Ionicons name="flag" size={13} color={COLORS.accent} />
+                  <Text style={styles.quickLabel}>목표 등급</Text>
+                </View>
                 <Ionicons name="chevron-forward" size={14} color={COLORS.muted} />
               </View>
               <Text style={styles.quickValue} numberOfLines={1}>
@@ -1047,7 +1050,10 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
               activeOpacity={0.78}
             >
               <View style={styles.rowBetween}>
-                <Text style={styles.quickLabel}>가늠 대학</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Ionicons name="school" size={14} color={COLORS.accent} />
+                  <Text style={styles.quickLabel}>가늠 대학</Text>
+                </View>
                 <Ionicons name="chevron-forward" size={14} color={COLORS.muted} />
               </View>
               <Text style={styles.quickValue} numberOfLines={1}>
@@ -1548,17 +1554,17 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
   },
   subTabTextActive: {
-    color: COLORS.ink,
+    color: COLORS.accent,
     fontWeight: '800',
   },
   subTabLine: {
-    height: 2,
+    height: 2.5,
     width: '60%',
     borderRadius: 2,
     backgroundColor: 'transparent',
   },
   subTabLineActive: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
   },
 
   /* 상단 히어로 (배경 위 여백형) */
@@ -1612,7 +1618,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   semPillActive: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
   },
   semPillTitle: {
     fontSize: 12,
@@ -1683,7 +1689,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 99,
@@ -1768,7 +1774,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   presetPillActive: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
   },
   presetPillText: {
     fontSize: 13,
@@ -1821,14 +1827,14 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 52,
     borderRadius: 16,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   timerPauseBtn: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: COLORS.ink,
   },
   timerPrimaryText: {
     fontSize: 15,
@@ -1918,7 +1924,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.sageCard,
   },
   quickChipActive: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
   },
   quickChipText: {
     fontSize: 12.5,
@@ -1949,7 +1955,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 50,
     borderRadius: 15,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1994,9 +2000,9 @@ const styles = StyleSheet.create({
   goalBigInput: {
     fontSize: 44,
     fontWeight: '900',
-    color: COLORS.ink,
+    color: COLORS.accent,
     borderBottomWidth: 2,
-    borderBottomColor: COLORS.ink,
+    borderBottomColor: COLORS.accent,
     minWidth: 100,
     textAlign: 'center',
     paddingVertical: 4,
