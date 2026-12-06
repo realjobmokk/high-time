@@ -202,9 +202,15 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
           <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
             {/* 작성자 정보 카드 */}
             <View style={styles.authorRow}>
-              {isPostMine && !post.author.isAnonymous && currentUser.profileImage ? (
+              {!post.author.isAnonymous &&
+              (post.author.avatarUrl || (isPostMine ? currentUser.profileImage : undefined)) ? (
                 <Image
-                  source={{ uri: currentUser.profileImage }}
+                  source={{
+                    uri:
+                      post.author.avatarUrl ||
+                      (isPostMine ? currentUser.profileImage : undefined) ||
+                      '',
+                  }}
                   style={{ width: 38, height: 38, borderRadius: 19 }}
                 />
               ) : (

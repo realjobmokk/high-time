@@ -71,6 +71,7 @@ export interface MajorPost {
     grade: string;
     isAnonymous: boolean;
     avatarColor?: string;
+    avatarUrl?: string;
     isMine?: boolean;
   };
   likes: number;

@@ -1070,6 +1070,7 @@ export default function App() {
             p.commentCount === nextList[i].commentCount &&
             p.scraps === nextList[i].scraps &&
             p.title === nextList[i].title &&
+            p.author.avatarUrl === nextList[i].author.avatarUrl &&
             p.isLikedByUser === nextList[i].isLikedByUser &&
             p.isScrappedByUser === nextList[i].isScrappedByUser
         )
@@ -1641,6 +1642,9 @@ export default function App() {
           setGoogleLoginError(null);
           setGooglePendingUser(null);
           setCurrentSchool(matchedSchool);
+          if (gUser.avatarUrl) {
+            saveUserAvatarToDb(existingDbUser.username, gUser.avatarUrl).catch(() => {});
+          }
           setCurrentUser((prev) => ({
             ...prev,
             id: gUser.id,

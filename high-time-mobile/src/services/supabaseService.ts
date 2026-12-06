@@ -98,6 +98,27 @@ export async function fetchMajorPostsFromDb(): Promise<MajorPost[] | null> {
     return null;
   }
 
+  // 작성자 프로필 이미지(avatar_url) 매칭용 맵 조회 (다른 계정에서도 구글/커스텀 프로필 사진 표시)
+  const avatarMap = new Map<string, string>();
+  try {
+    const { data: userAvatars } = await supabase
+      .from('users')
+      .select('name, school_name, avatar_url')
+      .not('avatar_url', 'is', null);
+    if (Array.isArray(userAvatars)) {
+      for (const u of userAvatars as any[]) {
+        const url = String(u?.avatar_url || '').trim();
+        const name = String(u?.name || '').trim();
+        const school = String(u?.school_name || '').trim();
+        if (!url || !name) continue;
+        avatarMap.set(`${name}__${school}`, url);
+        avatarMap.set(`${name}학생__${school}`, url);
+        if (!avatarMap.has(name)) avatarMap.set(name, url);
+        if (!avatarMap.has(`${name}학생`)) avatarMap.set(`${name}학생`, url);
+      }
+    }
+  } catch {}
+
   return data
     .filter((row: any) => {
       const id = String(row.id || '');
@@ -109,28 +130,36 @@ export async function fetchMajorPostsFromDb(): Promise<MajorPost[] | null> {
         row.status !== '동기화'
       );
     })
-    .map((row: any) => ({
-    id: row.id,
-    majorId: row.major_id,
-    majorName: row.major_name,
-    tag: row.tag,
-    title: row.title,
-    content: row.content,
-    author: {
-      nickname: row.author_nickname,
-      school: row.author_school,
-      grade: row.author_grade,
-      isAnonymous: row.is_anonymous,
-      avatarColor: row.avatar_color,
-    },
-    likes: row.likes,
-    scraps: row.scraps,
-    commentCount: row.comment_count,
-    isMine: false, // 로그인한 사용자(이름+학교) 기준으로 클라이언트에서 동적 판별
-    createdAt: formatRelativeTime(row.created_at, row.created_at_label),
-    images: Array.isArray(row.images) ? row.images : [],
-    comments: Array.isArray(row.comments) ? row.comments : [],
-  }));
+    .map((row: any) => {
+      const nick = String(row.author_nickname || '').trim();
+      const school = String(row.author_school || '').trim();
+      const matchedAvatar = row.is_anonymous
+        ? undefined
+        : avatarMap.get(`${nick}__${school}`) || avatarMap.get(nick) || undefined;
+      return {
+        id: row.id,
+        majorId: row.major_id,
+        majorName: row.major_name,
+        tag: row.tag,
+        title: row.title,
+        content: row.content,
+        author: {
+          nickname: row.author_nickname,
+          school: row.author_school,
+          grade: row.author_grade,
+          isAnonymous: row.is_anonymous,
+          avatarColor: row.avatar_color,
+          avatarUrl: matchedAvatar,
+        },
+        likes: row.likes,
+        scraps: row.scraps,
+        commentCount: row.comment_count,
+        isMine: false, // 로그인한 사용자(이름+학교) 기준으로 클라이언트에서 동적 판별
+        createdAt: formatRelativeTime(row.created_at, row.created_at_label),
+        images: Array.isArray(row.images) ? row.images : [],
+        comments: Array.isArray(row.comments) ? row.comments : [],
+      };
+    });
 }
 
 /** 전공게시판 새 글을 DB에 저장 */

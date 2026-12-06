@@ -147,9 +147,15 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
 
               <View style={styles.authorChatRow}>
                 <View style={styles.authorLeft}>
-                  {mine && !post.author.isAnonymous && currentUser.profileImage ? (
+                  {!post.author.isAnonymous &&
+                  (post.author.avatarUrl || (mine ? currentUser.profileImage : undefined)) ? (
                     <Image
-                      source={{ uri: currentUser.profileImage }}
+                      source={{
+                        uri:
+                          post.author.avatarUrl ||
+                          (mine ? currentUser.profileImage : undefined) ||
+                          '',
+                      }}
                       style={styles.authorAvatarImg}
                     />
                   ) : (
