@@ -58,6 +58,7 @@ type AdmissionType = 'gyogwa' | 'jonghap' | 'rural' | 'regional' | 'opportunity'
 interface AdmissionTrackMeta {
   key: AdmissionType;
   label: string;
+  shortLabel: string;
   desc: string;
 }
 
@@ -65,26 +66,31 @@ const ADMISSION_TRACKS: AdmissionTrackMeta[] = [
   {
     key: 'gyogwa',
     label: '학생부교과',
+    shortLabel: '교과',
     desc: '내신 정량 평가 중심 · 기준 컷 그대로 적용 (수능 최저 확인 필수)',
   },
   {
     key: 'jonghap',
     label: '학생부종합',
+    shortLabel: '종합',
     desc: '세특·진로활동 정성 평가 반영 · 교과 대비 약 0.3~0.5등급 완화',
   },
   {
     key: 'rural',
     label: '농어촌',
+    shortLabel: '농어촌',
     desc: '정원외 농어촌 특별전형(6년/12년) · 일반 대비 약 0.5~0.8등급 완화',
   },
   {
     key: 'regional',
     label: '지역인재',
+    shortLabel: '지역인재',
     desc: '비수도권 고교 출신 지역인재 전형 · 지방 거점·사립대 약 0.4~0.6등급 완화',
   },
   {
     key: 'opportunity',
     label: '기회균형',
+    shortLabel: '기회균형',
     desc: '기회균형·고른기회·사회배려 전형 · 일반 대비 약 0.4~0.8등급 완화',
   },
 ];
@@ -589,6 +595,7 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
   const [isAdding, setIsAdding] = useState(false);
   const [showGoalModal, setShowGoalModal] = useState(false);
   const [showUniModal, setShowUniModal] = useState(false);
+  const [uniTierTab, setUniTierTab] = useState<'safe' | 'fit' | 'reach'>('fit');
 
   // 과목 추가 시 빠르게 고를 수 있는 대표 고교 과목 목록
   const QUICK_RANK_SUBJECTS = [
@@ -1453,23 +1460,25 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
               </TouchableOpacity>
             </View>
 
-            <View style={styles.admissionWrap}>
+            {/* 1줄 전형 선택 바 (두 줄로 넘어가지 않는 깔끔한 단일 행) */}
+            <View style={styles.admissionBar}>
               {ADMISSION_TRACKS.map((track) => {
                 const active = admissionType === track.key;
                 return (
                   <TouchableOpacity
                     key={track.key}
-                    style={[styles.admissionChip, active && styles.admissionChipActive]}
+                    style={[styles.admissionTab, active && styles.admissionTabActive]}
                     onPress={() => setAdmissionType(track.key)}
                     activeOpacity={0.78}
                   >
                     <Text
                       style={[
-                        styles.admissionChipText,
-                        active && styles.admissionChipTextActive,
+                        styles.admissionTabText,
+                        active && styles.admissionTabTextActive,
                       ]}
+                      numberOfLines={1}
                     >
-                      {track.label}
+                      {track.shortLabel}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -1481,70 +1490,122 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
                 <Text style={styles.emptyText}>내신 과목을 입력하면 추천 대학이 표시돼요</Text>
               </View>
             ) : (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 6 }}>
-                {(
-                  [
-                    {
-                      key: 'safe',
-                      label: '안정',
-                      color: '#15803d',
-                      bg: '#eafaf0',
-                      list: gradeStats.matched.safe,
-                    },
-                    {
-                      key: 'fit',
-                      label: '적정',
-                      color: COLORS.accent,
-                      bg: '#fef2f2',
-                      list: gradeStats.matched.fit,
-                    },
-                    {
-                      key: 'reach',
-                      label: '소신',
-                      color: '#b45309',
-                      bg: '#fffbeb',
-                      list: gradeStats.matched.reach,
-                    },
-                  ] as const
-                )
-                  .filter((tier) => tier.list.length > 0)
-                  .map((tier) => (
-                    <View key={tier.key} style={styles.tierCard}>
-                      <View style={styles.tierHeaderRow}>
-                        <View style={[styles.tierPill, { backgroundColor: tier.bg }]}>
-                          <Text style={[styles.tierPillText, { color: tier.color }]}>
-                            {tier.label}
-                          </Text>
-                        </View>
-                        <Text style={styles.tierCountText}>{tier.list.length}곳</Text>
-                      </View>
+              <>
+                {/* 큼직한 3칸 안정 · 적정 · 소신 전환 탭 */}
+                <View style={styles.tierTabRow}>
+                  {(
+                    [
+                      {
+                        key: 'safe',
+                        label: '안정',
+                        color: '#15803d',
+                        bg: '#eafaf0',
+                        count: gradeStats.matched.safe.length,
+                      },
+                      {
+                        key: 'fit',
+                        label: '적정',
+                        color: COLORS.accent,
+                        bg: '#fef2f2',
+                        count: gradeStats.matched.fit.length,
+                      },
+                      {
+                        key: 'reach',
+                        label: '소신',
+                        color: '#b45309',
+                        bg: '#fffbeb',
+                        count: gradeStats.matched.reach.length,
+                      },
+                    ] as const
+                  ).map((tier) => {
+                    const active = uniTierTab === tier.key;
+                    return (
+                      <TouchableOpacity
+                        key={tier.key}
+                        style={[
+                          styles.tierBigTab,
+                          active && { backgroundColor: tier.bg, borderColor: tier.color },
+                        ]}
+                        onPress={() => setUniTierTab(tier.key)}
+                        activeOpacity={0.78}
+                      >
+                        <Text
+                          style={[
+                            styles.tierBigTabLabel,
+                            active && { color: tier.color },
+                          ]}
+                        >
+                          {tier.label}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.tierBigTabCount,
+                            active && { color: tier.color },
+                          ]}
+                        >
+                          {tier.count}곳
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
 
-                      <View>
-                        {tier.list.map((u, idx) => (
-                          <View
-                            key={`${tier.key}-${u.name}-${u.dept}`}
-                            style={[
-                              styles.uniRow,
-                              idx < tier.list.length - 1 && styles.uniRowDivider,
-                            ]}
-                          >
-                            <View style={styles.uniRowLeft}>
-                              <Text style={styles.uniRowName} numberOfLines={1}>
-                                {u.name}
-                              </Text>
-                              <Text style={styles.uniRowDept} numberOfLines={1}>
-                                {u.dept}
-                              </Text>
-                            </View>
-                            <View style={styles.uniCutBadge}>
-                              <Text style={styles.uniCutText}>{u.cut.toFixed(1)}</Text>
-                            </View>
-                          </View>
-                        ))}
+                {/* 선택된 구간의 대학 목록 (넓고 시원한 행 리스트) */}
+                {(() => {
+                  const activeList =
+                    uniTierTab === 'safe'
+                      ? gradeStats.matched.safe
+                      : uniTierTab === 'fit'
+                      ? gradeStats.matched.fit
+                      : gradeStats.matched.reach;
+                  const activeColor =
+                    uniTierTab === 'safe'
+                      ? '#15803d'
+                      : uniTierTab === 'fit'
+                      ? COLORS.accent
+                      : '#b45309';
+
+                  if (activeList.length === 0) {
+                    return (
+                      <View style={styles.emptyBox}>
+                        <Text style={styles.emptyText}>해당 구간의 추천 대학이 없어요</Text>
                       </View>
-                    </View>
-                  ))}
-              </ScrollView>
+                    );
+                  }
+
+                  return (
+                    <ScrollView
+                      showsVerticalScrollIndicator={false}
+                      style={{ maxHeight: 280 }}
+                      contentContainerStyle={{ paddingBottom: 4 }}
+                    >
+                      {activeList.map((u, idx) => (
+                        <View
+                          key={`${uniTierTab}-${u.name}-${u.dept}`}
+                          style={[
+                            styles.uniRow,
+                            idx < activeList.length - 1 && styles.uniRowDivider,
+                          ]}
+                        >
+                          <View style={styles.uniRowLeft}>
+                            <Text style={styles.uniRowName} numberOfLines={1}>
+                              {u.name}
+                            </Text>
+                            <Text style={styles.uniRowDept} numberOfLines={1}>
+                              {u.dept}
+                            </Text>
+                          </View>
+                          <View style={styles.uniCutBadge}>
+                            <Text style={[styles.uniCutText, { color: activeColor }]}>
+                              {u.cut.toFixed(1)}등급
+                            </Text>
+                          </View>
+                        </View>
+                      ))}
+                    </ScrollView>
+                  );
+                })()}
+              </>
             )}
 
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
@@ -2062,54 +2123,56 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.ink,
   },
-  tierCard: {
-    backgroundColor: COLORS.bg,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 6,
-    gap: 8,
-  },
-  admissionWrap: {
+  admissionBar: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    backgroundColor: COLORS.sageCard,
+    borderRadius: 12,
+    padding: 3,
+    gap: 3,
+    flexShrink: 0,
+  },
+  admissionTab: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  admissionTabActive: {
+    backgroundColor: COLORS.surface,
+  },
+  admissionTabText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  admissionTabTextActive: {
+    color: COLORS.ink,
+    fontWeight: '800',
+  },
+  tierTabRow: {
+    flexDirection: 'row',
     gap: 8,
     flexShrink: 0,
   },
-  admissionChip: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 99,
-    backgroundColor: COLORS.sageCard,
+  tierBigTab: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
   },
-  admissionChipActive: {
-    backgroundColor: COLORS.accent,
-  },
-  admissionChipText: {
-    fontSize: 13,
-    fontWeight: '700',
+  tierBigTabLabel: {
+    fontSize: 16,
+    fontWeight: '900',
     color: COLORS.ink,
   },
-  admissionChipTextActive: {
-    color: '#ffffff',
-  },
-  tierHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 2,
-  },
-  tierPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 99,
-  },
-  tierPillText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  tierCountText: {
-    fontSize: 12,
+  tierBigTabCount: {
+    fontSize: 12.5,
     fontWeight: '700',
     color: COLORS.muted,
   },
@@ -2117,40 +2180,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 11,
+    paddingVertical: 15,
     gap: 10,
   },
   uniRowDivider: {
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: COLORS.sageCard,
   },
   uniRowLeft: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
+    gap: 2,
   },
   uniRowName: {
-    fontSize: 14.5,
+    fontSize: 16,
     fontWeight: '800',
     color: COLORS.ink,
   },
   uniRowDept: {
-    flex: 1,
     fontSize: 13,
     fontWeight: '600',
     color: COLORS.muted,
   },
   uniCutBadge: {
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 8,
+    backgroundColor: COLORS.bg,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 10,
   },
   uniCutText: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '800',
-    color: COLORS.ink,
     fontVariant: ['tabular-nums'],
   },
 });
