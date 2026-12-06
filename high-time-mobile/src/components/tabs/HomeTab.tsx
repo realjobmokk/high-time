@@ -31,9 +31,13 @@ import {
   buildUserChatKey,
   fetchMealVotesFromDb,
   toggleMealVoteInDb,
+  fetchUserCalendarEventsFromDb,
 } from '../../services/supabaseService';
 import { TimetableModal, getPeriodSchedule } from '../../modals/TimetableModal';
-import { ScheduleCalendarModal } from '../../modals/ScheduleCalendarModal';
+import {
+  ScheduleCalendarModal,
+  CustomCalendarEvent,
+} from '../../modals/ScheduleCalendarModal';
 import { SkeletonBox } from '../SkeletonBox';
 import { COLORS } from '../../theme/colors';
 
@@ -117,6 +121,46 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       isMounted = false;
     };
   }, [currentSchool, isPreviewMode]);
+
+  // 달력에 사용자가 직접 추가한 개인 일정 로드 (로컬 즉시 복원 + DB 동기화)
+  const [userCalendarEvents, setUserCalendarEvents] = useState<CustomCalendarEvent[]>([]);
+  useEffect(() => {
+    if (isPreviewMode) {
+      setUserCalendarEvents([]);
+      return;
+    }
+    let active = true;
+    const calendarUserKey = buildUserChatKey(
+      currentUser.username,
+      currentUser.name,
+      currentSchool.name
+    );
+    const storageKey = `hightime_custom_calendar_events_${encodeURIComponent(
+      currentUser.username || `${currentSchool.name}_${currentUser.name}`
+    )}`;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(storageKey);
+        setUserCalendarEvents(raw ? JSON.parse(raw) : []);
+      }
+    } catch {
+      setUserCalendarEvents([]);
+    }
+    if (calendarUserKey) {
+      fetchUserCalendarEventsFromDb(calendarUserKey).then((dbEvents) => {
+        if (!active || !dbEvents) return;
+        setUserCalendarEvents(dbEvents);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(storageKey, JSON.stringify(dbEvents));
+          }
+        } catch {}
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [currentUser.username, currentUser.name, currentSchool.name, isPreviewMode]);
 
   const displayMenu = mealInfo?.menu || [];
   const displayCalorie = mealInfo?.calorie || '-';
@@ -252,7 +296,56 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   const displayName = (currentUser.name || currentUser.nickname || '학생').trim();
   const shortSchoolName = currentSchool.name.replace('고등학교', '고');
   const topHotPost = hotPosts[0] || null;
-  const visibleSchedules = dDayList.slice(0, 2);
+
+  // 달력에 추가한 사용자 일정 + NEIS 학사일정을 D-Day가 가까운 순으로 병합
+  const visibleSchedules = (() => {
+    const todayStart = new Date(
+      nowTime.getFullYear(),
+      nowTime.getMonth(),
+      nowTime.getDate()
+    ).getTime();
+
+    const parseDdayNum = (dDayStr: string): number => {
+      if (!dDayStr) return 9999;
+      if (dDayStr.toUpperCase() === 'D-DAY') return 0;
+      const m = dDayStr.match(/D-(\d+)/i);
+      return m ? Number(m[1]) : 9999;
+    };
+
+    const customItems: (DDayItem & { _sortDays: number; _isCustom: boolean })[] =
+      userCalendarEvents
+        .map((ev) => {
+          const [y, m, d] = (ev.date || '').split('-').map(Number);
+          if (!y || !m || !d) return null;
+          const evTime = new Date(y, m - 1, d).getTime();
+          const diffDays = Math.round((evTime - todayStart) / (1000 * 60 * 60 * 24));
+          if (diffDays < 0) return null;
+          return {
+            title: ev.title,
+            dDay: diffDays === 0 ? 'D-Day' : `D-${diffDays}`,
+            targetDate: `${m}월 ${d}일`,
+            _sortDays: diffDays,
+            _isCustom: true,
+          };
+        })
+        .filter((x): x is DDayItem & { _sortDays: number; _isCustom: boolean } => x !== null);
+
+    const neisItems: (DDayItem & { _sortDays: number; _isCustom: boolean })[] = dDayList.map(
+      (item) => ({
+        ...item,
+        _sortDays: parseDdayNum(item.dDay),
+        _isCustom: false,
+      })
+    );
+
+    const merged = [...customItems, ...neisItems].sort((a, b) => {
+      if (a._sortDays !== b._sortDays) return a._sortDays - b._sortDays;
+      if (a._isCustom !== b._isCustom) return a._isCustom ? -1 : 1;
+      return 0;
+    });
+
+    return merged.slice(0, 4);
+  })();
 
   return (
     <ScrollView
@@ -601,6 +694,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         currentUser={currentUser}
         currentSchool={currentSchool}
         onClose={() => setIsCalendarModalOpen(false)}
+        onEventsChange={setUserCalendarEvents}
       />
     </ScrollView>
   );
@@ -1042,10 +1136,12 @@ const styles = StyleSheet.create({
   // 4. 다가오는 일정
   scheduleGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
   },
   scheduleCard: {
-    flex: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,

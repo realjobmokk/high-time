@@ -41,7 +41,7 @@ const CATEGORY_OPTIONS: { label: EventCategory; color: string; bg: string }[] = 
   { label: '동아리', color: '#374151', bg: '#eef0f3' },
 ];
 
-interface CustomCalendarEvent {
+export interface CustomCalendarEvent {
   id: string;
   date: string; // YYYY-MM-DD
   day: number;
@@ -59,6 +59,7 @@ interface ScheduleCalendarModalProps {
   currentUser: CurrentUser;
   currentSchool: School;
   onClose: () => void;
+  onEventsChange?: (events: CustomCalendarEvent[]) => void;
 }
 
 const WEEK_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -68,6 +69,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
   currentUser,
   currentSchool,
   onClose,
+  onEventsChange,
 }) => {
   const now = new Date();
   const [viewYear, setViewYear] = useState(now.getFullYear());
@@ -143,6 +145,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
       fetchUserCalendarEventsFromDb(calendarUserKey).then((dbEvents) => {
         if (!active || !dbEvents) return;
         setCustomEvents(dbEvents);
+        onEventsChange?.(dbEvents);
         try {
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem(storageKey, JSON.stringify(dbEvents));
@@ -157,6 +160,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
 
   const saveCustomEvents = (next: CustomCalendarEvent[]) => {
     setCustomEvents(next);
+    onEventsChange?.(next);
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(storageKey, JSON.stringify(next));
