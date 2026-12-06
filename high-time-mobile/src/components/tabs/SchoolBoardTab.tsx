@@ -27,6 +27,7 @@ interface SchoolBoardTabProps {
   onToggleLike: (postId: string) => void;
   onAddComment: (postId: string, content: string, isAnonymous: boolean) => void;
   onDeleteComment: (postId: string, commentId: string) => void;
+  onReportPost?: (post: SchoolPost) => void;
 }
 
 const SCHOOL_CATEGORIES = ['전체', '자유게시판', '정보/세특', '동아리', '분실물'];
@@ -40,6 +41,7 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
   onToggleLike,
   onAddComment,
   onDeleteComment,
+  onReportPost,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState('전체');
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
@@ -348,9 +350,45 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
                 </View>
                 <View style={styles.detailHeader}>
                   <Text style={styles.detailHeaderTitle}>우리학교 게시글</Text>
-                  <TouchableOpacity onPress={closeDetailWithSlide}>
-                    <Ionicons name="close" size={22} color="#64748b" />
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    {selectedPost &&
+                      onReportPost &&
+                      !(
+                        Boolean(selectedPost.isMine) ||
+                        selectedPost.author === currentUser.name ||
+                        (Boolean(currentUser.nickname) &&
+                          selectedPost.author === currentUser.nickname)
+                      ) && (
+                        <TouchableOpacity
+                          onPress={() => {
+                            const target = selectedPost;
+                            setSelectedPostId(null);
+                            setTimeout(
+                              () => onReportPost(target),
+                              Platform.OS === 'web' ? 0 : 280
+                            );
+                          }}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 3,
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
+                            borderRadius: 7,
+                            backgroundColor: COLORS.sageCard,
+                          }}
+                          activeOpacity={0.75}
+                        >
+                          <Ionicons name="flag-outline" size={14} color={COLORS.muted} />
+                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.muted }}>
+                            신고
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                    <TouchableOpacity onPress={closeDetailWithSlide}>
+                      <Ionicons name="close" size={22} color="#64748b" />
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
 

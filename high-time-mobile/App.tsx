@@ -70,6 +70,12 @@ import { NotificationModal } from './src/modals/NotificationModal';
 import { WritePostModal } from './src/modals/WritePostModal';
 import { PostDetailModal } from './src/modals/PostDetailModal';
 import { AskQuestionModal } from './src/modals/AskQuestionModal';
+import { ReportPostModal } from './src/modals/ReportPostModal';
+import {
+  loadHiddenPostIds,
+  submitPostReport,
+  ReportBoardType,
+} from './src/services/reportService';
 import { ChatRequestModal } from './src/modals/ChatRequestModal';
 
 // Supabase (PostgreSQL on AWS) 데이터베이스 서비스 임포트
@@ -706,6 +712,53 @@ export default function App() {
 
   // 현재 로그인한 사용자의 채팅 식별자
   const myChatKey = buildUserChatKey(currentUser.username, currentUser.name, currentSchool.name);
+
+  // 게시글 신고 모달 및 신고 후 숨김 처리된 게시글 ID 목록
+  const [hiddenPostIds, setHiddenPostIds] = useState<Set<string>>(() =>
+    loadHiddenPostIds(myChatKey)
+  );
+  const [reportTarget, setReportTarget] = useState<{
+    boardType: ReportBoardType;
+    postId: string;
+    postTitle: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setHiddenPostIds(loadHiddenPostIds(myChatKey));
+  }, [myChatKey]);
+
+  const handleSubmitReport = async (reason: string, detail: string, hideForMe: boolean) => {
+    if (!reportTarget) return;
+    const target = reportTarget;
+    setReportTarget(null);
+
+    const res = await submitPostReport({
+      boardType: target.boardType,
+      postId: target.postId,
+      postTitle: target.postTitle,
+      reason,
+      detail,
+      reporterKey: myChatKey,
+      hideForMe,
+    });
+
+    if (hideForMe) {
+      setHiddenPostIds((prev) => {
+        const next = new Set(prev);
+        next.add(target.postId);
+        return next;
+      });
+    }
+
+    Alert.alert(
+      '신고 접수 완료',
+      res.alreadyReported
+        ? '이미 신고하신 게시글입니다.'
+        : hideForMe
+        ? '신고가 접수되었으며, 해당 게시글을 내 화면에서 숨겼습니다.'
+        : '신고가 정상적으로 접수되었습니다. 검토 후 조치하겠습니다.'
+    );
+  };
   // 이미 벨 알림으로 등록한 채팅 메시지 / 댓글 ID 기록 (중복 알림 방지 + 영구 저장)
   const seenChatNotiIdsRef = React.useRef<Set<string>>(new Set());
   const seenCommentNotiIdsRef = React.useRef<Set<string>>(new Set());
@@ -2387,6 +2440,9 @@ export default function App() {
       ? directQuestions.filter((q) => loadMyPostIds(myChatKey).has(q.id))
       : [];
 
+    const visibleMajorPosts = majorPosts.filter((p) => !hiddenPostIds.has(p.id));
+    const visibleSchoolPosts = schoolPosts.filter((p) => !hiddenPostIds.has(p.id));
+
     return (
       <View style={{ flex: 1 }}>
         {mountedTabs.home && (
@@ -2395,7 +2451,7 @@ export default function App() {
               isPreviewMode={isPreviewMode}
               currentUser={currentUser}
               currentSchool={currentSchool}
-              hotPosts={[...majorPosts].sort((a, b) => b.likes - a.likes)}
+              hotPosts={[...visibleMajorPosts].sort((a, b) => b.likes - a.likes)}
               customTimetable={customTimetable}
               onAddOrUpdateTimetableBlock={handleAddOrUpdateTimetableBlock}
               onDeleteTimetableBlock={handleDeleteTimetableBlock}
@@ -2446,7 +2502,7 @@ export default function App() {
               {mountedBoardSubs.major && (
                 <View style={{ flex: 1, display: boardSubTab === 'major' ? 'flex' : 'none' }}>
                   <MajorBoardTab
-                    posts={majorPosts}
+                    posts={visibleMajorPosts}
                     currentUser={currentUser}
                     currentSchool={currentSchool}
                     onSelectPost={handleSelectPost}
@@ -2463,12 +2519,19 @@ export default function App() {
                   <SchoolBoardTab
                     currentSchool={currentSchool}
                     currentUser={currentUser}
-                    posts={schoolPosts}
+                    posts={visibleSchoolPosts}
                     onDeletePost={handleDeleteSchoolPost}
                     onOpenWriteModal={(cat) => handleOpenWriteModal('school', cat)}
                     onToggleLike={handleToggleSchoolLike}
                     onAddComment={handleAddSchoolComment}
                     onDeleteComment={handleDeleteSchoolComment}
+                    onReportPost={(post) =>
+                      setReportTarget({
+                        boardType: 'school',
+                        postId: post.id,
+                        postTitle: post.title,
+                      })
+                    }
                   />
                 </View>
               )}
@@ -2741,6 +2804,22 @@ export default function App() {
         onAddComment={handleAddComment}
         onDeleteComment={handleDeleteComment}
         onQuickAsk={handleQuickAsk}
+        onReportPost={(post) =>
+          setReportTarget({
+            boardType: 'major',
+            postId: post.id,
+            postTitle: post.title,
+          })
+        }
+      />
+
+      {/* 게시글 신고 모달 (전공게시판 · 우리학교 자유게시판 공용) */}
+      <ReportPostModal
+        visible={Boolean(reportTarget)}
+        boardType={reportTarget?.boardType || 'major'}
+        postTitle={reportTarget?.postTitle || ''}
+        onClose={() => setReportTarget(null)}
+        onSubmit={handleSubmitReport}
       />
 
       {/* 입시 질문 작성 모달 */}

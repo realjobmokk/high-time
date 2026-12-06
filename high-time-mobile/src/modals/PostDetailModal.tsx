@@ -34,6 +34,7 @@ interface PostDetailModalProps {
   onAddComment: (postId: string, comment: PostComment) => void;
   onDeleteComment: (postId: string, commentId: string, skipConfirm?: boolean) => void;
   onQuickAsk: (post: MajorPost) => void;
+  onReportPost?: (post: MajorPost) => void;
 }
 
 export const PostDetailModal: React.FC<PostDetailModalProps> = ({
@@ -49,6 +50,7 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
   onAddComment,
   onDeleteComment,
   onQuickAsk,
+  onReportPost,
 }) => {
   const [commentText, setCommentText] = useState('');
   const [isEditingPost, setIsEditingPost] = useState(false);
@@ -168,12 +170,30 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
                     <Ionicons name="trash-outline" size={18} color={COLORS.accent} />
                   </TouchableOpacity>
                 </View>
-              ) : !post.author.isAnonymous && post.author.nickname !== '익명' ? (
-                <TouchableOpacity onPress={() => onQuickAsk(post)} style={styles.askHeaderBtn}>
-                  <Ionicons name="chatbubble-ellipses-outline" size={18} color={COLORS.accent} />
-                </TouchableOpacity>
               ) : (
-                <View style={{ width: 26 }} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {!post.author.isAnonymous && post.author.nickname !== '익명' && (
+                    <TouchableOpacity onPress={() => onQuickAsk(post)} style={styles.askHeaderBtn}>
+                      <Ionicons name="chatbubble-ellipses-outline" size={18} color={COLORS.accent} />
+                    </TouchableOpacity>
+                  )}
+                  {onReportPost && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        // iOS 네이티브 모달 중첩 방지: 상세 모달을 먼저 닫고 신고 모달 표시
+                        onClose();
+                        setTimeout(
+                          () => onReportPost(post),
+                          Platform.OS === 'web' ? 0 : 280
+                        );
+                      }}
+                      style={[styles.deleteHeaderBtn, { backgroundColor: COLORS.sageCard }]}
+                      accessibilityLabel="게시글 신고"
+                    >
+                      <Ionicons name="flag-outline" size={16} color={COLORS.muted} />
+                    </TouchableOpacity>
+                  )}
+                </View>
               )}
             </View>
           </View>

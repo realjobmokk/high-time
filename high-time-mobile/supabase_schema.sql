@@ -209,3 +209,19 @@ ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
 -- 4) 게시글 첨부 이미지(images) JSONB 컬럼 추가 (없을 때만)
 ALTER TABLE public.major_posts ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE public.school_posts ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+-- 5) 게시글 신고 내역 테이블 (전공게시판 · 우리학교 게시판 공용)
+CREATE TABLE IF NOT EXISTS public.post_reports (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  board_type TEXT NOT NULL,
+  post_id TEXT NOT NULL,
+  post_title TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  detail TEXT,
+  reporter_key TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.post_reports ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow public insert to post_reports" ON public.post_reports;
+CREATE POLICY "Allow public insert to post_reports" ON public.post_reports FOR ALL USING (true) WITH CHECK (true);
