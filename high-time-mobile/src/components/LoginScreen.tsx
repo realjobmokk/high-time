@@ -913,7 +913,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <View style={styles.stepBar}>
                 {[
                   { num: 1, label: '1.계정생성' },
-                  { num: 2, label: '2.PASS' },
+                  { num: 2, label: '2.본인인증' },
                   { num: 3, label: '3.재학인증' },
                 ].map((item, idx) => (
                   <React.Fragment key={item.num}>
@@ -1233,7 +1233,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     onPress={handleStep1Next}
                     activeOpacity={0.85}
                   >
-                    <Text style={styles.finishBtnText}>다음: PASS 본인인증 진행</Text>
+                    <Text style={styles.finishBtnText}>다음: 간편 본인인증 진행</Text>
                     <Ionicons name="arrow-forward" size={16} color="#ffffff" />
                   </TouchableOpacity>
                 </View>
@@ -1251,115 +1251,53 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
                   <Text style={styles.stepTitle}>2단계: 간편 본인인증</Text>
                   <Text style={styles.stepDesc}>
-                    포트원(KG이니시스) 통합 본인인증으로 실명과 생년월일을 안전하게 확인합니다.
+                    카카오 · 토스 · 네이버 · PASS 중 편한 방법으로 본인 확인을 진행해 주세요. 인증된 실명·생년월일은 다음 단계 재학증명서와 자동으로 대조됩니다.
                   </Text>
 
-                  {/* 포트원 V2 통합 본인인증 버튼 (카카오·토스·네이버·PASS) */}
-                  <TouchableOpacity
-                    style={[
-                      styles.finishBtn,
-                      { backgroundColor: COLORS.accent, marginTop: 4, marginBottom: 10 },
-                      isPassVerifying && { opacity: 0.6 },
-                    ]}
-                    onPress={handlePortOneVerify}
-                    disabled={isPassVerifying}
-                    activeOpacity={0.85}
+                  <View
+                    style={{
+                      backgroundColor: COLORS.sageCard,
+                      borderRadius: 12,
+                      padding: 14,
+                      marginBottom: 14,
+                      gap: 6,
+                    }}
                   >
-                    {isPassVerifying ? (
-                      <ActivityIndicator color="#ffffff" size="small" />
-                    ) : (
-                      <>
-                        <Ionicons name="shield-checkmark" size={16} color="#ffffff" />
-                        <Text style={styles.finishBtnText}>
-                          포트원 간편 본인인증 시작하기
-                        </Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                  {!isPortOneConfigured() && (
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        color: COLORS.muted,
-                        marginBottom: 10,
-                        lineHeight: 16,
-                      }}
-                    >
-                      * 포트원 Channel Key 설정 전에는 아래 테스트 입력란으로 바로 진행할 수 있습니다.
-                    </Text>
-                  )}
-
-                  <View style={styles.orDividerRow}>
-                    <View style={styles.orDividerLine} />
-                    <Text style={styles.orDividerText}>또는 직접 입력 (개발 테스트)</Text>
-                    <View style={styles.orDividerLine} />
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>통신사 선택</Text>
-                    <View style={styles.chipRow}>
-                      {TELECOM_LIST.map((t) => (
-                        <TouchableOpacity
-                          key={t}
-                          style={[styles.chip, telecom === t && styles.chipActive]}
-                          onPress={() => setTelecom(t)}
-                        >
-                          <Text style={[styles.chipText, telecom === t && styles.chipTextActive]}>
-                            {t}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Ionicons name="shield-checkmark-outline" size={16} color={COLORS.ink} />
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: COLORS.ink }}>
+                        지원 인증 수단 (KG이니시스 통합인증)
+                      </Text>
                     </View>
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>이름 (PASS 본인인증 실명)</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={passName}
-                      onChangeText={(t) => setPassName(t.replace(/\s+/g, ''))}
-                      placeholder="실명을 입력하세요"
-                    />
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>생년월일 6자리 (YYMMDD)</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={passBirth}
-                      onChangeText={setPassBirth}
-                      placeholder="생년월일 6자리 입력 (YYMMDD)"
-                      keyboardType="number-pad"
-                      maxLength={6}
-                    />
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>휴대폰 번호</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={passPhone}
-                      onChangeText={setPassPhone}
-                      placeholder="010-0000-0000"
-                      keyboardType="phone-pad"
-                    />
+                    <Text style={{ fontSize: 12, color: COLORS.muted, lineHeight: 18 }}>
+                      카카오톡 · 토스 · 네이버 · 통신사 PASS · 금융인증서로 별도 입력 없이 한 번에 인증됩니다.
+                    </Text>
                   </View>
 
                   <View style={styles.btnRow}>
-                    <TouchableOpacity style={styles.backBtn} onPress={() => setStep(1)}>
+                    <TouchableOpacity
+                      style={styles.backBtn}
+                      onPress={() => setStep(1)}
+                      disabled={isPassVerifying}
+                    >
                       <Text style={styles.backBtnText}>이전</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={styles.nextBtn}
-                      onPress={handlePassVerify}
+                      style={[
+                        styles.nextBtn,
+                        { backgroundColor: COLORS.accent },
+                        isPassVerifying && { opacity: 0.6 },
+                      ]}
+                      onPress={handlePortOneVerify}
                       disabled={isPassVerifying}
+                      activeOpacity={0.85}
                     >
                       {isPassVerifying ? (
-                        <ActivityIndicator color="#ffffff" />
+                        <ActivityIndicator color="#ffffff" size="small" />
                       ) : (
                         <>
-                          <Text style={styles.nextBtnText}>PASS 본인인증 완료</Text>
-                          <Ionicons name="arrow-forward" size={16} color="#ffffff" />
+                          <Ionicons name="shield-checkmark" size={16} color="#ffffff" />
+                          <Text style={styles.nextBtnText}>간편 본인인증 시작하기</Text>
                         </>
                       )}
                     </TouchableOpacity>
