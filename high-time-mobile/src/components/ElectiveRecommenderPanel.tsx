@@ -1147,7 +1147,7 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
         )}
       </View>
 
-      {/* ===== 바텀시트 1: 목표 대학 선택/추가 ===== */}
+      {/* ===== 바텀시트 1: 목표 대학 편집 (검색 추가 + 내 목표 대학 삭제 관리) ===== */}
       <Modal
         visible={showUniPicker}
         transparent
@@ -1155,7 +1155,7 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
         onRequestClose={() => setShowUniPicker(false)}
       >
         <Pressable style={styles.sheetOverlay} onPress={() => setShowUniPicker(false)}>
-          <Pressable style={styles.sheetBox} onPress={() => {}}>
+          <Pressable style={[styles.sheetBox, { height: '66%' }]} onPress={() => {}}>
             <View style={styles.sheetHandle} />
             <View style={styles.rowBetween}>
               <Text style={styles.sheetTitle}>목표 대학 편집</Text>
@@ -1164,48 +1164,106 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
               </TouchableOpacity>
             </View>
 
-            <View style={styles.customInputRow}>
+            {/* 대학 검색 / 추가 바 */}
+            <View style={styles.searchAddBox}>
+              <Ionicons name="search-outline" size={18} color={COLORS.muted} />
               <TextInput
-                style={styles.sheetInput}
+                style={styles.searchAddInput}
                 value={customUniInput}
                 onChangeText={setCustomUniInput}
-                placeholder="대학 이름 입력 (예: 부산대, 가천대)"
+                placeholder="대학 이름 검색 (예: 서울대, 부산대)"
                 placeholderTextColor={COLORS.muted}
                 returnKeyType="done"
                 onSubmitEditing={handleAddCustomUni}
               />
-              <TouchableOpacity
-                style={styles.customAddBtn}
-                onPress={handleAddCustomUni}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.customAddBtnText}>추가</Text>
-              </TouchableOpacity>
+              {customUniInput.trim().length > 0 && (
+                <TouchableOpacity
+                  style={styles.searchAddBtn}
+                  onPress={handleAddCustomUni}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.searchAddBtnText}>추가</Text>
+                </TouchableOpacity>
+              )}
             </View>
 
-            <View style={styles.presetWrap}>
-              {Array.from(
-                new Set([...savedState.targetUniversities, ...TARGET_UNI_PRESETS])
-              ).map((uni) => {
-                const selected = savedState.targetUniversities.includes(uni);
-                return (
-                  <TouchableOpacity
-                    key={`preset-${uni}`}
-                    style={[styles.presetChip, selected && styles.presetChipActive]}
-                    onPress={() => toggleTargetUni(uni)}
-                    activeOpacity={0.75}
-                  >
-                    <Text style={[styles.presetChipText, selected && styles.presetChipTextActive]}>
-                      {uni}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+            {/* 검색어 입력 시에만 뜨는 자동완성 추천 */}
+            {customUniInput.trim().length > 0 && (() => {
+              const q = customUniInput.trim().toLowerCase();
+              const matches = TARGET_UNI_PRESETS.filter(
+                (u) => u.toLowerCase().includes(q) && !savedState.targetUniversities.includes(u)
+              );
+              if (matches.length === 0) return null;
+              return (
+                <View style={styles.autoSuggestBox}>
+                  {matches.slice(0, 4).map((uni, idx) => (
+                    <TouchableOpacity
+                      key={`sug-${uni}`}
+                      style={[
+                        styles.autoSuggestRow,
+                        idx < Math.min(matches.length, 4) - 1 && styles.autoSuggestDivider,
+                      ]}
+                      onPress={() => {
+                        toggleTargetUni(uni);
+                        setCustomUniInput('');
+                      }}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={styles.autoSuggestText}>{uni}</Text>
+                      <Ionicons name="add-circle" size={19} color={COLORS.accent} />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              );
+            })()}
+
+            {/* 내가 추가한 목표 대학 리스트 (삭제 관리) */}
+            <View style={{ flex: 1, gap: 10 }}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.myUniSectionLabel}>
+                  등록된 목표 대학 ({savedState.targetUniversities.length})
+                </Text>
+              </View>
+
+              {savedState.targetUniversities.length === 0 ? (
+                <View style={styles.myUniEmptyBox}>
+                  <Ionicons name="school-outline" size={28} color={COLORS.border} />
+                  <Text style={styles.myUniEmptyText}>
+                    위 검색창에서 목표 대학을 추가해 보세요
+                  </Text>
+                </View>
+              ) : (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  style={{ flex: 1 }}
+                  contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
+                >
+                  {savedState.targetUniversities.map((uni) => (
+                    <View key={`manage-${uni}`} style={styles.myUniRow}>
+                      <View style={styles.myUniLeft}>
+                        <View style={styles.myUniIconBadge}>
+                          <Ionicons name="school" size={15} color={COLORS.accent} />
+                        </View>
+                        <Text style={styles.myUniName}>{uni}</Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.myUniDeleteBtn}
+                        onPress={() => toggleTargetUni(uni)}
+                        activeOpacity={0.75}
+                      >
+                        <Ionicons name="trash-outline" size={15} color={COLORS.accent} />
+                        <Text style={styles.myUniDeleteText}>삭제</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </ScrollView>
+              )}
             </View>
 
             <TouchableOpacity
-              style={styles.sheetPrimaryBtn}
+              style={styles.sheetDoneBtn}
               onPress={() => setShowUniPicker(false)}
+              activeOpacity={0.85}
             >
               <Text style={styles.sheetPrimaryText}>완료</Text>
             </TouchableOpacity>
@@ -1519,39 +1577,123 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.ink,
   },
-  customAddBtn: {
-    backgroundColor: COLORS.accent,
-    paddingHorizontal: 16,
+  searchAddBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.bg,
     borderRadius: 14,
+    paddingLeft: 14,
+    paddingRight: 8,
+    height: 48,
+    flexShrink: 0,
+  },
+  searchAddInput: {
+    flex: 1,
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: COLORS.ink,
+    paddingVertical: 4,
+  },
+  searchAddBtn: {
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 14,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  customAddBtnText: {
-    fontSize: 13.5,
+  searchAddBtnText: {
+    fontSize: 13,
     fontWeight: '800',
     color: '#ffffff',
   },
-  presetWrap: {
+  autoSuggestBox: {
+    backgroundColor: COLORS.bg,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    flexShrink: 0,
+  },
+  autoSuggestRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 7,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 11,
   },
-  presetChip: {
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-    borderRadius: 99,
-    backgroundColor: COLORS.sageCard,
+  autoSuggestDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  presetChipActive: {
-    backgroundColor: COLORS.accent,
-  },
-  presetChipText: {
-    fontSize: 13,
+  autoSuggestText: {
+    fontSize: 14,
     fontWeight: '700',
     color: COLORS.ink,
   },
-  presetChipTextActive: {
-    color: '#ffffff',
+  myUniSectionLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  myUniEmptyBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  myUniEmptyText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  myUniRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.bg,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  myUniLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  myUniIconBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: '#fef2f2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  myUniName: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  myUniDeleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#fef2f2',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+  },
+  myUniDeleteText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  sheetDoneBtn: {
+    height: 50,
+    borderRadius: 15,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   neisSummaryPill: {
     backgroundColor: COLORS.sageCard,
