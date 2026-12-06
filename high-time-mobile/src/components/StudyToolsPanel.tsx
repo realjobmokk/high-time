@@ -957,43 +957,52 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
         <ElectiveRecommenderPanel targetMajor={targetMajor} currentSchool={currentSchool} />
       ) : toolTab === 'grade' ? (
         <View style={{ gap: 18 }}>
-          {/* 1) 여백 중심 상단 히어로 (카드 없이 숫자만 깔끔하게) */}
+          {/* 1) 여백 중심 상단 히어로 (선택 학기별 개별 평균 + 전체 누적 참고) */}
           <View style={styles.heroPlain}>
             <View style={styles.rowBetween}>
-              <Text style={styles.heroLabel}>내신 평균</Text>
-              {gradeStats.trendDiff !== null && (
-                <View
-                  style={[
-                    styles.trendChip,
-                    gradeStats.trendDiff > 0
-                      ? { backgroundColor: '#eafaf0' }
-                      : gradeStats.trendDiff < 0
-                      ? { backgroundColor: '#fef2f2' }
-                      : { backgroundColor: COLORS.sageCard },
-                  ]}
-                >
-                  <Text
+              <Text style={styles.heroLabel}>{activeSemester} 학기 평균</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {gradeStats.totalAvg !== '-' && (
+                  <View style={[styles.trendChip, { backgroundColor: COLORS.surface }]}>
+                    <Text style={[styles.trendChipText, { color: COLORS.ink }]}>
+                      누적 {gradeStats.totalAvg}
+                    </Text>
+                  </View>
+                )}
+                {gradeStats.trendDiff !== null && (
+                  <View
                     style={[
-                      styles.trendChipText,
+                      styles.trendChip,
                       gradeStats.trendDiff > 0
-                        ? { color: '#15803d' }
+                        ? { backgroundColor: '#eafaf0' }
                         : gradeStats.trendDiff < 0
-                        ? { color: '#b91c1c' }
-                        : { color: COLORS.muted },
+                        ? { backgroundColor: '#fef2f2' }
+                        : { backgroundColor: COLORS.sageCard },
                     ]}
                   >
-                    {gradeStats.trendDiff > 0
-                      ? `▲ ${gradeStats.trendDiff.toFixed(2)}`
-                      : gradeStats.trendDiff < 0
-                      ? `▼ ${Math.abs(gradeStats.trendDiff).toFixed(2)}`
-                      : '유지'}
-                  </Text>
-                </View>
-              )}
+                    <Text
+                      style={[
+                        styles.trendChipText,
+                        gradeStats.trendDiff > 0
+                          ? { color: '#15803d' }
+                          : gradeStats.trendDiff < 0
+                          ? { color: '#b91c1c' }
+                          : { color: COLORS.muted },
+                      ]}
+                    >
+                      {gradeStats.trendDiff > 0
+                        ? `▲ ${gradeStats.trendDiff.toFixed(2)}`
+                        : gradeStats.trendDiff < 0
+                        ? `▼ ${Math.abs(gradeStats.trendDiff).toFixed(2)}`
+                        : '유지'}
+                    </Text>
+                  </View>
+                )}
+              </View>
             </View>
 
             <View style={styles.heroNumRow}>
-              <Text style={styles.heroBigNum}>{gradeStats.coreAvg}</Text>
+              <Text style={styles.heroBigNum}>{gradeStats.curSemAvg}</Text>
               <Text style={styles.heroUnit}>등급</Text>
             </View>
 
