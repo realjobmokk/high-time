@@ -110,3 +110,101 @@ export function sendBrowserPushNotification(
     return false;
   }
 }
+
+export interface CalendarReminderInput {
+  id: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  isAllDay?: boolean;
+  startTime?: string; // HH:MM
+}
+
+/**
+ * 네이티브(iOS/Android) OS 스케줄러에 개인 일정 알림(D-1 / D-Day / 30분 전) 예약
+ * - 앱을 완전히 종료해 놓아도 지정 시각에 아이폰 자체 알림으로 도착합니다.
+ */
+export async function syncNativeCalendarNotifications(
+  events: CalendarReminderInput[]
+): Promise<void> {
+  if (Platform.OS === 'web') return;
+
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') return;
+
+    // 기존 예약된 캘린더 알림만 정리 후 최신 목록으로 재예약
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    for (const req of scheduled) {
+      if (req.content?.data?.kind === 'calendar_reminder') {
+        await Notifications.cancelScheduledNotificationAsync(req.identifier);
+      }
+    }
+
+    const nowMs = Date.now();
+
+    for (const ev of events) {
+      if (!ev?.id || !ev?.date || !ev?.title) continue;
+      const parts = ev.date.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(Number.isNaN)) continue;
+      const [y, m, d] = parts;
+
+      // 1) 전날 오후 6시 (D-1)
+      const d1Date = new Date(y, m - 1, d - 1, 18, 0, 0);
+      if (d1Date.getTime() > nowMs + 10_000) {
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: '내일 예정된 일정이 있어요 (D-1)',
+            body: `"${ev.title}" 일정이 내일(${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}) 예정되어 있습니다.`,
+            sound: true,
+            data: { kind: 'calendar_reminder', eventId: ev.id },
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: d1Date,
+          },
+        });
+      }
+
+      // 2) 당일 오전 8시 (D-Day)
+      const d0Date = new Date(y, m - 1, d, 8, 0, 0);
+      if (d0Date.getTime() > nowMs + 10_000) {
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: '오늘 예정된 일정이 있어요 (D-Day)',
+            body: `"${ev.title}"${!ev.isAllDay && ev.startTime ? ` (${ev.startTime})` : ''} 일정이 오늘입니다!`,
+            sound: true,
+            data: { kind: 'calendar_reminder', eventId: ev.id },
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: d0Date,
+          },
+        });
+      }
+
+      // 3) 시간 지정 일정은 시작 30분 전 알림
+      if (!ev.isAllDay && typeof ev.startTime === 'string' && ev.startTime.includes(':')) {
+        const [hh, mm] = ev.startTime.split(':').map(Number);
+        if (!Number.isNaN(hh) && !Number.isNaN(mm)) {
+          const soonDate = new Date(y, m - 1, d, hh, mm - 30, 0);
+          if (soonDate.getTime() > nowMs + 10_000) {
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: '곧 시작하는 일정이 있어요',
+                body: `"${ev.title}" 일정이 30분 뒤(${ev.startTime}) 시작됩니다.`,
+                sound: true,
+                data: { kind: 'calendar_reminder', eventId: ev.id },
+              },
+              trigger: {
+                type: Notifications.SchedulableTriggerInputTypes.DATE,
+                date: soonDate,
+              },
+            });
+          }
+        }
+      }
+    }
+  } catch {
+    // 무시
+  }
+}

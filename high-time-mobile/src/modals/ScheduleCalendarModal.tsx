@@ -29,6 +29,7 @@ import {
   fetchUserCalendarEventsFromDb,
   saveUserCalendarEventsToDb,
 } from '../services/supabaseService';
+import { syncNativeCalendarNotifications } from '../services/pushNotificationService';
 import { COLORS } from '../theme/colors';
 
 type EventCategory = '수행평가' | '시험' | '동아리' | '개인';
@@ -164,6 +165,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
     if (calendarUserKey) {
       saveUserCalendarEventsToDb(calendarUserKey, next);
     }
+    syncNativeCalendarNotifications(next);
   };
 
   useEffect(() => {

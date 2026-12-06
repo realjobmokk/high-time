@@ -109,6 +109,7 @@ import { searchNeisHighSchools } from './src/services/neisService';
 import {
   sendBrowserPushNotification,
   requestPushPermission,
+  syncNativeCalendarNotifications,
 } from './src/services/pushNotificationService';
 
 export default function App() {
@@ -351,6 +352,7 @@ export default function App() {
     isPreviewMode ? PREVIEW_NOTIFICATIONS : INITIAL_NOTIFICATIONS
   );
   const notificationsLoadedKeyRef = React.useRef<string>('');
+  const sentPushIdsRef = React.useRef<Set<string>>(new Set());
 
   // 네이티브(iOS/Android) 로그인 시 OS 시스템 푸시 알림 권한 요청
   React.useEffect(() => {
@@ -358,26 +360,23 @@ export default function App() {
     requestPushPermission().catch(() => {});
   }, [isPreviewMode, isLoggedIn]);
 
-  // OS 자체 푸시 알림(iOS/Android 네이티브 알림바 & 브라우저 시스템 알림)만 발송 (인앱 배너 없음)
+  // OS 자체 푸시 알림(iOS/Android 네이티브 알림바 & 브라우저 시스템 알림) 즉시 발송 (React 19 배치 누락 방지)
   const dispatchPushNotifications = React.useCallback(
     (incoming: NotificationItem[]) => {
       if (isPreviewMode || incoming.length === 0) return;
 
-      let newlyAdded: NotificationItem[] = [];
+      const freshToPush = incoming.filter((n) => !sentPushIdsRef.current.has(n.id));
+      for (const item of freshToPush) {
+        sentPushIdsRef.current.add(item.id);
+        sendBrowserPushNotification(item.title, item.message, item.id);
+      }
+
       setNotifications((prev) => {
         const existingIds = new Set(prev.map((n) => n.id));
         const fresh = incoming.filter((n) => !existingIds.has(n.id));
         if (fresh.length === 0) return prev;
-        newlyAdded = fresh;
         return [...fresh.reverse(), ...prev];
       });
-
-      setTimeout(() => {
-        if (newlyAdded.length === 0) return;
-        for (const item of newlyAdded) {
-          sendBrowserPushNotification(item.title, item.message, item.id);
-        }
-      }, 0);
     },
     [isPreviewMode]
   );
@@ -393,6 +392,9 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
+          parsed.forEach((n: any) => {
+            if (n?.id) sentPushIdsRef.current.add(String(n.id));
+          });
           setNotifications(parsed);
         }
       } else {
@@ -1190,6 +1192,8 @@ export default function App() {
         if (dbEvents && dbEvents.length > 0) events = dbEvents;
       }
       if (events.length === 0) return;
+      // 네이티브 OS 스케줄러에도 예약 동기화 (앱 종료 상태에서도 정시에 알림 발송)
+      syncNativeCalendarNotifications(events);
 
       const sentKey = `hightime_sent_schedule_notis_${encodeURIComponent(myChatKey)}`;
       const sentSet = new Set<string>();
