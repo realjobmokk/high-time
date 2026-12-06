@@ -406,9 +406,14 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* 카테고리 아코디언 패널 (클릭 시 아래로 태그 전체 펼침) */}
+        {/* 카테고리 아코디언 패널 (항상 깔끔한 1줄 가로 스크롤) */}
         {isTagPanelOpen && (
-          <View style={styles.accordionPanel}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.accordionPanel}
+            contentContainerStyle={styles.accordionPanelContent}
+          >
             {POST_TAGS.map((tag) => {
               const isActive = selectedTag === tag;
               return (
@@ -435,7 +440,7 @@ export const MajorBoardTab: React.FC<MajorBoardTabProps> = ({
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
         )}
 
         {renderPostList()}
@@ -683,14 +688,18 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
   },
   accordionPanel: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexGrow: 0,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
-    padding: 12,
+  },
+  accordionPanelContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   accordionChip: {
     paddingHorizontal: 12,

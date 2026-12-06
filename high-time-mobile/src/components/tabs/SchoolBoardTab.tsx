@@ -181,7 +181,12 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
           </View>
 
           {isCategoryOpen && (
-            <View style={styles.categoryAccordionPanel}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.categoryAccordionPanel}
+              contentContainerStyle={styles.categoryAccordionContent}
+            >
               {SCHOOL_CATEGORIES.map((cat) => {
                 const isSelected = selectedCategory === cat;
                 return (
@@ -205,7 +210,7 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
                   </TouchableOpacity>
                 );
               })}
-            </View>
+            </ScrollView>
           )}
         </View>
 
@@ -646,14 +651,18 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
   },
   categoryAccordionPanel: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexGrow: 0,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
-    padding: 12,
+  },
+  categoryAccordionContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   filterChip: {
     backgroundColor: COLORS.surface,
