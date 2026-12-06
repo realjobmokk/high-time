@@ -831,281 +831,198 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
       : 0;
 
   return (
-    <View style={{ gap: 14 }}>
-      {/* 내부 도구 전환 필 (내신 계산기 | 선택과목 추천 | 타이머) */}
-      <View style={styles.toolSwitchRow}>
-        <TouchableOpacity
-          style={[styles.toolChip, toolTab === 'grade' && styles.toolChipActive]}
-          onPress={() => setToolTab('grade')}
-          activeOpacity={0.78}
-        >
-          <Ionicons
-            name="calculator-outline"
-            size={14}
-            color={toolTab === 'grade' ? '#ffffff' : COLORS.ink}
-          />
-          <Text style={[styles.toolChipText, toolTab === 'grade' && styles.toolChipTextActive]}>
-            내신 계산기
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.toolChip, toolTab === 'elective' && styles.toolChipActive]}
-          onPress={() => setToolTab('elective')}
-          activeOpacity={0.78}
-        >
-          <Ionicons
-            name="compass-outline"
-            size={14}
-            color={toolTab === 'elective' ? '#ffffff' : COLORS.ink}
-          />
-          <Text style={[styles.toolChipText, toolTab === 'elective' && styles.toolChipTextActive]}>
-            선택과목
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.toolChip, toolTab === 'timer' && styles.toolChipActive]}
-          onPress={() => setToolTab('timer')}
-          activeOpacity={0.78}
-        >
-          <Ionicons
-            name="timer-outline"
-            size={14}
-            color={toolTab === 'timer' ? '#ffffff' : COLORS.ink}
-          />
-          <Text style={[styles.toolChipText, toolTab === 'timer' && styles.toolChipTextActive]}>
-            타이머
-          </Text>
-        </TouchableOpacity>
+    <View style={{ gap: 16 }}>
+      {/* 에디토리얼 밑줄형 3탭 전환 바 (내신 계산기 | 선택과목 | 수능 타이머) */}
+      <View style={styles.subTabBar}>
+        {(
+          [
+            { key: 'grade', label: '내신 계산기' },
+            { key: 'elective', label: '선택과목' },
+            { key: 'timer', label: '수능 타이머' },
+          ] as const
+        ).map((tab) => {
+          const active = toolTab === tab.key;
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              style={styles.subTabItem}
+              onPress={() => setToolTab(tab.key)}
+              activeOpacity={0.75}
+            >
+              <Text style={[styles.subTabText, active && styles.subTabTextActive]}>
+                {tab.label}
+              </Text>
+              <View style={[styles.subTabLine, active && styles.subTabLineActive]} />
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {toolTab === 'elective' ? (
         <ElectiveRecommenderPanel targetMajor={targetMajor} currentSchool={currentSchool} />
       ) : toolTab === 'grade' ? (
-        <View style={{ gap: 12 }}>
-          {/* 1) 누적 내신 산출 결과 요약 카드 */}
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryCol}>
-              <Text style={styles.summaryLabel}>
-                누적 전체 ({gradeStats.recordedCount}학기)
-              </Text>
-              <Text style={styles.summaryBig}>
-                {gradeStats.totalAvg}
-                <Text style={styles.summaryUnit}> 등급</Text>
-              </Text>
-            </View>
-            <View style={styles.summaryDivider} />
-            <View style={styles.summaryCol}>
-              <Text style={styles.summaryLabel}>누적 국영수사과</Text>
-              <Text style={[styles.summaryBig, { color: COLORS.accent }]}>
-                {gradeStats.coreAvg}
-                <Text style={styles.summaryUnit}> 등급</Text>
-              </Text>
-            </View>
-          </View>
-
-          {gradeStats.careerCounts.total > 0 && (
-            <View style={styles.careerSummaryBar}>
-              <Ionicons name="ribbon-outline" size={14} color={COLORS.ink} />
-              <Text style={styles.careerSummaryText}>
-                진로선택과목 성취도: A {gradeStats.careerCounts.A} · B {gradeStats.careerCounts.B} · C{' '}
-                {gradeStats.careerCounts.C} (석차등급 평균에서 자동 제외)
-              </Text>
-            </View>
-          )}
-
-          {/* 2) 학기별 내신 추이 미니 그래프 */}
-          {gradeStats.semesterTrend.length > 0 && (
-            <View style={styles.trendCard}>
-              <View style={styles.guideHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Ionicons name="trending-up-outline" size={16} color={COLORS.ink} />
-                  <Text style={styles.guideTitle}>학기별 성적 추이</Text>
-                </View>
-                {gradeStats.trendDiff !== null ? (
-                  <View
+        <View style={{ gap: 14 }}>
+          {/* 1) 통합 Hero 내신 카드 (누적 평균 + 5학기 바 차트 + 1줄 목표 시뮬레이터) */}
+          <View style={styles.heroCard}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.heroOverline}>누적 국영수사과 평균</Text>
+              {gradeStats.trendDiff !== null ? (
+                <View
+                  style={[
+                    styles.trendPill,
+                    gradeStats.trendDiff > 0
+                      ? { backgroundColor: '#ebfbf0' }
+                      : gradeStats.trendDiff < 0
+                      ? { backgroundColor: '#fef2f2' }
+                      : { backgroundColor: COLORS.sageCard },
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.trendBadge,
+                      styles.trendPillText,
                       gradeStats.trendDiff > 0
-                        ? { backgroundColor: '#dcfce7' }
+                        ? { color: '#15803d' }
                         : gradeStats.trendDiff < 0
-                        ? { backgroundColor: '#fee2e2' }
-                        : { backgroundColor: COLORS.sageCard },
+                        ? { color: '#b91c1c' }
+                        : { color: COLORS.muted },
                     ]}
+                  >
+                    {gradeStats.trendDiff > 0
+                      ? `▲ ${gradeStats.trendDiff.toFixed(2)} 상승`
+                      : gradeStats.trendDiff < 0
+                      ? `▼ ${Math.abs(gradeStats.trendDiff).toFixed(2)} 하락`
+                      : '유지 중'}
+                  </Text>
+                </View>
+              ) : (
+                <Text style={styles.heroHintText}>{majorTrack.label}</Text>
+              )}
+            </View>
+
+            <View style={styles.heroNumberRow}>
+              <Text style={styles.heroBigNum}>{gradeStats.coreAvg}</Text>
+              <Text style={styles.heroUnit}>등급</Text>
+            </View>
+
+            <View style={styles.heroMetaRow}>
+              <Text style={styles.heroMetaText}>전체 평균 {gradeStats.totalAvg}</Text>
+              <Text style={styles.heroMetaDot}>·</Text>
+              <Text style={styles.heroMetaText}>{gradeStats.recordedCount}개 학기 기록됨</Text>
+              {gradeStats.careerCounts.total > 0 && (
+                <>
+                  <Text style={styles.heroMetaDot}>·</Text>
+                  <Text style={[styles.heroMetaText, { color: '#15803d', fontWeight: '700' }]}>
+                    진로선택 A {gradeStats.careerCounts.A}
+                  </Text>
+                </>
+              )}
+            </View>
+
+            {/* 5학기 통합 바 차트 (막대를 누르면 해당 학기로 즉시 전환) */}
+            <View style={styles.semBarRow}>
+              {SEMESTER_KEYS.map((semKey) => {
+                const found = gradeStats.semesterTrend.find((t) => t.key === semKey);
+                const heightPct = found
+                  ? Math.max(22, Math.min(100, ((9.5 - found.avg) / 8.5) * 100))
+                  : 12;
+                const isActive = activeSemester === semKey;
+                return (
+                  <TouchableOpacity
+                    key={`bar-${semKey}`}
+                    style={styles.semBarCol}
+                    onPress={() => {
+                      setActiveSemester(semKey);
+                      setIsAdding(false);
+                    }}
+                    activeOpacity={0.75}
                   >
                     <Text
                       style={[
-                        styles.trendBadgeText,
-                        gradeStats.trendDiff > 0
-                          ? { color: '#15803d' }
-                          : gradeStats.trendDiff < 0
-                          ? { color: '#b91c1c' }
-                          : { color: COLORS.muted },
+                        styles.semBarVal,
+                        !found && { color: COLORS.muted, fontWeight: '500' },
+                        isActive && found && { color: COLORS.accent },
                       ]}
                     >
-                      {gradeStats.trendDiff > 0
-                        ? `▲ ${gradeStats.trendDiff.toFixed(2)} 상승`
-                        : gradeStats.trendDiff < 0
-                        ? `▼ ${Math.abs(gradeStats.trendDiff).toFixed(2)} 하락`
-                        : '유지 중'}
+                      {found ? found.avg.toFixed(2) : '-'}
                     </Text>
-                  </View>
-                ) : (
-                  <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '600' }}>
-                    2학기 이상 입력 시 추이 비교
-                  </Text>
-                )}
-              </View>
-
-              <View style={styles.trendBarGrid}>
-                {SEMESTER_KEYS.map((semKey) => {
-                  const found = gradeStats.semesterTrend.find((t) => t.key === semKey);
-                  // 1등급일수록 막대가 높게(100%), 9등급일수록 낮게(16%)
-                  const heightPct = found
-                    ? Math.max(18, Math.min(100, ((9.5 - found.avg) / 8.5) * 100))
-                    : 8;
-                  const isActive = activeSemester === semKey;
-                  return (
-                    <TouchableOpacity
-                      key={`bar-${semKey}`}
-                      style={styles.trendBarCol}
-                      onPress={() => setActiveSemester(semKey)}
-                      activeOpacity={0.75}
+                    <View style={[styles.semBarTrack, isActive && styles.semBarTrackActive]}>
+                      <View
+                        style={[
+                          styles.semBarFill,
+                          {
+                            height: `${heightPct}%`,
+                            backgroundColor: !found
+                              ? COLORS.border
+                              : isActive
+                              ? COLORS.accent
+                              : COLORS.ink,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text
+                      style={[
+                        styles.semBarLabel,
+                        isActive && { color: COLORS.ink, fontWeight: '800' },
+                      ]}
                     >
-                      <Text
-                        style={[
-                          styles.trendValText,
-                          !found && { color: COLORS.muted, fontWeight: '500' },
-                          isActive && found && { color: COLORS.accent },
-                        ]}
-                      >
-                        {found ? found.avg.toFixed(2) : '-'}
-                      </Text>
-                      <View style={styles.trendBarTrack}>
-                        <View
-                          style={[
-                            styles.trendBarFill,
-                            {
-                              height: `${heightPct}%`,
-                              backgroundColor: !found
-                                ? COLORS.border
-                                : isActive
-                                ? COLORS.accent
-                                : COLORS.ink,
-                            },
-                          ]}
-                        />
-                      </View>
-                      <Text
-                        style={[
-                          styles.trendSemLabel,
-                          isActive && { color: COLORS.ink, fontWeight: '800' },
-                        ]}
-                      >
-                        {semKey}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                      {semKey}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
-          )}
 
-          {/* 3) 목표 내신 시뮬레이터 */}
-          <View style={styles.simCard}>
-            <View style={styles.simTopRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="flag-outline" size={15} color={COLORS.accent} />
-                <Text style={styles.guideTitle}>목표 내신 시뮬레이터</Text>
-              </View>
-              <View style={styles.simInputWrap}>
-                <Text style={styles.simInputLabel}>목표</Text>
+            {/* 1줄 인라인 목표 내신 시뮬레이터 */}
+            <View style={styles.goalStrip}>
+              <Text style={styles.goalStripText} numberOfLines={2}>
+                {gradeStats.goalSim.status === 'achieved'
+                  ? `이미 목표 ${gradeStats.goalSim.targetNum?.toFixed(2)}등급을 달성했어요!`
+                  : gradeStats.goalSim.status === 'possible'
+                  ? `목표 ${gradeStats.goalSim.targetNum?.toFixed(2)}까지 다음 학기 ${gradeStats.goalSim.requiredNext?.toFixed(2)}등급 필요`
+                  : gradeStats.goalSim.status === 'hard'
+                  ? `다음 학기 올 1등급 시 예상 누적 ${gradeStats.goalSim.bestPossible?.toFixed(2)}등급`
+                  : '과목을 입력하면 목표 달성 필요 등급을 계산해 드려요'}
+              </Text>
+              <View style={styles.goalInputPill}>
+                <Text style={styles.goalInputPrefix}>목표</Text>
                 <TextInput
-                  style={styles.simInput}
+                  style={styles.goalInputField}
                   value={targetGpaText}
                   keyboardType="decimal-pad"
                   maxLength={4}
                   selectTextOnFocus
-                  onChangeText={(txt) => {
-                    const cleaned = txt.replace(/[^0-9.]/g, '');
-                    setTargetGpaText(cleaned);
-                  }}
+                  onChangeText={(txt) => setTargetGpaText(txt.replace(/[^0-9.]/g, ''))}
                 />
-                <Text style={styles.simInputLabel}>등급</Text>
               </View>
-            </View>
-
-            <View style={styles.simResultBox}>
-              {gradeStats.goalSim.status === 'achieved' && (
-                <Text style={styles.simResultText}>
-                  이미 목표 내신({gradeStats.goalSim.targetNum?.toFixed(2)}등급)을 달성했어요! 현재 페이스를 유지해 보세요.
-                </Text>
-              )}
-              {gradeStats.goalSim.status === 'possible' && (
-                <Text style={styles.simResultText}>
-                  다음 학기(18단위 기준) 평균{' '}
-                  <Text style={{ color: COLORS.accent, fontWeight: '900' }}>
-                    {gradeStats.goalSim.requiredNext?.toFixed(2)}등급
-                  </Text>{' '}
-                  이상을 받으면 누적 {gradeStats.goalSim.targetNum?.toFixed(2)}등급을 달성할 수 있어요!
-                </Text>
-              )}
-              {gradeStats.goalSim.status === 'hard' && (
-                <Text style={styles.simResultText}>
-                  다음 학기 올 1등급을 받아도 예상 누적은{' '}
-                  <Text style={{ color: COLORS.accent, fontWeight: '900' }}>
-                    {gradeStats.goalSim.bestPossible?.toFixed(2)}등급
-                  </Text>
-                  이에요. 남은 여러 학기에 걸쳐 단계적으로 끌어올려 보세요!
-                </Text>
-              )}
-              {gradeStats.goalSim.status === 'invalid' && (
-                <Text style={styles.simResultText}>
-                  1.0 ~ 9.0 사이의 목표 등급을 입력하면 다음 학기 필요 평균을 계산해 드려요.
-                </Text>
-              )}
             </View>
           </View>
 
-          {/* 4) 내신 등급 기반 1차 가늠 대학 리스트 + 어디가/전공게시판 연결 */}
+          {/* 2) 전형별 1차 가늠 대학 (깔끔한 티어 행 디자인) */}
           {gradeStats.matched && (
-            <View style={styles.guideCard}>
-              <View style={styles.guideHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                  <Ionicons name="school-outline" size={16} color={COLORS.accent} />
-                  <Text style={styles.guideTitle} numberOfLines={1}>
-                    누적({gradeStats.coreAvg}) 1차 가늠 대학
-                  </Text>
-                </View>
-                <View style={styles.trackPill}>
-                  <Text style={styles.trackPillText} numberOfLines={1}>
-                    {majorTrack.label}
-                  </Text>
-                </View>
+            <View style={styles.cleanCard}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.cardTitle}>전형별 1차 가늠 대학</Text>
+                <TouchableOpacity onPress={handleOpenAdiga} activeOpacity={0.7}>
+                  <Text style={styles.accentLink}>어디가 공식 입결 ↗</Text>
+                </TouchableOpacity>
               </View>
 
-              {/* 수시 전형 선택 칩 (학생부교과 / 학생부종합 / 농어촌 / 지역인재 / 기회균형) */}
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.admissionTabRow}
+                contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
               >
                 {ADMISSION_TRACKS.map((track) => {
                   const active = admissionType === track.key;
                   return (
                     <TouchableOpacity
                       key={track.key}
-                      style={[styles.admissionChip, active && styles.admissionChipActive]}
+                      style={[styles.softPill, active && styles.softPillActive]}
                       onPress={() => setAdmissionType(track.key)}
                       activeOpacity={0.78}
                     >
-                      <Text
-                        style={[
-                          styles.admissionChipText,
-                          active && styles.admissionChipTextActive,
-                        ]}
-                      >
+                      <Text style={[styles.softPillText, active && styles.softPillTextActive]}>
                         {track.label}
                       </Text>
                     </TouchableOpacity>
@@ -1113,378 +1030,268 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
                 })}
               </ScrollView>
 
-              <Text style={styles.admissionHint}>{activeAdmission.desc}</Text>
-
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 10, marginTop: 2 }}>
                 {gradeStats.matched.safe.length > 0 && (
-                  <View style={{ gap: 6 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <View style={[styles.guideBadge, { backgroundColor: '#dcfce7' }]}>
-                        <Text style={[styles.guideBadgeText, { color: '#15803d' }]}>안정</Text>
-                      </View>
-                      <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '600' }}>
-                        내 등급보다 컷이 낮아 합격 가능성이 높은 대학
-                      </Text>
+                  <View style={styles.tierRow}>
+                    <View style={[styles.tierBadge, { backgroundColor: '#ebfbf0' }]}>
+                      <Text style={[styles.tierBadgeText, { color: '#15803d' }]}>안정</Text>
                     </View>
-                    <View style={styles.uniChipWrap}>
-                      {gradeStats.matched.safe.map((u) => (
-                        <View key={`safe-${u.name}-${u.dept}`} style={styles.uniChipSafe}>
-                          <Text style={styles.uniChipName}>
-                            {u.name} {u.dept}
-                          </Text>
-                          <Text style={styles.uniChipCut}>~{u.cut.toFixed(1)}</Text>
-                        </View>
-                      ))}
-                    </View>
+                    <Text style={styles.tierUniList}>
+                      {gradeStats.matched.safe.map((u) => `${u.name} ${u.dept}`).join(' · ')}
+                    </Text>
                   </View>
                 )}
 
                 {gradeStats.matched.fit.length > 0 && (
-                  <View style={{ gap: 6 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <View style={[styles.guideBadge, { backgroundColor: '#f8ebe6' }]}>
-                        <Text style={[styles.guideBadgeText, { color: COLORS.accent }]}>적정</Text>
-                      </View>
-                      <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '600' }}>
-                        내 등급과 가장 비슷한 지원 적정 대학
-                      </Text>
+                  <View style={styles.tierRow}>
+                    <View style={[styles.tierBadge, { backgroundColor: '#faeeea' }]}>
+                      <Text style={[styles.tierBadgeText, { color: COLORS.accent }]}>적정</Text>
                     </View>
-                    <View style={styles.uniChipWrap}>
-                      {gradeStats.matched.fit.map((u) => (
-                        <View key={`fit-${u.name}-${u.dept}`} style={styles.uniChipFit}>
-                          <Text style={styles.uniChipName}>
-                            {u.name} {u.dept}
-                          </Text>
-                          <Text style={styles.uniChipCut}>~{u.cut.toFixed(1)}</Text>
-                        </View>
-                      ))}
-                    </View>
+                    <Text style={styles.tierUniList}>
+                      {gradeStats.matched.fit.map((u) => `${u.name} ${u.dept}`).join(' · ')}
+                    </Text>
                   </View>
                 )}
 
                 {gradeStats.matched.reach.length > 0 && (
-                  <View style={{ gap: 6 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <View style={[styles.guideBadge, { backgroundColor: '#fef3c7' }]}>
-                        <Text style={[styles.guideBadgeText, { color: '#b45309' }]}>소신</Text>
-                      </View>
-                      <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '600' }}>
-                        세특·수능 최저로 상향 도전해 볼 대학
-                      </Text>
+                  <View style={styles.tierRow}>
+                    <View style={[styles.tierBadge, { backgroundColor: '#fef7e5' }]}>
+                      <Text style={[styles.tierBadgeText, { color: '#b45309' }]}>소신</Text>
                     </View>
-                    <View style={styles.uniChipWrap}>
-                      {gradeStats.matched.reach.map((u) => (
-                        <View key={`reach-${u.name}-${u.dept}`} style={styles.uniChipReach}>
-                          <Text style={styles.uniChipName}>
-                            {u.name} {u.dept}
-                          </Text>
-                          <Text style={styles.uniChipCut}>~{u.cut.toFixed(1)}</Text>
-                        </View>
-                      ))}
-                    </View>
+                    <Text style={styles.tierUniList}>
+                      {gradeStats.matched.reach.map((u) => `${u.name} ${u.dept}`).join(' · ')}
+                    </Text>
                   </View>
                 )}
               </View>
 
-              {/* 정밀 입결(대교협 어디가) + 전공게시판 바로 질문하기 연결 */}
-              <View style={styles.guideActionRow}>
-                <TouchableOpacity
-                  style={styles.guideActionBtnSecondary}
-                  onPress={handleOpenAdiga}
-                  activeOpacity={0.78}
-                >
-                  <Ionicons name="open-outline" size={14} color={COLORS.ink} />
-                  <Text style={styles.guideActionBtnSecondaryText}>어디가 공식 입결</Text>
-                </TouchableOpacity>
+              <View style={styles.uniFooterRow}>
+                <Text style={styles.disclaimerText} numberOfLines={1}>
+                  {activeAdmission.label} 기준 1차 참고치 · {majorTrack.label}
+                </Text>
                 {onNavigateMajorBoard && (
-                  <TouchableOpacity
-                    style={styles.guideActionBtnPrimary}
-                    onPress={onNavigateMajorBoard}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name="chatbubble-ellipses-outline" size={14} color="#ffffff" />
-                    <Text style={styles.guideActionBtnPrimaryText}>전공게시판 질문하기</Text>
+                  <TouchableOpacity onPress={onNavigateMajorBoard} activeOpacity={0.7}>
+                    <Text style={styles.subtleActionLink}>전공게시판 질문 →</Text>
                   </TouchableOpacity>
                 )}
               </View>
-
-              <Text style={styles.guideDisclaimer}>
-                * {activeAdmission.label} 기준 1차 가늠용 참고치입니다. 대학별 반영비율·수능 최저·정확한 50%/70% 입결은 대교협 어디가에서 확인하세요.
-              </Text>
             </View>
           )}
 
-          {/* 5) 학기 선택 탭 (1-1 ~ 3-1) */}
-          <View style={styles.semesterTabRow}>
-            {SEMESTER_KEYS.map((semKey) => {
-              const active = activeSemester === semKey;
-              const hasData = (semesterMap[semKey] || []).length > 0;
-              return (
-                <TouchableOpacity
-                  key={semKey}
-                  style={[styles.semesterTabBtn, active && styles.semesterTabBtnActive]}
-                  onPress={() => {
-                    setActiveSemester(semKey);
-                    setIsAdding(false);
-                  }}
-                  activeOpacity={0.78}
-                >
-                  <Text
-                    style={[
-                      styles.semesterTabText,
-                      active && styles.semesterTabTextActive,
-                    ]}
-                  >
-                    {semKey}
-                  </Text>
-                  {hasData && (
-                    <View
-                      style={[
-                        styles.semesterDot,
-                        active && { backgroundColor: '#ffffff' },
-                      ]}
-                    />
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <View style={styles.sectionMetaRow}>
-            <Text style={styles.sectionMetaText}>
-              {activeSemester} 학기 · 평균 {gradeStats.curSemAvg} ({subjects.length}과목 ·{' '}
-              {gradeStats.curSemCredits}단위)
-            </Text>
-            <TouchableOpacity onPress={handleResetSemester} activeOpacity={0.7}>
-              <Text style={styles.resetLink}>학기 초기화</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* 과목별 단위수 & 등급/성취도 입력 카드 */}
-          {subjects.length === 0 ? (
-            <View style={styles.emptySemCard}>
-              <Text style={styles.emptySemText}>
-                아직 {activeSemester} 학기 과목이 없어요. 아래에서 수강 과목을 직접 추가해 보세요!
+          {/* 3) 선택 학기 과목 리스트 (깔끔한 단일 행 + 밑줄형 숫자 입력) */}
+          <View style={styles.cleanCard}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.cardTitle}>
+                {activeSemester} 학기 과목 ({subjects.length}과목 · {gradeStats.curSemCredits}단위)
               </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                {subjects.length > 0 && (
+                  <TouchableOpacity onPress={handleResetSemester} activeOpacity={0.7}>
+                    <Text style={styles.mutedLink}>초기화</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity onPress={() => setIsAdding((v) => !v)} activeOpacity={0.7}>
+                  <Text style={styles.accentLink}>
+                    {isAdding ? '닫기' : '+ 과목 추가'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          ) : (
-            <View style={{ gap: 8 }}>
-              {subjects.map((sub) => {
-                const isCareer = sub.gradeType === 'career';
-                return (
-                  <View key={sub.id} style={styles.subjectCard}>
-                    <View style={styles.subjectTop}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+
+            {/* 과목 추가 폼 */}
+            {isAdding && (
+              <View style={styles.inlineAddBox}>
+                <View style={styles.addTypeRow}>
+                  <TouchableOpacity
+                    style={[styles.addTypeBtn, newGradeType === 'rank' && styles.addTypeBtnActive]}
+                    onPress={() => setNewGradeType('rank')}
+                  >
+                    <Text
+                      style={[
+                        styles.addTypeText,
+                        newGradeType === 'rank' && styles.addTypeTextActive,
+                      ]}
+                    >
+                      일반선택 (1~9등급)
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.addTypeBtn, newGradeType === 'career' && styles.addTypeBtnActive]}
+                    onPress={() => setNewGradeType('career')}
+                  >
+                    <Text
+                      style={[
+                        styles.addTypeText,
+                        newGradeType === 'career' && styles.addTypeTextActive,
+                      ]}
+                    >
+                      진로선택 (A/B/C)
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.addInputRow}>
+                  <TextInput
+                    style={styles.inlineTextInput}
+                    value={newName}
+                    onChangeText={setNewName}
+                    placeholder={
+                      newGradeType === 'career'
+                        ? '진로선택 과목명 (예: 기하, 물리학Ⅱ)'
+                        : '과목명 (예: 문학, 수학Ⅰ, 물리학Ⅰ)'
+                    }
+                    placeholderTextColor={COLORS.muted}
+                    returnKeyType="done"
+                    onSubmitEditing={handleAddSubject}
+                    autoFocus
+                  />
+                  <TouchableOpacity style={styles.addConfirmBtn} onPress={handleAddSubject}>
+                    <Text style={styles.addConfirmText}>추가</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {subjects.length === 0 ? (
+              <View style={styles.emptySubjectWrap}>
+                <Text style={styles.emptySubjectText}>
+                  아직 {activeSemester} 학기 과목이 없어요. 위에서 과목을 추가해 보세요.
+                </Text>
+              </View>
+            ) : (
+              <View>
+                {subjects.map((sub, idx) => {
+                  const isCareer = sub.gradeType === 'career';
+                  return (
+                    <View
+                      key={sub.id}
+                      style={[
+                        styles.subjectRow,
+                        idx < subjects.length - 1 && styles.subjectRowDivider,
+                      ]}
+                    >
+                      <View style={styles.subjectLeft}>
                         <Text style={styles.subjectName} numberOfLines={1}>
                           {sub.name}
                         </Text>
                         {isCareer ? (
-                          <View style={[styles.coreBadge, { backgroundColor: '#e0f2fe' }]}>
-                            <Text style={[styles.coreBadgeText, { color: '#0369a1' }]}>
-                              진로선택
-                            </Text>
-                          </View>
+                          <Text style={[styles.subjectTagText, { color: '#15803d' }]}>진로</Text>
                         ) : (
                           <TouchableOpacity
-                            style={[styles.coreBadge, sub.isCore && styles.coreBadgeActive]}
                             onPress={() => updateSubject(sub.id, { isCore: !sub.isCore })}
-                            activeOpacity={0.75}
+                            activeOpacity={0.7}
                           >
                             <Text
                               style={[
-                                styles.coreBadgeText,
-                                sub.isCore && styles.coreBadgeTextActive,
+                                styles.subjectTagText,
+                                sub.isCore && { color: COLORS.ink, fontWeight: '700' },
                               ]}
                             >
-                              {sub.isCore ? '주요과목' : '기타'}
+                              {sub.isCore ? '주요' : '기타'}
                             </Text>
                           </TouchableOpacity>
                         )}
                       </View>
-                      <TouchableOpacity
-                        onPress={() => removeSubject(sub.id)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
-                        <Ionicons name="close" size={16} color={COLORS.muted} />
-                      </TouchableOpacity>
-                    </View>
 
-                    <View style={styles.subjectControls}>
-                      {/* 단위수 직접 입력 (1~10) */}
-                      <View style={styles.stepperGroup}>
-                        <Text style={styles.stepperLabel}>단위</Text>
-                        <TextInput
-                          style={styles.numInput}
-                          value={String(sub.credits)}
-                          keyboardType="number-pad"
-                          maxLength={2}
-                          selectTextOnFocus
-                          onChangeText={(txt) => {
-                            const cleaned = txt.replace(/[^0-9]/g, '');
-                            if (!cleaned) return;
-                            const num = Math.min(10, Math.max(1, Number(cleaned)));
-                            updateSubject(sub.id, { credits: num });
-                          }}
-                        />
-                        <Text style={styles.unitSuffix}>단위</Text>
-                      </View>
-
-                      {isCareer ? (
-                        /* 진로선택과목 성취도 (A / B / C) */
-                        <View style={styles.stepperGroup}>
-                          <Text style={styles.stepperLabel}>성취도</Text>
-                          {(['A', 'B', 'C'] as const).map((level) => {
-                            const selected = (sub.achievement || 'A') === level;
-                            return (
-                              <TouchableOpacity
-                                key={level}
-                                style={[
-                                  styles.achievePill,
-                                  selected && styles.achievePillActive,
-                                ]}
-                                onPress={() => updateSubject(sub.id, { achievement: level })}
-                                activeOpacity={0.75}
-                              >
-                                <Text
-                                  style={[
-                                    styles.achievePillText,
-                                    selected && styles.achievePillTextActive,
-                                  ]}
-                                >
-                                  {level}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </View>
-                      ) : (
-                        /* 일반선택 석차등급 직접 입력 (1~9등급) */
-                        <View style={styles.stepperGroup}>
-                          <Text style={styles.stepperLabel}>등급</Text>
+                      <View style={styles.subjectRight}>
+                        <View style={styles.inlineNumGroup}>
                           <TextInput
-                            style={[styles.numInput, styles.gradeNumInput]}
-                            value={String(sub.grade)}
+                            style={styles.underlineNumInput}
+                            value={String(sub.credits)}
                             keyboardType="number-pad"
-                            maxLength={1}
+                            maxLength={2}
                             selectTextOnFocus
                             onChangeText={(txt) => {
-                              const cleaned = txt.replace(/[^1-9]/g, '');
+                              const cleaned = txt.replace(/[^0-9]/g, '');
                               if (!cleaned) return;
-                              const num = Math.min(9, Math.max(1, Number(cleaned)));
-                              updateSubject(sub.id, { grade: num });
+                              updateSubject(sub.id, {
+                                credits: Math.min(10, Math.max(1, Number(cleaned))),
+                              });
                             }}
                           />
-                          <Text
-                            style={[styles.unitSuffix, { color: COLORS.accent, fontWeight: '700' }]}
-                          >
-                            등급
-                          </Text>
+                          <Text style={styles.inlineNumUnit}>단위</Text>
                         </View>
-                      )}
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          )}
 
-          {/* 과목 추가 폼 (일반선택 1~9등급 / 진로선택 A·B·C 선택 가능) */}
-          {isAdding ? (
-            <View style={styles.addFormCard}>
-              <View style={styles.addTypeRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.addTypeChip,
-                    newGradeType === 'rank' && styles.addTypeChipActive,
-                  ]}
-                  onPress={() => setNewGradeType('rank')}
-                >
-                  <Text
-                    style={[
-                      styles.addTypeChipText,
-                      newGradeType === 'rank' && styles.addTypeChipTextActive,
-                    ]}
-                  >
-                    일반선택 (1~9등급)
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.addTypeChip,
-                    newGradeType === 'career' && styles.addTypeChipActive,
-                  ]}
-                  onPress={() => setNewGradeType('career')}
-                >
-                  <Text
-                    style={[
-                      styles.addTypeChipText,
-                      newGradeType === 'career' && styles.addTypeChipTextActive,
-                    ]}
-                  >
-                    진로선택 (A/B/C)
-                  </Text>
-                </TouchableOpacity>
+                        {isCareer ? (
+                          <View style={{ flexDirection: 'row', gap: 4 }}>
+                            {(['A', 'B', 'C'] as const).map((lv) => {
+                              const sel = (sub.achievement || 'A') === lv;
+                              return (
+                                <TouchableOpacity
+                                  key={lv}
+                                  style={[styles.abcPill, sel && styles.abcPillActive]}
+                                  onPress={() => updateSubject(sub.id, { achievement: lv })}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.abcPillText,
+                                      sel && styles.abcPillTextActive,
+                                    ]}
+                                  >
+                                    {lv}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                        ) : (
+                          <View style={styles.inlineNumGroup}>
+                            <TextInput
+                              style={[styles.underlineNumInput, styles.underlineGradeInput]}
+                              value={String(sub.grade)}
+                              keyboardType="number-pad"
+                              maxLength={1}
+                              selectTextOnFocus
+                              onChangeText={(txt) => {
+                                const cleaned = txt.replace(/[^1-9]/g, '');
+                                if (!cleaned) return;
+                                updateSubject(sub.id, {
+                                  grade: Math.min(9, Math.max(1, Number(cleaned))),
+                                });
+                              }}
+                            />
+                            <Text
+                              style={[
+                                styles.inlineNumUnit,
+                                { color: COLORS.accent, fontWeight: '700' },
+                              ]}
+                            >
+                              등급
+                            </Text>
+                          </View>
+                        )}
+
+                        <TouchableOpacity
+                          onPress={() => removeSubject(sub.id)}
+                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                        >
+                          <Ionicons name="close" size={15} color={COLORS.muted} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })}
               </View>
-              <View style={styles.addFormRow}>
-                <TextInput
-                  style={styles.addInput}
-                  value={newName}
-                  onChangeText={setNewName}
-                  placeholder={
-                    newGradeType === 'career'
-                      ? '진로선택 과목명 (예: 기하, 물리학Ⅱ)'
-                      : '과목명 (예: 문학, 수학Ⅰ, 물리학Ⅰ)'
-                  }
-                  placeholderTextColor={COLORS.muted}
-                  returnKeyType="done"
-                  onSubmitEditing={handleAddSubject}
-                  autoFocus
-                />
-                <TouchableOpacity style={styles.addConfirmBtn} onPress={handleAddSubject}>
-                  <Text style={styles.addConfirmText}>추가</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.addCancelBtn}
-                  onPress={() => {
-                    setIsAdding(false);
-                    setNewName('');
-                  }}
-                >
-                  <Ionicons name="close" size={16} color={COLORS.muted} />
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : (
-            <TouchableOpacity
-              style={styles.addSubjectBtn}
-              onPress={() => setIsAdding(true)}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="add-circle-outline" size={17} color={COLORS.ink} />
-              <Text style={styles.addSubjectBtnText}>
-                {activeSemester} 학기 과목 추가하기 (일반 · 진로선택)
-              </Text>
-            </TouchableOpacity>
-          )}
+            )}
+          </View>
         </View>
       ) : (
-        /* ===== 2. 수능·모의고사 과목별 실전 타이머 ===== */
+        /* ===== 3. 수능·모의고사 실전 타이머 (에디토리얼 미니멀 페이스) ===== */
         <View style={{ gap: 14 }}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 7 }}
+            contentContainerStyle={{ gap: 6 }}
           >
             {TIMER_PRESETS.map((preset) => {
               const active = selectedPreset.id === preset.id;
               return (
                 <TouchableOpacity
                   key={preset.id}
-                  style={[styles.presetChip, active && styles.presetChipActive]}
+                  style={[styles.presetPill, active && styles.presetPillActive]}
                   onPress={() => handleSelectPreset(preset)}
                   activeOpacity={0.78}
                 >
-                  <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>
+                  <Text style={[styles.presetPillText, active && styles.presetPillTextActive]}>
                     {preset.label}
                   </Text>
                 </TouchableOpacity>
@@ -1493,20 +1300,20 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
           </ScrollView>
 
           <View style={styles.timerCard}>
-            <View style={styles.timerStatusRow}>
+            <View style={styles.timerBadge}>
               <View
                 style={[
                   styles.timerDot,
                   isRunning && { backgroundColor: COLORS.accent },
-                  isFinished && { backgroundColor: '#16a34a' },
+                  isFinished && { backgroundColor: '#15803d' },
                 ]}
               />
-              <Text style={styles.timerPresetDesc}>
+              <Text style={styles.timerBadgeText}>
                 {isFinished
                   ? '시험 종료! 수고하셨습니다'
                   : isRunning
-                    ? `${selectedPreset.desc} 진행 중`
-                    : selectedPreset.desc}
+                  ? `${selectedPreset.desc} 진행 중`
+                  : selectedPreset.desc}
               </Text>
             </View>
 
@@ -1520,7 +1327,7 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
               <TouchableOpacity
                 style={[
                   styles.timerPrimaryBtn,
-                  isRunning && { backgroundColor: COLORS.ink },
+                  isRunning && { backgroundColor: COLORS.accent },
                 ]}
                 onPress={() => {
                   if (remainingSec === 0) {
@@ -1531,13 +1338,13 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
                 }}
                 activeOpacity={0.85}
               >
-                <Ionicons
-                  name={isRunning ? 'pause' : 'play'}
-                  size={17}
-                  color="#ffffff"
-                />
+                <Ionicons name={isRunning ? 'pause' : 'play'} size={16} color="#ffffff" />
                 <Text style={styles.timerPrimaryText}>
-                  {isRunning ? '일시정지' : remainingSec === totalPresetSec ? '시작하기' : '이어서 하기'}
+                  {isRunning
+                    ? '일시정지'
+                    : remainingSec === totalPresetSec
+                    ? '집중 시작하기'
+                    : '이어서 하기'}
                 </Text>
               </TouchableOpacity>
 
@@ -1546,9 +1353,16 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
                 onPress={handleResetTimer}
                 activeOpacity={0.78}
               >
-                <Ionicons name="refresh" size={18} color={COLORS.ink} />
+                <Text style={styles.timerResetText}>초기화</Text>
               </TouchableOpacity>
             </View>
+          </View>
+
+          <View style={styles.timerTipCard}>
+            <Text style={styles.timerTipTitle}>실전 모의고사 타이머 팁</Text>
+            <Text style={styles.timerTipDesc}>
+              종료 시 자동으로 푸시 알림과 진동이 울립니다. OMR 마킹 시간 5분을 남기고 풀어보세요.
+            </Text>
           </View>
         </View>
       )}
@@ -1557,428 +1371,445 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
 };
 
 const styles = StyleSheet.create({
-  toolSwitchRow: {
+  subTabBar: {
     flexDirection: 'row',
+    gap: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingHorizontal: 2,
+  },
+  subTabItem: {
+    alignItems: 'center',
+    paddingTop: 4,
     gap: 8,
   },
-  toolChip: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  toolChipActive: {
-    backgroundColor: COLORS.ink,
-    borderColor: COLORS.ink,
-  },
-  toolChipText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  toolChipTextActive: {
-    color: '#ffffff',
-  },
-  summaryCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 18,
-    paddingHorizontal: 14,
-  },
-  summaryCol: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-  },
-  summaryDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: COLORS.border,
-  },
-  summaryLabel: {
-    fontSize: 12,
+  subTabText: {
+    fontSize: 14,
     fontWeight: '600',
     color: COLORS.muted,
   },
-  summaryBig: {
-    fontSize: 24,
-    fontWeight: '900',
+  subTabTextActive: {
     color: COLORS.ink,
-    letterSpacing: -0.5,
+    fontWeight: '800',
   },
-  summaryUnit: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.muted,
+  subTabLine: {
+    width: '100%',
+    minWidth: 52,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: 'transparent',
   },
-  guideCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 15,
-    gap: 10,
+  subTabLineActive: {
+    backgroundColor: COLORS.ink,
   },
-  guideHeader: {
+  rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
-  guideTitle: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: COLORS.ink,
+  heroCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: 18,
+    gap: 10,
   },
-  trackPill: {
-    backgroundColor: COLORS.sageCard,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 99,
-    maxWidth: 130,
-  },
-  trackPillText: {
-    fontSize: 10.5,
+  heroOverline: {
+    fontSize: 12,
     fontWeight: '700',
-    color: COLORS.ink,
+    color: COLORS.muted,
   },
-  admissionTabRow: {
-    flexDirection: 'row',
-    gap: 6,
-    paddingVertical: 2,
-  },
-  admissionChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 99,
-    backgroundColor: COLORS.sageCard,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  admissionChipActive: {
-    backgroundColor: COLORS.ink,
-    borderColor: COLORS.ink,
-  },
-  admissionChipText: {
+  heroHintText: {
     fontSize: 11.5,
     fontWeight: '700',
     color: COLORS.muted,
   },
-  admissionChipTextActive: {
-    color: '#ffffff',
+  trendPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 99,
   },
-  admissionHint: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.muted,
-    backgroundColor: COLORS.sageCard,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    lineHeight: 16,
-  },
-  guideRows: {
-    gap: 8,
-  },
-  guideRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-  },
-  guideBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    minWidth: 40,
-    alignItems: 'center',
-  },
-  guideBadgeText: {
+  trendPillText: {
     fontSize: 11,
     fontWeight: '800',
   },
-  guideUniText: {
-    flex: 1,
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: COLORS.ink,
-    lineHeight: 18,
-  },
-  guideTip: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.ink,
-    backgroundColor: COLORS.sageCard,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 10,
-    lineHeight: 17,
-  },
-  guideDisclaimer: {
-    fontSize: 10.5,
-    color: COLORS.muted,
-    lineHeight: 15,
-  },
-  uniChipWrap: {
+  heroNumberRow: {
     flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 6,
+  },
+  heroBigNum: {
+    fontSize: 38,
+    fontWeight: '900',
+    color: COLORS.ink,
+    letterSpacing: -1,
+    lineHeight: 42,
+    fontVariant: ['tabular-nums'],
+  },
+  heroUnit: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.muted,
+    marginBottom: 5,
+  },
+  heroMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     flexWrap: 'wrap',
     gap: 6,
   },
-  uniChipSafe: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#f0fdf4',
-    borderWidth: 1,
-    borderColor: '#bbf7d0',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  uniChipFit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#fff7f5',
-    borderWidth: 1,
-    borderColor: '#f1d5cc',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  uniChipReach: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#fffbeb',
-    borderWidth: 1,
-    borderColor: '#fde68a',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  uniChipName: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.ink,
-  },
-  uniChipCut: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: COLORS.muted,
-  },
-  numInput: {
-    width: 44,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: COLORS.sageCard,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    textAlign: 'center',
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.ink,
-    paddingVertical: 0,
-  },
-  gradeNumInput: {
-    backgroundColor: '#fff7f5',
-    borderColor: '#f1d5cc',
-    color: COLORS.accent,
-  },
-  unitSuffix: {
+  heroMetaText: {
     fontSize: 12,
     fontWeight: '600',
     color: COLORS.muted,
   },
-  sectionMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 2,
-  },
-  sectionMetaText: {
+  heroMetaDot: {
     fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.muted,
+    color: COLORS.border,
   },
-  resetLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.accent,
-  },
-  subjectCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 13,
-    gap: 10,
-  },
-  subjectTop: {
+  semBarRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
-  },
-  subjectName: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.ink,
-  },
-  coreBadge: {
-    backgroundColor: COLORS.sageCard,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  coreBadgeActive: {
-    backgroundColor: '#f8ebe6',
-  },
-  coreBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: COLORS.muted,
-  },
-  coreBadgeTextActive: {
-    color: COLORS.accent,
-  },
-  subjectControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  stepperGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
+    marginTop: 6,
   },
-  stepperLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.muted,
-  },
-  stepBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: COLORS.sageCard,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepValue: {
-    minWidth: 38,
-    textAlign: 'center',
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: COLORS.ink,
-  },
-  addSubjectBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#cbd5e1',
-    backgroundColor: COLORS.surface,
-  },
-  addSubjectBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  addFormRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  addInput: {
+  semBarCol: {
     flex: 1,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    alignItems: 'center',
+    gap: 4,
+  },
+  semBarVal: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: COLORS.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  semBarTrack: {
+    width: '100%',
+    height: 44,
     borderRadius: 10,
+    backgroundColor: COLORS.sageCard,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  semBarTrackActive: {
+    backgroundColor: '#faeeea',
+  },
+  semBarFill: {
+    width: '100%',
+    borderRadius: 10,
+  },
+  semBarLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  goalStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: COLORS.sageCard,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    marginTop: 4,
+  },
+  goalStripText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.ink,
+    lineHeight: 17,
+  },
+  goalInputPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.surface,
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  goalInputPrefix: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  goalInputField: {
+    width: 32,
+    fontSize: 12,
+    fontWeight: '900',
+    color: COLORS.accent,
+    textAlign: 'center',
+    paddingVertical: 0,
+  },
+  cleanCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: 16,
+    gap: 12,
+  },
+  cardTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  accentLink: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.accent,
+  },
+  mutedLink: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  softPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 99,
+    backgroundColor: COLORS.sageCard,
+  },
+  softPillActive: {
+    backgroundColor: COLORS.ink,
+  },
+  softPillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  softPillTextActive: {
+    color: '#ffffff',
+  },
+  tierRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  tierBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 99,
+    minWidth: 42,
+    alignItems: 'center',
+  },
+  tierBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  tierUniList: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: COLORS.ink,
+    lineHeight: 19,
+  },
+  uniFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.sageCard,
+  },
+  disclaimerText: {
+    flex: 1,
+    fontSize: 11,
+    color: COLORS.muted,
+  },
+  subtleActionLink: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  inlineAddBox: {
+    backgroundColor: COLORS.bg,
+    borderRadius: 12,
+    padding: 10,
+    gap: 8,
+  },
+  addTypeRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  addTypeBtn: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: COLORS.sageCard,
+    alignItems: 'center',
+  },
+  addTypeBtnActive: {
+    backgroundColor: COLORS.ink,
+  },
+  addTypeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  addTypeTextActive: {
+    color: '#ffffff',
+  },
+  addInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  inlineTextInput: {
+    flex: 1,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingVertical: 7,
+    paddingHorizontal: 2,
     fontSize: 13,
     color: COLORS.ink,
   },
   addConfirmBtn: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: COLORS.ink,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingVertical: 8,
+    borderRadius: 9,
   },
   addConfirmText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
     color: '#ffffff',
   },
-  addCancelBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+  emptySubjectWrap: {
+    paddingVertical: 18,
+    alignItems: 'center',
+  },
+  emptySubjectText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  subjectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 11,
+    gap: 8,
+  },
+  subjectRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.sageCard,
+  },
+  subjectLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  subjectName: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  subjectTagText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  subjectRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  inlineNumGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  underlineNumInput: {
+    width: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
+    paddingVertical: 2,
+  },
+  underlineGradeInput: {
+    borderBottomColor: COLORS.accent,
+    color: COLORS.accent,
+    fontWeight: '900',
+  },
+  inlineNumUnit: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  abcPill: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
     backgroundColor: COLORS.sageCard,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  presetChip: {
-    paddingHorizontal: 12,
+  abcPillActive: {
+    backgroundColor: '#15803d',
+  },
+  abcPillText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: COLORS.muted,
+  },
+  abcPillTextActive: {
+    color: '#ffffff',
+  },
+  presetPill: {
+    paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 99,
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
   },
-  presetChipActive: {
-    backgroundColor: COLORS.accent,
-    borderColor: COLORS.accent,
+  presetPillActive: {
+    backgroundColor: COLORS.ink,
   },
-  presetChipText: {
-    fontSize: 12.5,
+  presetPillText: {
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.ink,
   },
-  presetChipTextActive: {
+  presetPillTextActive: {
     color: '#ffffff',
   },
   timerCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 26,
-    paddingHorizontal: 20,
+    borderRadius: 24,
+    paddingVertical: 32,
+    paddingHorizontal: 22,
     alignItems: 'center',
-    gap: 16,
+    gap: 18,
   },
-  timerStatusRow: {
+  timerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
+    backgroundColor: COLORS.sageCard,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 99,
   },
   timerDot: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: 4,
     backgroundColor: COLORS.muted,
   },
-  timerPresetDesc: {
-    fontSize: 13,
+  timerBadgeText: {
+    fontSize: 12,
     fontWeight: '700',
-    color: COLORS.muted,
+    color: COLORS.ink,
   },
   timerClock: {
-    fontSize: 54,
+    fontSize: 56,
     fontWeight: '900',
     color: COLORS.ink,
     letterSpacing: 1,
@@ -2001,7 +1832,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     width: '100%',
-    marginTop: 4,
+    marginTop: 6,
   },
   timerPrimaryBtn: {
     flex: 1,
@@ -2009,7 +1840,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: COLORS.accent,
+    backgroundColor: COLORS.ink,
     paddingVertical: 14,
     borderRadius: 14,
   },
@@ -2019,282 +1850,33 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   timerResetBtn: {
-    width: 48,
-    height: 48,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
     borderRadius: 14,
     backgroundColor: COLORS.sageCard,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  careerSummaryBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: COLORS.sageCard,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  careerSummaryText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: COLORS.ink,
-    flex: 1,
-  },
-  trendCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 14,
-    gap: 12,
-  },
-  trendBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 99,
-  },
-  trendBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  trendBarGrid: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingTop: 4,
-  },
-  trendBarCol: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 5,
-  },
-  trendValText: {
-    fontSize: 11,
+  timerResetText: {
+    fontSize: 13,
     fontWeight: '800',
     color: COLORS.ink,
-    fontVariant: ['tabular-nums'],
   },
-  trendBarTrack: {
-    width: '68%',
-    height: 54,
+  timerTipCard: {
     backgroundColor: COLORS.sageCard,
-    borderRadius: 8,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  trendBarFill: {
-    width: '100%',
-    borderRadius: 8,
-  },
-  trendSemLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.muted,
-  },
-  simCard: {
-    backgroundColor: COLORS.surface,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 14,
-    gap: 10,
-  },
-  simTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  simInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    padding: 16,
     gap: 5,
   },
-  simInputLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.muted,
-  },
-  simInput: {
-    width: 52,
-    height: 30,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: COLORS.accent,
-    backgroundColor: '#fff7f5',
-    textAlign: 'center',
-    fontSize: 13.5,
-    fontWeight: '900',
-    color: COLORS.accent,
-    paddingVertical: 0,
-  },
-  simResultBox: {
-    backgroundColor: COLORS.sageCard,
-    borderRadius: 10,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-  },
-  simResultText: {
-    fontSize: 12,
-    fontWeight: '600',
+  timerTipTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
     color: COLORS.ink,
+  },
+  timerTipDesc: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: COLORS.muted,
     lineHeight: 18,
-  },
-  guideActionRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 2,
-  },
-  guideActionBtnSecondary: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    backgroundColor: COLORS.sageCard,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 10,
-    borderRadius: 11,
-  },
-  guideActionBtnSecondaryText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.ink,
-  },
-  guideActionBtnPrimary: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    backgroundColor: COLORS.ink,
-    paddingVertical: 10,
-    borderRadius: 11,
-  },
-  guideActionBtnPrimaryText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  semesterTabRow: {
-    flexDirection: 'row',
-    gap: 6,
-    marginTop: 2,
-  },
-  semesterTabBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 9,
-    borderRadius: 11,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  semesterTabBtnActive: {
-    backgroundColor: COLORS.ink,
-    borderColor: COLORS.ink,
-  },
-  semesterTabText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.muted,
-  },
-  semesterTabTextActive: {
-    color: '#ffffff',
-    fontWeight: '800',
-  },
-  semesterDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 99,
-    backgroundColor: COLORS.accent,
-  },
-  emptySemCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: COLORS.border,
-    paddingVertical: 22,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    gap: 10,
-  },
-  emptySemText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: COLORS.muted,
-  },
-  initSemBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: COLORS.ink,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 11,
-  },
-  initSemBtnText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  achievePill: {
-    width: 30,
-    height: 28,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.sageCard,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  achievePillActive: {
-    backgroundColor: '#0369a1',
-    borderColor: '#0369a1',
-  },
-  achievePillText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: COLORS.muted,
-  },
-  achievePillTextActive: {
-    color: '#ffffff',
-  },
-  addFormCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 10,
-    gap: 8,
-  },
-  addTypeRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  addTypeChip: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: 9,
-    backgroundColor: COLORS.sageCard,
-    alignItems: 'center',
-  },
-  addTypeChipActive: {
-    backgroundColor: COLORS.ink,
-  },
-  addTypeChipText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: COLORS.muted,
-  },
-  addTypeChipTextActive: {
-    color: '#ffffff',
   },
 });

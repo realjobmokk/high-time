@@ -935,209 +935,176 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
   ).length;
 
   return (
-    <View style={{ gap: 12 }}>
-      {/* 1) 헤더 & 내 진로 · 학교 요약 카드 */}
+    <View style={{ gap: 14 }}>
+      {/* 1) 목표 대학 & 우리 학교 NEIS 연동 카드 (Figma v2.0 리디자인) */}
       <View style={styles.headerCard}>
-        <View style={styles.headerTopRow}>
-          <View style={{ flex: 1, gap: 3 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Ionicons name="compass-outline" size={16} color={COLORS.accent} />
-              <Text style={styles.headerTitle}>고교학점제 선택과목 추천</Text>
-            </View>
+        <View style={styles.rowBetween}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.headerTitle}>내 목표 대학 권장과목</Text>
             <Text style={styles.headerSub}>
-              {currentSchool?.name || '우리 학교'} · {majorTrack.label} 기준 (2022 개정)
+              {majorTrack.label} · 2022 개정 교육과정
             </Text>
           </View>
           <TouchableOpacity
-            style={styles.refreshBtn}
-            onPress={loadNeisElectives}
-            disabled={neisLoading}
-            activeOpacity={0.78}
+            onPress={() => setShowUniPicker((v) => !v)}
+            activeOpacity={0.75}
           >
-            {neisLoading ? (
-              <ActivityIndicator size="small" color={COLORS.ink} />
-            ) : (
-              <>
-                <Ionicons name="refresh-outline" size={13} color={COLORS.ink} />
-                <Text style={styles.refreshBtnText}>NEIS 조회</Text>
-              </>
-            )}
+            <Text style={styles.accentLink}>
+              {showUniPicker ? '접기' : '+ 대학 추가'}
+            </Text>
           </TouchableOpacity>
         </View>
 
-        {/* 목표 대학 설정 섹션 */}
-        <View style={styles.uniSection}>
-          <View style={styles.uniSectionHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <Ionicons name="school-outline" size={14} color={COLORS.accent} />
-              <Text style={styles.uniSectionTitle}>
-                목표 대학 ({savedState.targetUniversities.length}곳)
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => setShowUniPicker((v) => !v)}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.uniToggleLink}>
-                {showUniPicker ? '접기' : '+ 대학 설정'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {savedState.targetUniversities.length > 0 ? (
-            <View style={{ gap: 6 }}>
-              <View style={styles.selectedUniWrap}>
-                {savedState.targetUniversities.map((uni) => (
-                  <TouchableOpacity
-                    key={`sel-${uni}`}
-                    style={styles.selectedUniChip}
-                    onPress={() => toggleTargetUni(uni)}
-                    activeOpacity={0.75}
-                  >
-                    <Text style={styles.selectedUniText}>{uni}</Text>
-                    <Ionicons name="close" size={12} color="#ffffff" />
-                  </TouchableOpacity>
-                ))}
-              </View>
-              {loadingUnis.length > 0 && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <ActivityIndicator size="small" color={COLORS.accent} />
-                  <Text style={styles.uniEmptyHint}>
-                    {loadingUnis.join(', ')} 권장과목 실시간 검색 중...
-                  </Text>
-                </View>
-              )}
-              {loadingUnis.length === 0 &&
-                savedState.targetUniversities.some((u) => Boolean(dynamicUniMap[u])) && (
-                  <Text style={styles.uniEmptyHint}>
-                    {savedState.targetUniversities
-                      .filter((u) => Boolean(dynamicUniMap[u]))
-                      .map((u) => `· ${dynamicUniMap[u].sourceNote}`)
-                      .join('\n')}
-                  </Text>
-                )}
-            </View>
-          ) : (
-            <Text style={styles.uniEmptyHint}>
-              전국 어느 대학이든 입력해 설정하면 해당 대학이 원하는 권장과목을 실시간으로 찾아 표시해 드립니다.
-            </Text>
-          )}
-
-          {showUniPicker && (
-            <View style={{ gap: 8, marginTop: 4 }}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
-              >
-                {TARGET_UNI_PRESETS.map((uni) => {
-                  const selected = savedState.targetUniversities.includes(uni);
-                  return (
-                    <TouchableOpacity
-                      key={`preset-${uni}`}
-                      style={[styles.uniPresetChip, selected && styles.uniPresetChipActive]}
-                      onPress={() => toggleTargetUni(uni)}
-                      activeOpacity={0.78}
-                    >
-                      <Text
-                        style={[
-                          styles.uniPresetText,
-                          selected && styles.uniPresetTextActive,
-                        ]}
-                      >
-                        {uni}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              <View style={styles.customUniRow}>
-                <TextInput
-                  style={styles.customUniInput}
-                  value={customUniInput}
-                  onChangeText={setCustomUniInput}
-                  placeholder="다른 대학 직접 추가 (예: 인하대, 아주대)"
-                  placeholderTextColor={COLORS.muted}
-                  returnKeyType="done"
-                  onSubmitEditing={handleAddCustomUni}
-                />
+        {savedState.targetUniversities.length > 0 ? (
+          <View style={{ gap: 8 }}>
+            <View style={styles.selectedUniWrap}>
+              {savedState.targetUniversities.map((uni) => (
                 <TouchableOpacity
-                  style={styles.customUniAddBtn}
-                  onPress={handleAddCustomUni}
-                  activeOpacity={0.8}
+                  key={`sel-${uni}`}
+                  style={styles.selectedUniChip}
+                  onPress={() => toggleTargetUni(uni)}
+                  activeOpacity={0.75}
                 >
-                  <Text style={styles.customUniAddText}>추가</Text>
+                  <Text style={styles.selectedUniText}>{uni}</Text>
+                  <Ionicons name="close" size={12} color="#ffffff" />
                 </TouchableOpacity>
-              </View>
+              ))}
             </View>
-          )}
-        </View>
-
-        {/* NEIS 자동 대조 + 편제표 보정 상태 바 */}
-        <View style={styles.statusBox}>
-          <Text style={styles.statusText}>
-            {neisLoading
-              ? '우리 학교 2·3학년 NEIS 시간표 개설 이력을 확인 중입니다...'
-              : neisSubjects.length > 0
-              ? `NEIS 2·3학년 개설 이력 ${neisSubjects.length}과목 확인됨${
-                  savedState.customOfferedNames.length > 0
-                    ? ` + 편제표 ${savedState.customOfferedNames.length}과목 반영`
-                    : ''
-                }${!neisHasKey ? ' (샘플 모드 · 편제표 보정 권장)' : ''}`
-              : '우리 학교 NEIS 시간표 이력이 없어, 아래 과목별 개설 여부를 직접 체크하거나 편제표를 붙여넣어 보정할 수 있어요.'}
-          </Text>
-          <View style={styles.statusActionRow}>
-            <TouchableOpacity
-              style={styles.pasteToggleBtn}
-              onPress={() => setShowPasteBox((v) => !v)}
-              activeOpacity={0.78}
-            >
-              <Ionicons name="document-text-outline" size={13} color={COLORS.ink} />
-              <Text style={styles.pasteToggleText}>
-                {showPasteBox ? '입력창 닫기' : '우리 학교 편제표·안내문 붙여넣기'}
-              </Text>
-            </TouchableOpacity>
-            {(savedState.customOfferedNames.length > 0 ||
-              Object.keys(savedState.overrides).length > 0) && (
-              <TouchableOpacity onPress={handleClearCustomCurriculum} activeOpacity={0.7}>
-                <Text style={styles.clearLink}>보정 초기화</Text>
-              </TouchableOpacity>
+            {loadingUnis.length > 0 && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <ActivityIndicator size="small" color={COLORS.accent} />
+                <Text style={styles.uniHintText}>
+                  {loadingUnis.join(', ')} 권장과목 실시간 검색 중...
+                </Text>
+              </View>
             )}
+            {loadingUnis.length === 0 &&
+              savedState.targetUniversities.some((u) => Boolean(dynamicUniMap[u])) && (
+                <Text style={styles.uniHintText}>
+                  {savedState.targetUniversities
+                    .filter((u) => Boolean(dynamicUniMap[u]))
+                    .map((u) => `· ${dynamicUniMap[u].sourceNote}`)
+                    .join('\n')}
+                </Text>
+              )}
+          </View>
+        ) : (
+          <Text style={styles.uniHintText}>
+            전국 어느 대학이든 추가하면 해당 대학이 원하는 권장과목을 실시간으로 표시합니다.
+          </Text>
+        )}
+
+        {showUniPicker && (
+          <View style={{ gap: 8 }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+            >
+              {TARGET_UNI_PRESETS.map((uni) => {
+                const selected = savedState.targetUniversities.includes(uni);
+                return (
+                  <TouchableOpacity
+                    key={`preset-${uni}`}
+                    style={[styles.uniPresetChip, selected && styles.uniPresetChipActive]}
+                    onPress={() => toggleTargetUni(uni)}
+                    activeOpacity={0.78}
+                  >
+                    <Text
+                      style={[
+                        styles.uniPresetText,
+                        selected && styles.uniPresetTextActive,
+                      ]}
+                    >
+                      {uni}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.customUniRow}>
+              <TextInput
+                style={styles.customUniInput}
+                value={customUniInput}
+                onChangeText={setCustomUniInput}
+                placeholder="다른 대학 직접 입력 (예: 인하대, 아주대)"
+                placeholderTextColor={COLORS.muted}
+                returnKeyType="done"
+                onSubmitEditing={handleAddCustomUni}
+              />
+              <TouchableOpacity
+                style={styles.customUniAddBtn}
+                onPress={handleAddCustomUni}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.customUniAddText}>추가</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* 우리 학교 NEIS 개설 이력 & 편제표 보정 슬림 바 */}
+        <View style={styles.neisStrip}>
+          <View style={styles.rowBetween}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+              {neisLoading ? (
+                <ActivityIndicator size="small" color={COLORS.ink} />
+              ) : (
+                <Ionicons name="school-outline" size={14} color={COLORS.ink} />
+              )}
+              <Text style={styles.neisStripText} numberOfLines={1}>
+                {neisLoading
+                  ? 'NEIS 개설 이력 확인 중...'
+                  : neisSubjects.length > 0
+                  ? `${currentSchool?.name || '우리 학교'} NEIS ${neisSubjects.length}과목 반영`
+                  : `${currentSchool?.name || '우리 학교'} 개설 여부 직접 보정 가능`}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <TouchableOpacity onPress={loadNeisElectives} disabled={neisLoading}>
+                <Ionicons name="refresh-outline" size={15} color={COLORS.muted} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setShowPasteBox((v) => !v)}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.accentLink}>
+                  {showPasteBox ? '닫기' : '편제표 보정'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {showPasteBox && (
-            <View style={styles.pasteBox}>
+            <View style={{ gap: 8, marginTop: 8 }}>
               <TextInput
                 style={styles.pasteInput}
                 value={pasteInput}
                 onChangeText={setPasteInput}
-                placeholder="학교 과목 선택 안내문에서 개설 과목을 복사해 붙여넣으세요 (예: 미적분Ⅱ, 확률과 통계, 물리학, 정보, 경제)"
+                placeholder="학교 안내문에서 개설 과목을 복사해 붙여넣으세요 (예: 미적분Ⅱ, 확률과 통계, 정보)"
                 placeholderTextColor={COLORS.muted}
                 multiline
               />
-              <TouchableOpacity
-                style={styles.pasteApplyBtn}
-                onPress={handleApplyPastedCurriculum}
-                activeOpacity={0.82}
-              >
-                <Text style={styles.pasteApplyText}>우리 학교 개설 과목으로 일괄 반영</Text>
-              </TouchableOpacity>
+              <View style={styles.rowBetween}>
+                {(savedState.customOfferedNames.length > 0 ||
+                  Object.keys(savedState.overrides).length > 0) ? (
+                  <TouchableOpacity onPress={handleClearCustomCurriculum}>
+                    <Text style={styles.mutedLink}>보정 초기화</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View />
+                )}
+                <TouchableOpacity
+                  style={styles.pasteApplyBtn}
+                  onPress={handleApplyPastedCurriculum}
+                  activeOpacity={0.82}
+                >
+                  <Text style={styles.pasteApplyText}>개설 과목 반영</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           )}
-        </View>
-
-        {/* 내 수강 계획 진행률 */}
-        <View style={styles.planSummaryRow}>
-          <Text style={styles.planSummaryText}>
-            내 선택 플랜: <Text style={{ color: COLORS.ink, fontWeight: '900' }}>{totalPickedCount}과목</Text>{' '}
-            (핵심 권장{' '}
-            <Text style={{ color: COLORS.accent, fontWeight: '900' }}>
-              {pickedCoreCount}/{coreItems.length}
-            </Text>
-            )
-          </Text>
-          <Text style={styles.planHintText}>배지 탭하여 개설 여부 변경</Text>
         </View>
       </View>
 
@@ -1152,30 +1119,18 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
           });
         if (items.length === 0) return null;
         return (
-          <View key={level} style={{ gap: 8 }}>
-            <View style={styles.groupHeaderRow}>
-              <View
-                style={[
-                  styles.levelBadge,
-                  level === 'core'
-                    ? { backgroundColor: '#f8ebe6' }
-                    : { backgroundColor: COLORS.sageCard },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.levelBadgeText,
-                    level === 'core' ? { color: COLORS.accent } : { color: COLORS.ink },
-                  ]}
-                >
-                  {level === 'core' ? '핵심 권장' : '일반 권장'}
-                </Text>
-              </View>
-              <Text style={styles.groupHeaderDesc}>
-                {level === 'core'
-                  ? '주요 대학이 진로 기초 역량으로 우선 추천하는 과목'
-                  : '세특·진로 심화를 위해 함께 들으면 유리한 과목'}
+          <View key={level} style={{ gap: 10 }}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>
+                {level === 'core' ? '핵심 권장 과목' : '일반 권장 과목'}
               </Text>
+              {level === 'core' ? (
+                <Text style={styles.accentLink}>
+                  내 플랜 {pickedCoreCount}/{coreItems.length} 담음
+                </Text>
+              ) : (
+                <Text style={styles.mutedLink}>총 {totalPickedCount}과목 선택</Text>
+              )}
             </View>
 
             {items.map((item) => {
@@ -1205,109 +1160,74 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
                   style={[styles.subjectCard, isPicked && styles.subjectCardPicked]}
                 >
                   <View style={styles.subjectTopRow}>
-                    <View style={{ flex: 1, gap: 4 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <Text style={styles.subjectName}>{item.name}</Text>
-                        {item.legacyLabel && (
-                          <Text style={styles.legacyLabel}>({item.legacyLabel})</Text>
-                        )}
-                      </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                        <View style={styles.metaPill}>
-                          <Text style={styles.metaPillText}>{item.category}</Text>
-                        </View>
-                        <View style={styles.metaPill}>
-                          <Text style={styles.metaPillText}>{item.gradeHint}</Text>
-                        </View>
-                        <TouchableOpacity
-                          style={[
-                            styles.availPill,
-                            status === 'neis' || status === 'offered'
-                              ? styles.availPillOk
-                              : status === 'unavailable'
-                              ? styles.availPillNo
-                              : styles.availPillUnknown,
-                          ]}
-                          onPress={() => cycleAvailability(item.id, autoOffered)}
-                          activeOpacity={0.75}
-                        >
-                          <Text
-                            style={[
-                              styles.availPillText,
-                              status === 'neis' || status === 'offered'
-                                ? { color: '#15803d' }
-                                : status === 'unavailable'
-                                ? { color: '#b45309' }
-                                : { color: COLORS.muted },
-                            ]}
-                          >
-                            {status === 'neis'
-                              ? 'NEIS 개설 이력'
-                              : status === 'offered'
-                              ? '우리 학교 개설'
-                              : status === 'unavailable'
-                              ? '우리 학교 미개설'
-                              : '개설 여부 체크'}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.subjectName}>{item.name}</Text>
+                      <Text style={styles.subjectSub}>
+                        {item.legacyLabel ? `${item.legacyLabel} · ` : ''}
+                        {item.category} · {item.gradeHint}
+                      </Text>
                     </View>
 
                     <TouchableOpacity
-                      style={[styles.pickBtn, isPicked && styles.pickBtnActive]}
+                      style={[styles.pickPill, isPicked && styles.pickPillActive]}
                       onPress={() => togglePick(item.id)}
                       activeOpacity={0.78}
                     >
-                      <Ionicons
-                        name={isPicked ? 'checkmark' : 'add'}
-                        size={14}
-                        color={isPicked ? '#ffffff' : COLORS.ink}
-                      />
-                      <Text style={[styles.pickBtnText, isPicked && styles.pickBtnTextActive]}>
-                        {isPicked ? '담음' : '담기'}
+                      <Text style={[styles.pickPillText, isPicked && styles.pickPillTextActive]}>
+                        {isPicked ? '✓ 담음' : '+ 담기'}
                       </Text>
                     </TouchableOpacity>
                   </View>
 
-                  {/* 내 목표 대학 중 이 과목을 원하는 대학 표시 */}
                   {uniTags.length > 0 && (
-                    <View style={styles.uniWantRow}>
-                      <Ionicons name="school" size={12} color={COLORS.accent} />
-                      <View style={styles.uniWantChips}>
-                        {uniTags.map(({ uni, tag }) => (
-                          <View
-                            key={`${item.id}-${uni}`}
+                    <View style={styles.uniTagWrap}>
+                      {uniTags.map(({ uni, tag }) => (
+                        <View
+                          key={`${item.id}-${uni}`}
+                          style={[
+                            styles.uniTagPill,
+                            tag === '핵심' ? styles.uniTagCore : styles.uniTagRec,
+                          ]}
+                        >
+                          <Text
                             style={[
-                              styles.uniWantPill,
-                              tag === '핵심' ? styles.uniWantPillCore : styles.uniWantPillRec,
+                              styles.uniTagText,
+                              tag === '핵심' ? { color: COLORS.accent } : { color: COLORS.ink },
                             ]}
                           >
-                            <Text
-                              style={[
-                                styles.uniWantPillText,
-                                tag === '핵심'
-                                  ? { color: COLORS.accent }
-                                  : { color: COLORS.ink },
-                              ]}
-                            >
-                              {uni} {tag}
-                            </Text>
-                          </View>
-                        ))}
-                      </View>
+                            {uni} {tag}
+                          </Text>
+                        </View>
+                      ))}
                     </View>
                   )}
 
                   <Text style={styles.reasonText}>{item.reason}</Text>
 
-                  {status === 'unavailable' && (
-                    <View style={styles.altNoticeBox}>
-                      <Ionicons name="bulb-outline" size={13} color="#b45309" />
-                      <Text style={styles.altNoticeText}>
-                        우리 학교 미개설 과목이에요. 지역 공동교육과정 또는 온라인학교(교실온닷) 수강을 추천합니다!
-                      </Text>
-                    </View>
-                  )}
+                  <TouchableOpacity
+                    onPress={() => cycleAvailability(item.id, autoOffered)}
+                    activeOpacity={0.7}
+                    style={{ alignSelf: 'flex-start' }}
+                  >
+                    <Text
+                      style={[
+                        styles.availText,
+                        status === 'neis' || status === 'offered'
+                          ? { color: '#15803d' }
+                          : status === 'unavailable'
+                          ? { color: '#b45309' }
+                          : { color: COLORS.muted },
+                      ]}
+                    >
+                      {status === 'neis'
+                        ? 'NEIS 개설 확인'
+                        : status === 'offered'
+                        ? '우리 학교 개설 확인'
+                        : status === 'unavailable'
+                        ? '미개설 → 공동교육과정 · 온라인학교 수강 추천'
+                        : '개설 여부 탭하여 체크'}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               );
             })}
@@ -1316,29 +1236,27 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
       })}
 
       <Text style={styles.disclaimer}>
-        * 서울대·연고대·성균관대·경희대 등 주요 대학 공동연구 「2028 대입 전공 연계 과목 안내」를 참고했습니다. 최종 개설 여부는 학교 교육과정 편제표를 꼭 확인하세요.
+        * 주요 대학 2028 대입 전공 연계 과목 안내 기준입니다. 최종 개설 여부는 학교 편제표를 확인하세요.
       </Text>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  headerCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 14,
-    gap: 10,
-  },
-  headerTopRow: {
+  rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
+  headerCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: 16,
+    gap: 12,
+  },
   headerTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
     color: COLORS.ink,
   },
@@ -1347,261 +1265,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.muted,
   },
-  refreshBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.sageCard,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
-  },
-  refreshBtnText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  statusBox: {
-    backgroundColor: COLORS.sageCard,
-    borderRadius: 12,
-    padding: 11,
-    gap: 8,
-  },
-  statusText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: COLORS.ink,
-    lineHeight: 17,
-  },
-  statusActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  pasteToggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  pasteToggleText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  clearLink: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.muted,
-    textDecorationLine: 'underline',
-  },
-  pasteBox: {
-    gap: 8,
-    marginTop: 2,
-  },
-  pasteInput: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 10,
-    minHeight: 68,
-    fontSize: 12,
-    color: COLORS.ink,
-    textAlignVertical: 'top',
-  },
-  pasteApplyBtn: {
-    backgroundColor: COLORS.ink,
-    borderRadius: 9,
-    paddingVertical: 9,
-    alignItems: 'center',
-  },
-  pasteApplyText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  planSummaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 2,
-  },
-  planSummaryText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.muted,
-  },
-  planHintText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: COLORS.muted,
-  },
-  groupHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    marginTop: 2,
-  },
-  levelBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  levelBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  groupHeaderDesc: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.muted,
-    flex: 1,
-  },
-  subjectCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 13,
-    gap: 8,
-  },
-  subjectCardPicked: {
-    borderColor: COLORS.accent,
-    backgroundColor: '#fffaf8',
-  },
-  subjectTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  subjectName: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.ink,
-  },
-  legacyLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.muted,
-  },
-  metaPill: {
-    backgroundColor: COLORS.sageCard,
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-  },
-  metaPillText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: COLORS.muted,
-  },
-  availPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  availPillOk: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#bbf7d0',
-  },
-  availPillNo: {
-    backgroundColor: '#fffbeb',
-    borderColor: '#fde68a',
-  },
-  availPillUnknown: {
-    backgroundColor: COLORS.surface,
-    borderColor: COLORS.border,
-  },
-  availPillText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-  },
-  pickBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
-    backgroundColor: COLORS.sageCard,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  pickBtnActive: {
-    backgroundColor: COLORS.accent,
-    borderColor: COLORS.accent,
-  },
-  pickBtnText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: COLORS.ink,
-  },
-  pickBtnTextActive: {
-    color: '#ffffff',
-  },
-  reasonText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.muted,
-    lineHeight: 17,
-  },
-  altNoticeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#fffbeb',
-    borderWidth: 1,
-    borderColor: '#fde68a',
-    borderRadius: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  altNoticeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#b45309',
-    flex: 1,
-    lineHeight: 16,
-  },
-  disclaimer: {
-    fontSize: 10.5,
-    color: COLORS.muted,
-    lineHeight: 15,
-    marginTop: 2,
-  },
-  uniSection: {
-    backgroundColor: '#fafaf8',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 11,
-    gap: 8,
-  },
-  uniSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  uniSectionTitle: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: COLORS.ink,
-  },
-  uniToggleLink: {
+  accentLink: {
     fontSize: 12,
     fontWeight: '800',
     color: COLORS.accent,
+  },
+  mutedLink: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: COLORS.muted,
   },
   selectedUniWrap: {
     flexDirection: 'row',
@@ -1613,8 +1285,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: COLORS.ink,
-    paddingHorizontal: 9,
-    paddingVertical: 4.5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 99,
   },
   selectedUniText: {
@@ -1622,23 +1294,20 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#ffffff',
   },
-  uniEmptyHint: {
+  uniHintText: {
     fontSize: 11.5,
-    fontWeight: '600',
+    fontWeight: '500',
     color: COLORS.muted,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   uniPresetChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5.5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: 99,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    backgroundColor: COLORS.sageCard,
   },
   uniPresetChipActive: {
     backgroundColor: COLORS.accent,
-    borderColor: COLORS.accent,
   },
   uniPresetText: {
     fontSize: 11.5,
@@ -1650,63 +1319,150 @@ const styles = StyleSheet.create({
   },
   customUniRow: {
     flexDirection: 'row',
-    gap: 6,
+    alignItems: 'center',
+    gap: 8,
   },
   customUniInput: {
     flex: 1,
-    height: 36,
-    backgroundColor: COLORS.surface,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 10,
-    fontSize: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingVertical: 7,
+    paddingHorizontal: 2,
+    fontSize: 12.5,
     color: COLORS.ink,
   },
   customUniAddBtn: {
-    height: 36,
-    paddingHorizontal: 13,
-    borderRadius: 9,
     backgroundColor: COLORS.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 9,
   },
   customUniAddText: {
     fontSize: 12,
     fontWeight: '800',
     color: '#ffffff',
   },
-  uniWantRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#fff7f5',
-    borderRadius: 8,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
+  neisStrip: {
+    backgroundColor: COLORS.sageCard,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  uniWantChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 5,
+  neisStripText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.ink,
     flex: 1,
   },
-  uniWantPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  uniWantPillCore: {
-    backgroundColor: '#f8ebe6',
-    borderColor: '#f1d5cc',
-  },
-  uniWantPillRec: {
+  pasteInput: {
     backgroundColor: COLORS.surface,
-    borderColor: COLORS.border,
+    borderRadius: 10,
+    padding: 10,
+    minHeight: 60,
+    fontSize: 12,
+    color: COLORS.ink,
+    textAlignVertical: 'top',
   },
-  uniWantPillText: {
+  pasteApplyBtn: {
+    backgroundColor: COLORS.ink,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 9,
+  },
+  pasteApplyText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+    marginTop: 2,
+  },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  subjectCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    padding: 16,
+    gap: 9,
+  },
+  subjectCardPicked: {
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+  },
+  subjectTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  subjectName: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  subjectSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    color: COLORS.muted,
+  },
+  pickPill: {
+    backgroundColor: COLORS.sageCard,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 99,
+  },
+  pickPillActive: {
+    backgroundColor: COLORS.accent,
+  },
+  pickPillText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  pickPillTextActive: {
+    color: '#ffffff',
+  },
+  uniTagWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  uniTagPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 99,
+  },
+  uniTagCore: {
+    backgroundColor: '#faeeea',
+  },
+  uniTagRec: {
+    backgroundColor: COLORS.sageCard,
+  },
+  uniTagText: {
     fontSize: 10.5,
     fontWeight: '800',
+  },
+  reasonText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: COLORS.muted,
+    lineHeight: 18,
+  },
+  availText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  disclaimer: {
+    fontSize: 11,
+    color: COLORS.muted,
+    lineHeight: 16,
+    paddingHorizontal: 2,
   },
 });
