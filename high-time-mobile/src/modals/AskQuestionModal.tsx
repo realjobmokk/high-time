@@ -15,6 +15,7 @@ import {
   PanResponder,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PhoneModal } from '../components/PhoneModal';
 import { CurrentUser, DirectQuestion } from '../types';
 import { COLORS } from '../theme/colors';
@@ -98,6 +99,8 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
     }
   };
 
+  const insets = useSafeAreaInsets();
+  const topBackdropHeight = Platform.OS === 'web' ? 38 : Math.max(68, insets.top + 18);
   const overlayFade = useRef(new Animated.Value(0)).current;
   const sheetSlideY = useRef(new Animated.Value(400)).current;
   const onCloseRef = useRef(onClose);
@@ -193,7 +196,11 @@ export const AskQuestionModal: React.FC<AskQuestionModalProps> = ({
           style={{ flex: 1, justifyContent: 'flex-end' }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <TouchableOpacity style={{ height: 34 }} activeOpacity={1} onPress={closeWithSlide} />
+          <TouchableOpacity
+            style={{ height: topBackdropHeight }}
+            activeOpacity={1}
+            onPress={closeWithSlide}
+          />
           <Animated.View
             style={[styles.modalContainer, { transform: [{ translateY: sheetSlideY }] }]}
           >

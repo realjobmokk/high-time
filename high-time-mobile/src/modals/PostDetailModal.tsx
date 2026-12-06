@@ -15,6 +15,7 @@ import {
   Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PhoneModal } from '../components/PhoneModal';
 import { MajorPost, CurrentUser, School, PostComment } from '../types';
 import { COLORS } from '../theme/colors';
@@ -53,6 +54,8 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
   const [isEditingPost, setIsEditingPost] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editContent, setEditContent] = useState('');
+  const insets = useSafeAreaInsets();
+  const topBackdropHeight = Platform.OS === 'web' ? 42 : Math.max(68, insets.top + 18);
   const [zoomImageUri, setZoomImageUri] = useState<string | null>(null);
   const { overlayFade, sheetSlideY, closeWithSlide, dragHandlers } = useSwipeDownDismiss(
     visible,
@@ -116,7 +119,11 @@ export const PostDetailModal: React.FC<PostDetailModalProps> = ({
           style={{ flex: 1, justifyContent: 'flex-end' }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <TouchableOpacity style={{ height: 42 }} activeOpacity={1} onPress={closeWithSlide} />
+          <TouchableOpacity
+            style={{ height: topBackdropHeight }}
+            activeOpacity={1}
+            onPress={closeWithSlide}
+          />
           <Animated.View
             style={[
               styles.modalContainer,

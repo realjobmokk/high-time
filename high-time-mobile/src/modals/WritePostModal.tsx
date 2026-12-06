@@ -16,6 +16,7 @@ import {
   PanResponder,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { PhoneModal } from '../components/PhoneModal';
 import { CurrentUser, School, MajorPost, SchoolPost } from '../types';
@@ -339,6 +340,8 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
     }
   }, [visible]);
 
+  const insets = useSafeAreaInsets();
+  const topBackdropHeight = Platform.OS === 'web' ? 38 : Math.max(68, insets.top + 18);
   const selectedMajorObj =
     MAJOR_CATEGORIES.find((m) => m.id === selectedMajor) || MAJOR_CATEGORIES[1];
 
@@ -383,7 +386,11 @@ export const WritePostModal: React.FC<WritePostModalProps> = ({
           style={{ flex: 1, justifyContent: 'flex-end' }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <TouchableOpacity style={{ height: 34 }} activeOpacity={1} onPress={closeWithSlide} />
+          <TouchableOpacity
+            style={{ height: topBackdropHeight }}
+            activeOpacity={1}
+            onPress={closeWithSlide}
+          />
           <Animated.View
             style={[styles.modalContainer, { transform: [{ translateY: sheetSlideY }] }]}
           >
