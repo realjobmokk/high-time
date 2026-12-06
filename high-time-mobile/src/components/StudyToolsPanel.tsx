@@ -580,7 +580,42 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
 
   const [newName, setNewName] = useState('');
   const [newGradeType, setNewGradeType] = useState<'rank' | 'career'>('rank');
+  const [newGrade, setNewGrade] = useState<number>(2);
+  const [newAchievement, setNewAchievement] = useState<'A' | 'B' | 'C'>('A');
   const [isAdding, setIsAdding] = useState(false);
+
+  // 과목 추가 시 빠르게 고를 수 있는 대표 고교 과목 목록
+  const QUICK_RANK_SUBJECTS = [
+    '국어',
+    '수학',
+    '영어',
+    '한국사',
+    '통합사회',
+    '통합과학',
+    '문학',
+    '독서',
+    '수학Ⅰ',
+    '수학Ⅱ',
+    '확률과 통계',
+    '미적분',
+    '물리학Ⅰ',
+    '화학Ⅰ',
+    '생명과학Ⅰ',
+    '지구과학Ⅰ',
+    '사회·문화',
+    '생활과 윤리',
+  ];
+  const QUICK_CAREER_SUBJECTS = [
+    '기하',
+    '물리학Ⅱ',
+    '화학Ⅱ',
+    '생명과학Ⅱ',
+    '지구과학Ⅱ',
+    '경제 수학',
+    '심화 국어',
+    '영어권 문화',
+    '사회문제 탐구',
+  ];
 
   useEffect(() => {
     try {
@@ -750,14 +785,16 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
           id: `sub-${Date.now()}`,
           name: trimmed,
           credits: 3,
-          grade: 2,
+          grade: newGradeType === 'rank' ? newGrade : 1,
           isCore: newGradeType === 'rank',
           gradeType: newGradeType,
-          achievement: newGradeType === 'career' ? 'A' : undefined,
+          achievement: newGradeType === 'career' ? newAchievement : undefined,
         },
       ],
     }));
     setNewName('');
+    setNewGrade(2);
+    setNewAchievement('A');
     setNewGradeType('rank');
     setIsAdding(false);
   };
@@ -1098,7 +1135,7 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
               </View>
             </View>
 
-            {/* 과목 추가 폼 */}
+            {/* 과목 추가 폼 (과목명 선택/입력 + 등급 선택) */}
             {isAdding && (
               <View style={styles.inlineAddBox}>
                 <View style={styles.addTypeRow}>
@@ -1129,25 +1166,134 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
                     </Text>
                   </TouchableOpacity>
                 </View>
-                <View style={styles.addInputRow}>
+
+                {/* 1단계: 과목명 선택 또는 직접 입력 */}
+                <View style={{ gap: 6 }}>
+                  <Text style={styles.addFieldLabel}>과목명 선택 또는 입력</Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+                  >
+                    {(newGradeType === 'career'
+                      ? QUICK_CAREER_SUBJECTS
+                      : QUICK_RANK_SUBJECTS
+                    ).map((subj) => {
+                      const active = newName.trim() === subj;
+                      return (
+                        <TouchableOpacity
+                          key={`quick-${subj}`}
+                          style={[styles.quickSubjPill, active && styles.quickSubjPillActive]}
+                          onPress={() => setNewName(subj)}
+                          activeOpacity={0.75}
+                        >
+                          <Text
+                            style={[
+                              styles.quickSubjText,
+                              active && styles.quickSubjTextActive,
+                            ]}
+                          >
+                            {subj}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
                   <TextInput
                     style={styles.inlineTextInput}
                     value={newName}
                     onChangeText={setNewName}
                     placeholder={
                       newGradeType === 'career'
-                        ? '진로선택 과목명 (예: 기하, 물리학Ⅱ)'
-                        : '과목명 (예: 문학, 수학Ⅰ, 물리학Ⅰ)'
+                        ? '직접 입력 (예: 기하, 물리학Ⅱ)'
+                        : '직접 입력 (예: 문학, 수학Ⅰ, 물리학Ⅰ)'
                     }
                     placeholderTextColor={COLORS.muted}
                     returnKeyType="done"
                     onSubmitEditing={handleAddSubject}
-                    autoFocus
                   />
-                  <TouchableOpacity style={styles.addConfirmBtn} onPress={handleAddSubject}>
-                    <Text style={styles.addConfirmText}>추가</Text>
-                  </TouchableOpacity>
                 </View>
+
+                {/* 2단계: 등급 / 성취도 선택 */}
+                <View style={{ gap: 6 }}>
+                  <Text style={styles.addFieldLabel}>
+                    {newGradeType === 'career' ? '성취도 선택' : '등급 선택'}
+                  </Text>
+                  {newGradeType === 'career' ? (
+                    <View style={styles.gradePickerRow}>
+                      {(['A', 'B', 'C'] as const).map((lv) => {
+                        const sel = newAchievement === lv;
+                        return (
+                          <TouchableOpacity
+                            key={`add-ach-${lv}`}
+                            style={[
+                              styles.gradePickerBtn,
+                              { flex: 1 },
+                              sel && styles.gradePickerBtnCareerActive,
+                            ]}
+                            onPress={() => setNewAchievement(lv)}
+                            activeOpacity={0.75}
+                          >
+                            <Text
+                              style={[
+                                styles.gradePickerText,
+                                sel && styles.gradePickerTextActive,
+                              ]}
+                            >
+                              {lv}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ) : (
+                    <View style={styles.gradePickerRow}>
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => {
+                        const sel = newGrade === g;
+                        return (
+                          <TouchableOpacity
+                            key={`add-grade-${g}`}
+                            style={[
+                              styles.gradePickerBtn,
+                              sel && styles.gradePickerBtnActive,
+                            ]}
+                            onPress={() => setNewGrade(g)}
+                            activeOpacity={0.75}
+                          >
+                            <Text
+                              style={[
+                                styles.gradePickerText,
+                                sel && styles.gradePickerTextActive,
+                              ]}
+                            >
+                              {g}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+
+                <TouchableOpacity
+                  style={[
+                    styles.addConfirmFullBtn,
+                    !newName.trim() && { opacity: 0.45 },
+                  ]}
+                  onPress={handleAddSubject}
+                  disabled={!newName.trim()}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.addConfirmText}>
+                    {newName.trim()
+                      ? `${newName.trim()} · ${
+                          newGradeType === 'career'
+                            ? `${newAchievement} 성취도`
+                            : `${newGrade}등급`
+                        } 추가하기`
+                      : '과목명을 선택하거나 입력해 주세요'}
+                  </Text>
+                </TouchableOpacity>
               </View>
             )}
 
@@ -1673,8 +1819,65 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 9,
   },
-  addConfirmText: {
+  addFieldLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  quickSubjPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 99,
+    backgroundColor: COLORS.surface,
+  },
+  quickSubjPillActive: {
+    backgroundColor: COLORS.ink,
+  },
+  quickSubjText: {
     fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  quickSubjTextActive: {
+    color: '#ffffff',
+  },
+  gradePickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  gradePickerBtn: {
+    flex: 1,
+    height: 34,
+    borderRadius: 9,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gradePickerBtnActive: {
+    backgroundColor: COLORS.accent,
+  },
+  gradePickerBtnCareerActive: {
+    backgroundColor: '#15803d',
+  },
+  gradePickerText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  gradePickerTextActive: {
+    color: '#ffffff',
+  },
+  addConfirmFullBtn: {
+    backgroundColor: COLORS.ink,
+    paddingVertical: 11,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  addConfirmText: {
+    fontSize: 12.5,
     fontWeight: '800',
     color: '#ffffff',
   },
