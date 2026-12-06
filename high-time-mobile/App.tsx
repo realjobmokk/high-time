@@ -325,6 +325,7 @@ export default function App() {
   const [selectedPost, setSelectedPost] = useState<MajorPost | null>(null);
   const [isAskModalOpen, setIsAskModalOpen] = useState(false);
   const [askDefaultTarget, setAskDefaultTarget] = useState('');
+  const [askDefaultTopic, setAskDefaultTopic] = useState('');
   const [activeChatRoomId, setActiveChatRoomId] = useState<string | null>(null);
   const [chatRequestPost, setChatRequestPost] = useState<MajorPost | null>(null);
   const [deleteConfirmModal, setDeleteConfirmModal] = useState<{
@@ -1948,9 +1949,10 @@ export default function App() {
     setIsPostDetailOpen(true);
   };
 
-  /** 입시 질문 모달 열기 */
-  const handleOpenAskModal = (target = '') => {
+  /** 입시 질문 모달 열기 (뉴스 소식 연동 시 기본 분야·제목 자동 입력 지원) */
+  const handleOpenAskModal = (target = '', topic = '') => {
     setAskDefaultTarget(target);
+    setAskDefaultTopic(topic);
     setIsAskModalOpen(true);
   };
 
@@ -2306,7 +2308,7 @@ export default function App() {
                   currentUser={currentUser}
                   directQuestions={directQuestions}
                   myQuestionIds={loadMyPostIds(myChatKey)}
-                  onOpenAskDirect={() => handleOpenAskModal()}
+                  onOpenAskDirect={(cat, topic) => handleOpenAskModal(cat || '', topic || '')}
                   onAddQuestionComment={handleAddQuestionComment}
                   onDeleteQuestion={handleDeleteDirectQuestion}
                   onDeleteQuestionComment={handleDeleteQuestionComment}
@@ -2580,6 +2582,7 @@ export default function App() {
       <AskQuestionModal
         visible={isAskModalOpen}
         defaultTarget={askDefaultTarget}
+        defaultTopic={askDefaultTopic}
         currentUser={currentUser}
         onClose={() => setIsAskModalOpen(false)}
         onSubmitQuestion={handleSubmitQuestion}

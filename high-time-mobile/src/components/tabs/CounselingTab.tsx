@@ -1,5 +1,5 @@
-// 4번 탭: 입시 질문 게시판 화면
-import React, { useState } from 'react';
+// 4번 탭: 입시 질문 게시판 + 실시간 입시·교육 뉴스 화면
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -10,12 +10,20 @@ import {
   KeyboardAvoidingView,
   Platform,
   Animated,
+  ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
 import { CurrentUser, DirectQuestion } from '../../types';
 import { PhoneModal } from '../PhoneModal';
 import { COLORS } from '../../theme/colors';
 import { useSwipeDownDismiss } from '../../hooks/useSwipeDismiss';
+import {
+  fetchEduNews,
+  EduNewsCategory,
+  EduNewsItem,
+} from '../../services/eduNewsService';
 
 interface QuestionCommentItem {
   id: string;
@@ -46,11 +54,18 @@ interface CounselingTabProps {
   currentUser: CurrentUser;
   directQuestions: DirectQuestion[];
   myQuestionIds?: Set<string>;
-  onOpenAskDirect: () => void;
+  onOpenAskDirect: (defaultCategory?: string, defaultTopic?: string) => void;
   onAddQuestionComment: (questionId: string, content: string, isAnonymous?: boolean) => void;
   onDeleteQuestion?: (questionId: string) => void;
   onDeleteQuestionComment?: (questionId: string, commentId: string) => void;
 }
+
+const NEWS_CATEGORIES: { id: EduNewsCategory; label: string; askCategory: string }[] = [
+  { id: 'all', label: '전체', askCategory: '수시/학종' },
+  { id: 'suneung', label: '수능·정시', askCategory: '정시/수능' },
+  { id: 'susi', label: '수시·학종', askCategory: '수시/학종' },
+  { id: 'policy', label: '교육정책', askCategory: '대학/학과선택' },
+];
 
 export const CounselingTab: React.FC<CounselingTabProps> = ({
   currentUser,
@@ -61,12 +76,49 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
   onDeleteQuestion,
   onDeleteQuestionComment,
 }) => {
+  const [subTab, setSubTab] = useState<'direct' | 'news'>('direct');
   const [selectedCategory, setSelectedCategory] = useState<string>('전체');
   const [isCategoryOpen, setIsCategoryOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [modalCommentText, setModalCommentText] = useState('');
   const [isCommentAnon, setIsCommentAnon] = useState(false);
+
+  // 입시·교육 뉴스 상태
+  const [newsCategory, setNewsCategory] = useState<EduNewsCategory>('all');
+  const [newsList, setNewsList] = useState<EduNewsItem[]>([]);
+  const [isNewsLoading, setIsNewsLoading] = useState<boolean>(false);
+
+  const loadNews = useCallback(async (cat: EduNewsCategory) => {
+    setIsNewsLoading(true);
+    try {
+      const items = await fetchEduNews(cat);
+      setNewsList(items);
+    } finally {
+      setIsNewsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (subTab === 'news') {
+      loadNews(newsCategory);
+    }
+  }, [subTab, newsCategory, loadNews]);
+
+  const handleOpenNewsArticle = async (url: string) => {
+    if (!url) return;
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined') {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+      return;
+    }
+    try {
+      await WebBrowser.openBrowserAsync(url);
+    } catch {
+      Linking.openURL(url).catch(() => {});
+    }
+  };
 
   const selectedQuestion = directQuestions.find((q) => q.id === selectedQuestionId) || null;
   const {
@@ -99,15 +151,42 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* 서브 탭 전환 (입시 질문 게시판 | 입시·교육 뉴스) */}
+        <View style={styles.subTabBar}>
+          <TouchableOpacity
+            style={[styles.subTab, subTab === 'direct' && styles.subTabActive]}
+            onPress={() => setSubTab('direct')}
+            activeOpacity={0.78}
+          >
+            <Text style={[styles.subTabText, subTab === 'direct' && styles.subTabTextActive]}>
+              입시 질문 게시판
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.subTab, subTab === 'news' && styles.subTabActive]}
+            onPress={() => setSubTab('news')}
+            activeOpacity={0.78}
+          >
+            <Text style={[styles.subTabText, subTab === 'news' && styles.subTabTextActive]}>
+              입시·교육 뉴스
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         {/* 상단 에디토리얼 안내 카드 */}
         <View style={styles.banner}>
-          <Text style={styles.bannerTitle}>입시 고민, 함께 풀어요.</Text>
+          <Text style={styles.bannerTitle}>
+            {subTab === 'direct' ? '입시 고민, 함께 풀어요.' : '입시·교육 소식, 한눈에.'}
+          </Text>
           <Text style={styles.bannerSub}>
-            수시·정시·생기부 질문을 전국 친구·선배들과 나눠보세요.
+            {subTab === 'direct'
+              ? '수시·정시·생기부 질문을 전국 친구·선배들과 나눠보세요.'
+              : '수능·수시·고교학점제 최신 기사를 매일 실시간으로 모아드려요.'}
           </Text>
         </View>
 
         {/* 입시 질문 게시판 검색창 + 카테고리 드롭다운 버튼 + 아코디언 패널 */}
+        {subTab === 'direct' && (
         <View style={{ gap: 10 }}>
             <View
               style={{
@@ -199,7 +278,9 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
               </View>
             )}
           </View>
+        )}
         {/* 입시 질문 게시판 목록 */}
+        {subTab === 'direct' && (
         <View style={styles.list}>
             {filteredQuestions.length === 0 ? (
               <View style={{ paddingVertical: 40, alignItems: 'center' }}>
@@ -280,19 +361,161 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
               ))
             )}
           </View>
+        )}
+
+        {/* 실시간 입시·교육 뉴스 탭 */}
+        {subTab === 'news' && (
+          <View style={{ gap: 12 }}>
+            {/* 뉴스 카테고리 필터 칩 + 새로고침 */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 7 }}
+              >
+                {NEWS_CATEGORIES.map((cat) => {
+                  const active = newsCategory === cat.id;
+                  return (
+                    <TouchableOpacity
+                      key={cat.id}
+                      style={[
+                        styles.filterChip,
+                        active && styles.filterChipActive,
+                      ]}
+                      onPress={() => setNewsCategory(cat.id)}
+                      activeOpacity={0.78}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          active && styles.filterChipTextActive,
+                        ]}
+                      >
+                        {cat.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              <TouchableOpacity
+                onPress={() => loadNews(newsCategory)}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  backgroundColor: COLORS.surface,
+                  borderWidth: 1,
+                  borderColor: COLORS.border,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                activeOpacity={0.7}
+                accessibilityLabel="뉴스 새로고침"
+              >
+                <Ionicons name="refresh" size={16} color={COLORS.ink} />
+              </TouchableOpacity>
+            </View>
+
+            {isNewsLoading ? (
+              <View style={{ paddingVertical: 44, alignItems: 'center', gap: 10 }}>
+                <ActivityIndicator size="small" color={COLORS.accent} />
+                <Text style={{ fontSize: 12.5, color: COLORS.muted, fontWeight: '600' }}>
+                  최신 입시·교육 소식을 불러오는 중...
+                </Text>
+              </View>
+            ) : newsList.length === 0 ? (
+              <View style={{ paddingVertical: 44, alignItems: 'center', gap: 8 }}>
+                <Ionicons name="newspaper-outline" size={34} color={COLORS.muted} />
+                <Text style={{ fontSize: 13, color: COLORS.muted, fontWeight: '600' }}>
+                  불러온 교육 뉴스가 없습니다. 잠시 후 새로고침해 주세요.
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.list}>
+                {newsList.map((news) => {
+                  const askCat =
+                    NEWS_CATEGORIES.find((c) => c.id === newsCategory)?.askCategory || '수시/학종';
+                  return (
+                    <TouchableOpacity
+                      key={news.id}
+                      style={styles.qaCard}
+                      onPress={() => handleOpenNewsArticle(news.link)}
+                      activeOpacity={0.78}
+                    >
+                      <View style={styles.qaTop}>
+                        <View style={styles.qaTopLeft}>
+                          <View
+                            style={{
+                              backgroundColor: COLORS.sageCard,
+                              paddingHorizontal: 8,
+                              paddingVertical: 3,
+                              borderRadius: 6,
+                            }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.ink }}>
+                              {news.source}
+                            </Text>
+                          </View>
+                          <Text style={styles.qaTime}>{news.publishedAt}</Text>
+                        </View>
+                        <Ionicons name="open-outline" size={15} color={COLORS.muted} />
+                      </View>
+
+                      <Text
+                        style={[styles.qaTopic, { lineHeight: 21, marginBottom: 10 }]}
+                        numberOfLines={3}
+                      >
+                        {news.title}
+                      </Text>
+
+                      <View style={styles.qaFooterRow}>
+                        <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.accent }}>
+                          기사 원문 보기 →
+                        </Text>
+                        <TouchableOpacity
+                          onPress={(e: any) => {
+                            e?.stopPropagation?.();
+                            onOpenAskDirect(askCat, news.title.slice(0, 56));
+                          }}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 4,
+                            backgroundColor: COLORS.sageCard,
+                            paddingHorizontal: 9,
+                            paddingVertical: 5,
+                            borderRadius: 99,
+                          }}
+                          activeOpacity={0.75}
+                        >
+                          <Ionicons name="chatbubble-ellipses-outline" size={12} color={COLORS.ink} />
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.ink }}>
+                            이 소식으로 질문
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        )}
       </ScrollView>
 
-      {/* 하단 고정 글쓰기 바 */}
-      <View style={styles.bottomActionBar}>
-        <TouchableOpacity
-          style={styles.ctaBtn}
-          onPress={onOpenAskDirect}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="pencil" size={16} color="#ffffff" />
-          <Text style={styles.ctaBtnText}>입시 질문 올리기</Text>
-        </TouchableOpacity>
-      </View>
+      {/* 하단 고정 글쓰기 바 (입시 질문 게시판에서만 표시) */}
+      {subTab === 'direct' && (
+        <View style={styles.bottomActionBar}>
+          <TouchableOpacity
+            style={styles.ctaBtn}
+            onPress={() => onOpenAskDirect()}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="pencil" size={16} color="#ffffff" />
+            <Text style={styles.ctaBtnText}>입시 질문 올리기</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* 입시질문 상세 & 댓글 모달 (아래로 쓸어내리면 닫힘) */}
       <PhoneModal visible={Boolean(selectedQuestion)} animationType="none" transparent onRequestClose={closeDetailWithSlide}>
