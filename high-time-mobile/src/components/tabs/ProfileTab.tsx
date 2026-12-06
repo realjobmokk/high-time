@@ -9,6 +9,8 @@ import {
   TextInput,
   Alert,
   Image,
+  Switch,
+  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -16,6 +18,13 @@ import { CurrentUser, School, MajorPost, SchoolPost, DirectQuestion } from '../.
 import { MAJOR_CATEGORIES } from '../../data/mockData';
 import { PhoneModal } from '../PhoneModal';
 import { COLORS } from '../../theme/colors';
+import { buildUserChatKey } from '../../services/supabaseService';
+import {
+  NotificationSettings,
+  loadNotificationSettings,
+  saveNotificationSettings,
+} from '../../services/pushNotificationService';
+import { useSwipeDownDismiss } from '../../hooks/useSwipeDismiss';
 
 interface ProfileTabProps {
   currentUser: CurrentUser;
@@ -61,6 +70,35 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onLogout,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [isPushSettingsOpen, setIsPushSettingsOpen] = useState(false);
+  const userSettingsKey = buildUserChatKey(
+    currentUser.username,
+    currentUser.name,
+    currentSchool.name
+  );
+  const [notiSettings, setNotiSettings] = useState<NotificationSettings>(() =>
+    loadNotificationSettings(userSettingsKey)
+  );
+
+  useEffect(() => {
+    setNotiSettings(loadNotificationSettings(userSettingsKey));
+  }, [userSettingsKey]);
+
+  const handleToggleNotiSetting = (key: keyof NotificationSettings) => {
+    setNotiSettings((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      saveNotificationSettings(next, userSettingsKey);
+      return next;
+    });
+  };
+
+  const enabledNotiCount = Object.values(notiSettings).filter(Boolean).length;
+  const {
+    overlayFade: settingsOverlayFade,
+    sheetSlideY: settingsSlideY,
+    closeWithSlide: closeSettingsWithSlide,
+    dragHandlers: settingsDragHandlers,
+  } = useSwipeDownDismiss(isPushSettingsOpen, () => setIsPushSettingsOpen(false));
   const [name, setName] = useState(currentUser.name);
   const [nickname, setNickname] = useState(
     currentUser.nickname || `${currentUser.name}학생`
@@ -392,21 +430,48 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </View>
       )}
 
-      {/* 4. 프로필 및 계정 관리 메뉴 (내 활동과 동일한 순백 카드 스타일로 통일) */}
+      {/* 4. 설정 메뉴 (푸시 알림 설정 · 프로필 설정 · 로그아웃 · 앱 정보) */}
       <View style={styles.sectionBlock}>
-        <Text style={styles.sectionTitle}>프로필 및 계정</Text>
+        <Text style={styles.sectionTitle}>설정</Text>
         <View style={styles.activityListCard}>
+          <TouchableOpacity
+            style={styles.activityRow}
+            onPress={() => setIsPushSettingsOpen(true)}
+            activeOpacity={0.7}
+          >
+            <View style={styles.activityIconWrap}>
+              <Ionicons name="notifications-outline" size={18} color={COLORS.ink} />
+            </View>
+            <Text style={styles.activityRowLabel}>푸시 알림 설정</Text>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.muted, marginRight: 4 }}>
+              {enabledNotiCount === 0 ? '모두 꺼짐' : `${enabledNotiCount}개 켜짐`}
+            </Text>
+            <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
+          </TouchableOpacity>
+
+          <View style={styles.activityDivider} />
+
           <TouchableOpacity
             style={styles.activityRow}
             onPress={() => setIsEditing((prev) => !prev)}
             activeOpacity={0.7}
           >
             <View style={styles.activityIconWrap}>
-              <Ionicons name="pencil-outline" size={18} color={COLORS.ink} />
+              <Ionicons name="person-outline" size={18} color={COLORS.ink} />
             </View>
-            <Text style={styles.activityRowLabel}>프로필 및 희망 전공 수정</Text>
+            <Text style={styles.activityRowLabel}>프로필 및 희망 전공 설정</Text>
             <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
           </TouchableOpacity>
+
+          <View style={styles.activityDivider} />
+
+          <View style={styles.activityRow}>
+            <View style={styles.activityIconWrap}>
+              <Ionicons name="information-circle-outline" size={18} color={COLORS.muted} />
+            </View>
+            <Text style={styles.activityRowLabel}>앱 버전</Text>
+            <Text style={{ fontSize: 12.5, fontWeight: '600', color: COLORS.muted }}>v1.0.0</Text>
+          </View>
 
           <View style={styles.activityDivider} />
 
@@ -423,6 +488,144 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* 푸시 알림 항목별 ON/OFF 설정 바텀시트 모달 */}
+      <PhoneModal
+        visible={isPushSettingsOpen}
+        animationType="none"
+        transparent
+        onRequestClose={closeSettingsWithSlide}
+      >
+        <Animated.View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(34, 39, 34, 0.45)',
+            justifyContent: 'flex-end',
+            opacity: settingsOverlayFade,
+          }}
+        >
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={closeSettingsWithSlide}
+          />
+          <Animated.View
+            style={{
+              backgroundColor: COLORS.bg,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              paddingBottom: 28,
+              transform: [{ translateY: settingsSlideY }],
+            }}
+          >
+            <View {...settingsDragHandlers}>
+              <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
+                <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: '#d2d6cc' }} />
+              </View>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingHorizontal: 20,
+                  paddingVertical: 14,
+                  borderBottomWidth: 1,
+                  borderBottomColor: COLORS.border,
+                }}
+              >
+                <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.ink }}>
+                  푸시 알림 설정
+                </Text>
+                <TouchableOpacity onPress={closeSettingsWithSlide}>
+                  <Ionicons name="close" size={22} color={COLORS.muted} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={{ paddingHorizontal: 18, paddingTop: 14, gap: 10 }}>
+              {(
+                [
+                  {
+                    key: 'comment' as const,
+                    title: '댓글 알림',
+                    sub: '내 게시글·입시 질문에 새 댓글이 달릴 때',
+                    icon: 'chatbox-ellipses-outline' as const,
+                  },
+                  {
+                    key: 'like' as const,
+                    title: '좋아요 알림',
+                    sub: '내 게시글에 새로운 공감이 눌릴 때',
+                    icon: 'heart-outline' as const,
+                  },
+                  {
+                    key: 'hot' as const,
+                    title: '인기 게시글 알림',
+                    sub: '내가 올린 글이 인기 게시글에 올랐을 때',
+                    icon: 'flame-outline' as const,
+                  },
+                  {
+                    key: 'chat' as const,
+                    title: '1:1 채팅 알림',
+                    sub: '새로운 1:1 채팅 메시지가 도착했을 때',
+                    icon: 'chatbubble-ellipses-outline' as const,
+                  },
+                  {
+                    key: 'schedule' as const,
+                    title: '일정 다가옴 알림',
+                    sub: '내 캘린더 일정 D-1 · D-Day · 30분 전',
+                    icon: 'calendar-outline' as const,
+                  },
+                ]
+              ).map((item) => (
+                <View
+                  key={item.key}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: COLORS.surface,
+                    borderRadius: 14,
+                    paddingHorizontal: 14,
+                    paddingVertical: 12,
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    gap: 12,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 }}>
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 10,
+                        backgroundColor: COLORS.sageCard,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Ionicons name={item.icon} size={17} color={COLORS.ink} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.ink }}>
+                        {item.title}
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: COLORS.muted, marginTop: 2 }}>
+                        {item.sub}
+                      </Text>
+                    </View>
+                  </View>
+                  <Switch
+                    value={notiSettings[item.key]}
+                    onValueChange={() => handleToggleNotiSetting(item.key)}
+                    trackColor={{ false: '#d4d8d0', true: COLORS.accent }}
+                    thumbColor="#ffffff"
+                  />
+                </View>
+              ))}
+            </View>
+          </Animated.View>
+        </Animated.View>
+      </PhoneModal>
 
       {/* 내가 쓴 글 / 저장한 게시글 모아보기 모달 */}
       <PhoneModal

@@ -8,6 +8,76 @@ import * as Notifications from 'expo-notifications';
 
 export type PushPermissionState = 'granted' | 'denied' | 'default' | 'unsupported';
 
+export interface NotificationSettings {
+  comment: boolean;
+  like: boolean;
+  hot: boolean;
+  chat: boolean;
+  schedule: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  comment: true,
+  like: true,
+  hot: true,
+  chat: true,
+  schedule: true,
+};
+
+function getNotiSettingsKey(userKey?: string): string {
+  return userKey
+    ? `hightime_noti_settings_${encodeURIComponent(userKey)}`
+    : 'hightime_noti_settings_default';
+}
+
+/** 사용자별 푸시 알림 항목별 ON/OFF 설정 불러오기 */
+export function loadNotificationSettings(userKey?: string): NotificationSettings {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(getNotiSettingsKey(userKey));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          comment: parsed.comment !== false,
+          like: parsed.like !== false,
+          hot: parsed.hot !== false,
+          chat: parsed.chat !== false,
+          schedule: parsed.schedule !== false,
+        };
+      }
+    }
+  } catch {}
+  return { ...DEFAULT_NOTIFICATION_SETTINGS };
+}
+
+/** 사용자별 푸시 알림 설정 저장 */
+export function saveNotificationSettings(
+  settings: NotificationSettings,
+  userKey?: string
+): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(getNotiSettingsKey(userKey), JSON.stringify(settings));
+    }
+  } catch {}
+  if (!settings.schedule) {
+    cancelNativeCalendarNotifications();
+  }
+}
+
+/** 예약된 네이티브 일정 알림 모두 취소 (일정 알림 OFF 시 호출) */
+export async function cancelNativeCalendarNotifications(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    for (const req of scheduled) {
+      if (req.content?.data?.kind === 'calendar_reminder') {
+        await Notifications.cancelScheduledNotificationAsync(req.identifier);
+      }
+    }
+  } catch {}
+}
+
 // 네이티브(iOS/Android) 포그라운드에서도 OS 상단 알림 배너 & 소리 표시 설정
 if (Platform.OS !== 'web') {
   try {
@@ -124,9 +194,17 @@ export interface CalendarReminderInput {
  * - 앱을 완전히 종료해 놓아도 지정 시각에 아이폰 자체 알림으로 도착합니다.
  */
 export async function syncNativeCalendarNotifications(
-  events: CalendarReminderInput[]
+  events: CalendarReminderInput[],
+  userKey?: string
 ): Promise<void> {
   if (Platform.OS === 'web') return;
+
+  // 사용자가 일정 알림을 꺼둔 경우 예약된 알림 정리 후 중단
+  const settings = loadNotificationSettings(userKey);
+  if (!settings.schedule) {
+    await cancelNativeCalendarNotifications();
+    return;
+  }
 
   try {
     const { status } = await Notifications.getPermissionsAsync();

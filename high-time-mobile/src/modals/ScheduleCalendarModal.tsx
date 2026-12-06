@@ -165,7 +165,7 @@ export const ScheduleCalendarModal: React.FC<ScheduleCalendarModalProps> = ({
     if (calendarUserKey) {
       saveUserCalendarEventsToDb(calendarUserKey, next);
     }
-    syncNativeCalendarNotifications(next);
+    syncNativeCalendarNotifications(next, calendarUserKey);
   };
 
   useEffect(() => {

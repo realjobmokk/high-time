@@ -110,6 +110,7 @@ import {
   sendBrowserPushNotification,
   requestPushPermission,
   syncNativeCalendarNotifications,
+  loadNotificationSettings,
 } from './src/services/pushNotificationService';
 
 export default function App() {
@@ -367,8 +368,25 @@ export default function App() {
       if (isPreviewMode || incoming.length === 0) return;
 
       const freshToPush = incoming.filter((n) => !sentPushIdsRef.current.has(n.id));
+      const notiSettings = loadNotificationSettings(myChatKey);
+
       for (const item of freshToPush) {
         sentPushIdsRef.current.add(item.id);
+
+        // 사용자가 프로필 → 설정에서 꺼둔 알림 종류는 OS 푸시 발송 건너뛰기
+        const isAllowed =
+          item.type === 'comment' || item.type === 'question'
+            ? notiSettings.comment
+            : item.type === 'like'
+              ? notiSettings.like
+              : item.type === 'hot'
+                ? notiSettings.hot
+                : item.type === 'chat'
+                  ? notiSettings.chat
+                  : notiSettings.schedule;
+
+        if (!isAllowed) continue;
+
         // 댓글 푸시 알림에는 작성자·댓글 본문을 숨겨 궁금증을 유발하고 잠금화면 프라이버시 보호
         if (item.type === 'comment') {
           const isQuestion = item.id.startsWith('q-comment-noti-');
@@ -1204,7 +1222,7 @@ export default function App() {
       }
       if (events.length === 0) return;
       // 네이티브 OS 스케줄러에도 예약 동기화 (앱 종료 상태에서도 정시에 알림 발송)
-      syncNativeCalendarNotifications(events);
+      syncNativeCalendarNotifications(events, myChatKey);
 
       const sentKey = `hightime_sent_schedule_notis_${encodeURIComponent(myChatKey)}`;
       const sentSet = new Set<string>();
