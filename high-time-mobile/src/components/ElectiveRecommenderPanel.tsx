@@ -20,6 +20,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { School } from '../types';
 import { COLORS } from '../theme/colors';
 import { fetchNeisSchoolElectives } from '../services/neisService';
+import {
+  DynamicUniElectiveResult,
+  fetchUniversityElectives,
+  getCachedUniversityElectives,
+} from '../services/electiveAiService';
 
 type MajorTrackKey =
   | 'cs_ai'
@@ -603,21 +608,42 @@ const UNIVERSITY_SUBJECT_PREFS: Record<string, Record<string, '핵심' | '권장
   'gen-info': { 고려대: '권장', 성균관대: '권장', 한양대: '권장', 중앙대: '권장', 경희대: '권장', 건국대: '권장' },
 };
 
-/** 사용자가 설정한 목표 대학 중 해당 과목을 원하는 대학 배지 목록 추출 */
+/** 사용자가 설정한 목표 대학 중 해당 과목을 원하는 대학 배지 목록 추출 (실시간 검색 결과 우선, 내장 DB 폴백) */
 function getMatchedUniTags(
   item: ElectiveRecommendation,
-  targetUniversities: string[]
+  targetUniversities: string[],
+  dynamicUniMap: Record<string, DynamicUniElectiveResult>
 ): { uni: string; tag: '핵심' | '권장' }[] {
   if (targetUniversities.length === 0) return [];
   const prefMap = UNIVERSITY_SUBJECT_PREFS[item.id] || {};
+  const targets = [item.name, ...item.legacyAliases].map(normalizeMatchText);
   const result: { uni: string; tag: '핵심' | '권장' }[] = [];
 
+  const subjectMatchesName = (name: string) => {
+    const norm = normalizeMatchText(name);
+    if (!norm) return false;
+    return targets.some((t) => norm === t || norm.includes(t) || t.includes(norm));
+  };
+
   for (const uni of targetUniversities) {
+    const dyn = dynamicUniMap[uni];
+    if (dyn) {
+      if (dyn.core.some((c) => subjectMatchesName(c.name))) {
+        result.push({ uni, tag: '핵심' });
+        continue;
+      }
+      if (dyn.recommended.some((r) => subjectMatchesName(r.name))) {
+        result.push({ uni, tag: '권장' });
+        continue;
+      }
+      continue;
+    }
+
+    // 실시간 검색 전/실패 시 내장 DB 폴백
     const exact = prefMap[uni];
     if (exact) {
       result.push({ uni, tag: exact });
     } else if (!TARGET_UNI_PRESETS.includes(uni) && item.level === 'core') {
-      // 사용자가 직접 추가한 목표 대학은 핵심 권장 과목에 '권장'으로 표시
       result.push({ uni, tag: '권장' });
     }
   }
@@ -661,7 +687,7 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
   currentSchool,
 }) => {
   const majorTrack = useMemo(() => resolveMajorTrack(targetMajor), [targetMajor]);
-  const recommendations = useMemo(
+  const baseRecommendations = useMemo(
     () => MAJOR_ELECTIVE_DB[majorTrack.key] || MAJOR_ELECTIVE_DB.general,
     [majorTrack.key]
   );
@@ -690,6 +716,104 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
     } catch {}
     return { pickedIds: [], overrides: {}, customOfferedNames: [], targetUniversities: [] };
   });
+
+  // 모든 목표 대학별 실시간 검색 결과 맵 & 로딩 대학 목록
+  const [dynamicUniMap, setDynamicUniMap] = useState<Record<string, DynamicUniElectiveResult>>({});
+  const [loadingUnis, setLoadingUnis] = useState<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const unis = savedState.targetUniversities;
+    if (unis.length === 0) {
+      setLoadingUnis([]);
+      return;
+    }
+
+    // 1) 캐시에 있는 대학은 즉시 반영
+    const cachedUpdates: Record<string, DynamicUniElectiveResult> = {};
+    const toFetch: string[] = [];
+    for (const uni of unis) {
+      if (dynamicUniMap[uni] && dynamicUniMap[uni].major === majorTrack.label) continue;
+      const cached = getCachedUniversityElectives(uni, majorTrack.label);
+      if (cached) {
+        cachedUpdates[uni] = cached;
+      } else {
+        toFetch.push(uni);
+      }
+    }
+    if (Object.keys(cachedUpdates).length > 0) {
+      setDynamicUniMap((prev) => ({ ...prev, ...cachedUpdates }));
+    }
+    if (toFetch.length === 0) return;
+
+    // 2) 캐시에 없는 대학은 서버리스 API(/api/university-electives)로 실시간 검색
+    setLoadingUnis(toFetch);
+    Promise.all(
+      toFetch.map(async (uni) => {
+        const res = await fetchUniversityElectives(uni, majorTrack.label);
+        return { uni, res };
+      })
+    ).then((results) => {
+      if (cancelled) return;
+      const fetched: Record<string, DynamicUniElectiveResult> = {};
+      for (const { uni, res } of results) {
+        if (res) fetched[uni] = res;
+      }
+      if (Object.keys(fetched).length > 0) {
+        setDynamicUniMap((prev) => ({ ...prev, ...fetched }));
+      }
+      setLoadingUnis((prev) => prev.filter((u) => !toFetch.includes(u)));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [savedState.targetUniversities, majorTrack.label]);
+
+  // 기본 계열 권장 과목 + 실시간 검색에서 추가로 발견된 대학 특화 과목 병합
+  const recommendations = useMemo(() => {
+    const merged: ElectiveRecommendation[] = [...baseRecommendations];
+    const hasSubject = (name: string) => {
+      const norm = normalizeMatchText(name);
+      return merged.some((existing) =>
+        [existing.name, ...existing.legacyAliases]
+          .map(normalizeMatchText)
+          .some((t) => t === norm || t.includes(norm) || norm.includes(t))
+      );
+    };
+
+    for (const uni of savedState.targetUniversities) {
+      const dyn = dynamicUniMap[uni];
+      if (!dyn) continue;
+      for (const c of dyn.core) {
+        if (!hasSubject(c.name)) {
+          merged.push({
+            id: `dyn-core-${normalizeMatchText(c.name)}`,
+            name: c.name,
+            legacyAliases: [c.name],
+            category: c.category,
+            level: 'core',
+            gradeHint: '2~3학년',
+            reason: c.reason,
+          });
+        }
+      }
+      for (const r of dyn.recommended) {
+        if (!hasSubject(r.name)) {
+          merged.push({
+            id: `dyn-rec-${normalizeMatchText(r.name)}`,
+            name: r.name,
+            legacyAliases: [r.name],
+            category: r.category,
+            level: 'recommended',
+            gradeHint: '2~3학년',
+            reason: r.reason,
+          });
+        }
+      }
+    }
+    return merged;
+  }, [baseRecommendations, savedState.targetUniversities, dynamicUniMap]);
 
   const [showUniPicker, setShowUniPicker] = useState(false);
   const [customUniInput, setCustomUniInput] = useState('');
@@ -861,22 +985,41 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
           </View>
 
           {savedState.targetUniversities.length > 0 ? (
-            <View style={styles.selectedUniWrap}>
-              {savedState.targetUniversities.map((uni) => (
-                <TouchableOpacity
-                  key={`sel-${uni}`}
-                  style={styles.selectedUniChip}
-                  onPress={() => toggleTargetUni(uni)}
-                  activeOpacity={0.75}
-                >
-                  <Text style={styles.selectedUniText}>{uni}</Text>
-                  <Ionicons name="close" size={12} color="#ffffff" />
-                </TouchableOpacity>
-              ))}
+            <View style={{ gap: 6 }}>
+              <View style={styles.selectedUniWrap}>
+                {savedState.targetUniversities.map((uni) => (
+                  <TouchableOpacity
+                    key={`sel-${uni}`}
+                    style={styles.selectedUniChip}
+                    onPress={() => toggleTargetUni(uni)}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.selectedUniText}>{uni}</Text>
+                    <Ionicons name="close" size={12} color="#ffffff" />
+                  </TouchableOpacity>
+                ))}
+              </View>
+              {loadingUnis.length > 0 && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <ActivityIndicator size="small" color={COLORS.accent} />
+                  <Text style={styles.uniEmptyHint}>
+                    {loadingUnis.join(', ')} 권장과목 실시간 검색 중...
+                  </Text>
+                </View>
+              )}
+              {loadingUnis.length === 0 &&
+                savedState.targetUniversities.some((u) => Boolean(dynamicUniMap[u])) && (
+                  <Text style={styles.uniEmptyHint}>
+                    {savedState.targetUniversities
+                      .filter((u) => Boolean(dynamicUniMap[u]))
+                      .map((u) => `· ${dynamicUniMap[u].sourceNote}`)
+                      .join('\n')}
+                  </Text>
+                )}
             </View>
           ) : (
             <Text style={styles.uniEmptyHint}>
-              목표 대학을 설정하면 각 과목에 어떤 대학이 원하는 과목인지 표시됩니다.
+              전국 어느 대학이든 입력해 설정하면 해당 대학이 원하는 권장과목을 실시간으로 찾아 표시해 드립니다.
             </Text>
           )}
 
@@ -1003,8 +1146,8 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
         const items = recommendations
           .filter((r) => r.level === level)
           .sort((a, b) => {
-            const aCount = getMatchedUniTags(a, savedState.targetUniversities).length;
-            const bCount = getMatchedUniTags(b, savedState.targetUniversities).length;
+            const aCount = getMatchedUniTags(a, savedState.targetUniversities, dynamicUniMap).length;
+            const bCount = getMatchedUniTags(b, savedState.targetUniversities, dynamicUniMap).length;
             return bCount - aCount;
           });
         if (items.length === 0) return null;
@@ -1041,7 +1184,11 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
               const matchedCustom = matchesSubjectPool(item, savedState.customOfferedNames);
               const autoOffered = matchedNeis || matchedCustom;
               const override = savedState.overrides[item.id];
-              const uniTags = getMatchedUniTags(item, savedState.targetUniversities);
+              const uniTags = getMatchedUniTags(
+                item,
+                savedState.targetUniversities,
+                dynamicUniMap
+              );
 
               const status: 'neis' | 'offered' | 'unavailable' | 'unknown' =
                 override === 'unavailable'
