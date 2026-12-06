@@ -86,7 +86,15 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* 검색창 */}
+        {/* 1) 소속 학교 이름 배너 (맨 위) */}
+        <View style={styles.schoolBanner}>
+          <View style={[styles.schoolBannerLeft, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+            <Ionicons name="shield-checkmark" size={16} color={COLORS.success} />
+            <Text style={styles.schoolName}>{currentSchool.name}</Text>
+          </View>
+        </View>
+
+        {/* 2) 검색창 */}
         <View style={styles.searchBox}>
           <Ionicons name="search-outline" size={18} color={COLORS.muted} />
           <TextInput
@@ -104,38 +112,10 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
           )}
         </View>
 
-        {/* 최신/인기 정렬 + 카테고리 드롭다운 버튼 + 아코디언 패널 */}
+        {/* 3) 카테고리 드롭다운 + 최신/인기 정렬 + 아코디언 패널 */}
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <TouchableOpacity
-                style={[
-                  styles.categoryToggleBtn,
-                  sortBy === 'likes' && styles.categoryToggleBtnActive,
-                ]}
-                onPress={() => setSortBy((prev) => (prev === 'latest' ? 'likes' : 'latest'))}
-                activeOpacity={0.75}
-              >
-                <Ionicons
-                  name={sortBy === 'likes' ? 'flame' : 'time-outline'}
-                  size={14}
-                  color={sortBy === 'likes' ? COLORS.accent : COLORS.ink}
-                />
-                <Text
-                  style={[
-                    styles.categoryToggleText,
-                    sortBy === 'likes' && styles.categoryToggleTextActive,
-                  ]}
-                >
-                  {sortBy === 'likes' ? '인기순' : '최신순'}
-                </Text>
-                <Ionicons
-                  name="swap-vertical-outline"
-                  size={13}
-                  color={sortBy === 'likes' ? COLORS.accent : COLORS.muted}
-                />
-              </TouchableOpacity>
-
               <TouchableOpacity
                 style={[
                   styles.categoryToggleBtn,
@@ -162,6 +142,34 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
                   name={isCategoryOpen ? 'chevron-up' : 'chevron-down'}
                   size={14}
                   color={selectedCategory !== '전체' || isCategoryOpen ? COLORS.accent : COLORS.muted}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.categoryToggleBtn,
+                  sortBy === 'likes' && styles.categoryToggleBtnActive,
+                ]}
+                onPress={() => setSortBy((prev) => (prev === 'latest' ? 'likes' : 'latest'))}
+                activeOpacity={0.75}
+              >
+                <Ionicons
+                  name={sortBy === 'likes' ? 'flame' : 'time-outline'}
+                  size={14}
+                  color={sortBy === 'likes' ? COLORS.accent : COLORS.ink}
+                />
+                <Text
+                  style={[
+                    styles.categoryToggleText,
+                    sortBy === 'likes' && styles.categoryToggleTextActive,
+                  ]}
+                >
+                  {sortBy === 'likes' ? '인기순' : '최신순'}
+                </Text>
+                <Ionicons
+                  name="swap-vertical-outline"
+                  size={13}
+                  color={sortBy === 'likes' ? COLORS.accent : COLORS.muted}
                 />
               </TouchableOpacity>
             </View>
@@ -197,14 +205,6 @@ export const SchoolBoardTab: React.FC<SchoolBoardTabProps> = ({
               })}
             </View>
           )}
-        </View>
-
-        {/* 소속 학교 인증 배너 (세이지 카드, 아이콘으로 간결 표시) */}
-        <View style={styles.schoolBanner}>
-          <View style={[styles.schoolBannerLeft, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
-            <Ionicons name="shield-checkmark" size={16} color={COLORS.success} />
-            <Text style={styles.schoolName}>{currentSchool.name}</Text>
-          </View>
         </View>
 
         {/* 게시글 목록 */}
