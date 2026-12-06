@@ -1,5 +1,5 @@
-// 알림 센터 모달 컴포넌트
-import React, { useState, useEffect } from 'react';
+// 알림 센터 모달 컴포넌트 (카테고리 탭 분리 + 새 알림/읽은 알림 구분)
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -28,6 +28,28 @@ interface NotificationModalProps {
   onSelectNotification: (item: NotificationItem) => void;
 }
 
+type NotiFilterTab = 'all' | 'activity' | 'chat' | 'schedule';
+
+const FILTER_TABS: { id: NotiFilterTab; label: string }[] = [
+  { id: 'all', label: '전체' },
+  { id: 'activity', label: '활동' },
+  { id: 'chat', label: '채팅' },
+  { id: 'schedule', label: '일정·공지' },
+];
+
+function matchNotiCategory(item: NotificationItem, tab: NotiFilterTab): boolean {
+  if (tab === 'all') return true;
+  if (tab === 'chat') return item.type === 'chat';
+  if (tab === 'schedule') return item.type === 'notice';
+  // activity: 댓글, 좋아요, 인기글, 질문
+  return (
+    item.type === 'comment' ||
+    item.type === 'like' ||
+    item.type === 'hot' ||
+    item.type === 'question'
+  );
+}
+
 export const NotificationModal: React.FC<NotificationModalProps> = ({
   visible,
   notifications,
@@ -35,21 +57,29 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
   onMarkAllAsRead,
   onSelectNotification,
 }) => {
-  const getIcon = (type: NotificationItem['type']) => {
-    switch (type) {
+  const [activeFilter, setActiveFilter] = useState<NotiFilterTab>('all');
+
+  const getIcon = (item: NotificationItem) => {
+    switch (item.type) {
       case 'chat':
         return { name: 'chatbubble-ellipses', color: COLORS.accent, bg: COLORS.accentSoft };
       case 'comment':
-        return { name: 'chatbubble-ellipses', color: COLORS.ink, bg: COLORS.sageSurface };
+        return { name: 'chatbox-ellipses-outline', color: COLORS.ink, bg: COLORS.sageSurface };
       case 'question':
-        return { name: 'heart', color: COLORS.accent, bg: COLORS.accentSoft };
+        return { name: 'help-circle-outline', color: COLORS.accent, bg: COLORS.accentSoft };
       case 'like':
         return { name: 'heart', color: COLORS.accent, bg: COLORS.accentSoft };
       case 'hot':
-        return { name: 'flame', color: COLORS.accent, bg: COLORS.accentSoft };
+        return { name: 'flame', color: '#d97706', bg: '#fef3c7' };
       case 'notice':
-      default:
-        return { name: 'shield-checkmark', color: COLORS.ink, bg: COLORS.sageCard };
+      default: {
+        const isSched = item.id.startsWith('sched-') || item.title.includes('일정');
+        return {
+          name: isSched ? 'calendar-outline' : 'shield-checkmark-outline',
+          color: isSched ? COLORS.accent : COLORS.ink,
+          bg: isSched ? COLORS.accentSoft : COLORS.sageCard,
+        };
+      }
     }
   };
 
@@ -69,6 +99,69 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
     const next = await requestPushPermission();
     setPushPerm(next);
   };
+
+  // 탭별 읽지 않은 알림 개수 집계
+  const unreadCounts = useMemo(() => {
+    const counts: Record<NotiFilterTab, number> = {
+      all: 0,
+      activity: 0,
+      chat: 0,
+      schedule: 0,
+    };
+    for (const n of notifications) {
+      if (n.isRead) continue;
+      counts.all += 1;
+      if (matchNotiCategory(n, 'activity')) counts.activity += 1;
+      else if (matchNotiCategory(n, 'chat')) counts.chat += 1;
+      else if (matchNotiCategory(n, 'schedule')) counts.schedule += 1;
+    }
+    return counts;
+  }, [notifications]);
+
+  // 현재 선택된 카테고리의 알림을 새 알림 / 읽은 알림으로 분리
+  const filteredList = useMemo(
+    () => notifications.filter((n) => matchNotiCategory(n, activeFilter)),
+    [notifications, activeFilter]
+  );
+  const unreadItems = useMemo(() => filteredList.filter((n) => !n.isRead), [filteredList]);
+  const readItems = useMemo(() => filteredList.filter((n) => n.isRead), [filteredList]);
+
+  const renderNotiCard = (item: NotificationItem) => {
+    const iconInfo = getIcon(item);
+    return (
+      <TouchableOpacity
+        key={item.id}
+        style={[styles.itemCard, !item.isRead && styles.itemCardUnread]}
+        onPress={() => onSelectNotification(item)}
+        activeOpacity={0.72}
+      >
+        <View style={[styles.iconWrap, { backgroundColor: iconInfo.bg }]}>
+          <Ionicons name={iconInfo.name as any} size={16} color={iconInfo.color} />
+        </View>
+        <View style={styles.itemContent}>
+          <View style={styles.itemTop}>
+            <Text style={styles.itemTitle} numberOfLines={1}>
+              {item.title}
+            </Text>
+            <Text style={styles.itemTime}>{item.time}</Text>
+          </View>
+          <Text style={styles.itemMessage} numberOfLines={2}>
+            {item.message}
+          </Text>
+        </View>
+        {!item.isRead && <View style={styles.unreadDot} />}
+      </TouchableOpacity>
+    );
+  };
+
+  const emptyLabel =
+    activeFilter === 'activity'
+      ? '아직 댓글·좋아요·인기글 알림이 없습니다.'
+      : activeFilter === 'chat'
+        ? '아직 1:1 채팅 알림이 없습니다.'
+        : activeFilter === 'schedule'
+          ? '아직 일정·공지 알림이 없습니다.'
+          : '도착한 알림이 없습니다.';
 
   return (
     <PhoneModal visible={visible} animationType="none" transparent onRequestClose={closeWithSlide}>
@@ -98,21 +191,41 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
             </View>
           </View>
 
+          {/* 카테고리 분류 탭 (전체 | 활동 | 채팅 | 일정·공지) */}
+          <View style={styles.filterBar}>
+            {FILTER_TABS.map((tab) => {
+              const isActive = activeFilter === tab.id;
+              const badge = unreadCounts[tab.id];
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  style={[styles.filterTab, isActive && styles.filterTabActive]}
+                  onPress={() => setActiveFilter(tab.id)}
+                  activeOpacity={0.78}
+                >
+                  <Text style={[styles.filterTabText, isActive && styles.filterTabTextActive]}>
+                    {tab.label}
+                  </Text>
+                  {badge > 0 && (
+                    <View style={[styles.filterBadge, isActive && styles.filterBadgeActive]}>
+                      <Text
+                        style={[
+                          styles.filterBadgeText,
+                          isActive && styles.filterBadgeTextActive,
+                        ]}
+                      >
+                        {badge > 99 ? '99+' : badge}
+                      </Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
           {/* 브라우저/OS 푸시 알림 권한 요청 배너 (미허용 시 표시) */}
           {pushPerm === 'default' && (
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                backgroundColor: COLORS.sageCard,
-                paddingHorizontal: 16,
-                paddingVertical: 11,
-                borderBottomWidth: 1,
-                borderBottomColor: COLORS.border,
-                gap: 10,
-              }}
-            >
+            <View style={styles.pushBanner}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                 <Ionicons name="notifications" size={16} color={COLORS.accent} />
                 <Text style={{ fontSize: 12.5, fontWeight: '600', color: COLORS.ink, flex: 1 }}>
@@ -121,12 +234,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
               </View>
               <TouchableOpacity
                 onPress={handleEnablePush}
-                style={{
-                  backgroundColor: COLORS.accent,
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 99,
-                }}
+                style={styles.pushAllowBtn}
                 activeOpacity={0.8}
               >
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#ffffff' }}>허용</Text>
@@ -134,38 +242,29 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
             </View>
           )}
 
-          {/* 알림 목록 */}
+          {/* 알림 목록 (새 알림 / 읽은 알림 섹션 분리) */}
           <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
-            {notifications.length === 0 ? (
+            {filteredList.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <Ionicons name="notifications-off-outline" size={40} color="#cbd5e1" />
-                <Text style={styles.emptyText}>도착한 알림이 없습니다.</Text>
+                <Ionicons name="notifications-off-outline" size={38} color="#cbd5e1" />
+                <Text style={styles.emptyText}>{emptyLabel}</Text>
               </View>
             ) : (
-              notifications.map((item) => {
-                const iconInfo = getIcon(item.type);
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={[styles.itemCard, !item.isRead && styles.itemCardUnread]}
-                    onPress={() => onSelectNotification(item)}
-                    activeOpacity={0.7}
-                  >
-                    <View style={[styles.iconWrap, { backgroundColor: iconInfo.bg }]}>
-                      <Ionicons name={iconInfo.name as any} size={16} color={iconInfo.color} />
-                    </View>
-                    <View style={styles.itemContent}>
-                      <View style={styles.itemTop}>
-                        <Text style={styles.itemTitle}>{item.title}</Text>
-                        <Text style={styles.itemTime}>{item.time}</Text>
-                      </View>
-                      <Text style={styles.itemMessage} numberOfLines={2}>
-                        {item.message}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })
+              <View style={{ paddingBottom: 16 }}>
+                {unreadItems.length > 0 && (
+                  <View style={styles.sectionBlock}>
+                    <Text style={styles.sectionHeader}>새 알림 ({unreadItems.length})</Text>
+                    {unreadItems.map(renderNotiCard)}
+                  </View>
+                )}
+
+                {readItems.length > 0 && (
+                  <View style={styles.sectionBlock}>
+                    <Text style={styles.sectionHeader}>읽은 알림</Text>
+                    {readItems.map(renderNotiCard)}
+                  </View>
+                )}
+              </View>
             )}
           </ScrollView>
         </Animated.View>
@@ -182,9 +281,10 @@ const styles = StyleSheet.create({
   },
   modalContainer: {
     backgroundColor: COLORS.bg,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    maxHeight: '80%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '82%',
+    minHeight: '52%',
     paddingBottom: 24,
   },
   header: {
@@ -192,7 +292,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingTop: 10,
+    paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
@@ -226,14 +327,92 @@ const styles = StyleSheet.create({
   closeBtn: {
     padding: 2,
   },
+  filterBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  filterTab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 99,
+    backgroundColor: COLORS.sageCard,
+  },
+  filterTabActive: {
+    backgroundColor: COLORS.ink,
+  },
+  filterTabText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  filterTabTextActive: {
+    color: '#ffffff',
+  },
+  filterBadge: {
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  filterBadgeActive: {
+    backgroundColor: COLORS.accent,
+  },
+  filterBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  filterBadgeTextActive: {
+    color: '#ffffff',
+  },
+  pushBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.sageCard,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    gap: 10,
+  },
+  pushAllowBtn: {
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 99,
+  },
   list: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 10,
+  },
+  sectionBlock: {
+    marginBottom: 12,
+  },
+  sectionHeader: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.muted,
+    marginBottom: 6,
+    marginTop: 4,
+    paddingHorizontal: 4,
   },
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 44,
+    paddingVertical: 48,
     gap: 8,
   },
   emptyText: {
@@ -243,48 +422,57 @@ const styles = StyleSheet.create({
   itemCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    gap: 11,
+    paddingVertical: 13,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    marginBottom: 6,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   itemCardUnread: {
-    backgroundColor: COLORS.accentSoft,
-    marginHorizontal: -20,
-    paddingHorizontal: 20,
-    borderLeftWidth: 3,
-    borderLeftColor: COLORS.accent,
+    backgroundColor: '#fffaf8',
+    borderColor: '#f1d5cc',
   },
   iconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
+    marginTop: 1,
   },
   itemContent: {
     flex: 1,
   },
   itemTop: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 3,
+    gap: 8,
   },
   itemTitle: {
+    flex: 1,
     fontSize: 13,
     fontWeight: '700',
-    color: '#0f172a',
+    color: COLORS.ink,
   },
   itemTime: {
-    fontSize: 10,
-    color: '#94a3b8',
+    fontSize: 11,
+    color: COLORS.muted,
   },
   itemMessage: {
     fontSize: 12,
-    color: '#475569',
+    color: COLORS.muted,
     lineHeight: 17,
   },
+  unreadDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: COLORS.accent,
+    marginTop: 6,
+  },
 });
-
