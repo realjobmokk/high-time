@@ -985,8 +985,8 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
             onPress={() => setShowUniPicker(true)}
             activeOpacity={0.8}
           >
-            <Ionicons name="add" size={15} color={COLORS.accent} />
-            <Text style={styles.uniHeroAddText}>대학 추가</Text>
+            <Ionicons name="create-outline" size={14} color={COLORS.accent} />
+            <Text style={styles.uniHeroAddText}>목표 편집</Text>
           </TouchableOpacity>
         </View>
 
@@ -1004,15 +1004,9 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
             </TouchableOpacity>
           ) : (
             savedState.targetUniversities.map((uni) => (
-              <TouchableOpacity
-                key={`sel-${uni}`}
-                style={styles.uniChip}
-                onPress={() => toggleTargetUni(uni)}
-                activeOpacity={0.8}
-              >
+              <View key={`sel-${uni}`} style={styles.uniChip}>
                 <Text style={styles.uniChipText}>{uni}</Text>
-                <Ionicons name="close" size={14} color={COLORS.accent} />
-              </TouchableOpacity>
+              </View>
             ))
           )}
         </View>
@@ -1164,7 +1158,7 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
           <Pressable style={styles.sheetBox} onPress={() => {}}>
             <View style={styles.sheetHandle} />
             <View style={styles.rowBetween}>
-              <Text style={styles.sheetTitle}>목표 대학 선택</Text>
+              <Text style={styles.sheetTitle}>목표 대학 편집</Text>
               <TouchableOpacity onPress={() => setShowUniPicker(false)} hitSlop={8}>
                 <Ionicons name="close" size={22} color={COLORS.muted} />
               </TouchableOpacity>
@@ -1190,7 +1184,9 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
             </View>
 
             <View style={styles.presetWrap}>
-              {TARGET_UNI_PRESETS.map((uni) => {
+              {Array.from(
+                new Set([...savedState.targetUniversities, ...TARGET_UNI_PRESETS])
+              ).map((uni) => {
                 const selected = savedState.targetUniversities.includes(uni);
                 return (
                   <TouchableOpacity
