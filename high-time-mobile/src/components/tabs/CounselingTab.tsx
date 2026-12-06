@@ -314,7 +314,7 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
         )}
 
         {/* 내신 등급 계산기 & 수능·모의고사 과목별 실전 타이머 */}
-        {subTab === 'tools' && <StudyToolsPanel />}
+        {subTab === 'tools' && <StudyToolsPanel targetMajor={currentUser.targetMajor} />}
       </ScrollView>
 
       {/* 하단 고정 글쓰기 바 (입시 질문 게시판에서만 표시) */}

@@ -62,101 +62,330 @@ function formatTimerClock(totalSeconds: number): string {
 
 interface UniversityCutItem {
   name: string;
-  cut: number; // 일반고 수시 교과/학종 70% 컷 참고 평균 등급
-  track: string; // 주요 전형 참고
+  dept: string; // 관심 진로에 맞춘 대표 학과명
+  cut: number;  // 일반고 수시 교과/학종 70% 컷 참고 등급
 }
 
-/** 실제 국내 주요 대학별 일반고 수시 참고 컷라인 DB (등급 낮은 순 정렬) */
-const UNIVERSITY_CUT_DB: UniversityCutItem[] = [
-  { name: '서울대', cut: 1.25, track: '학종/지균' },
-  { name: '연세대', cut: 1.45, track: '교과/학종' },
-  { name: '고려대', cut: 1.5, track: '교과/학종' },
-  { name: 'KAIST', cut: 1.4, track: '학종' },
-  { name: '포스텍', cut: 1.45, track: '학종' },
-  { name: '서강대', cut: 1.85, track: '교과/학종' },
-  { name: '성균관대', cut: 1.85, track: '교과/학종' },
-  { name: '한양대', cut: 1.8, track: '교과/학종' },
-  { name: '이화여대', cut: 1.95, track: '교과/학종' },
-  { name: '중앙대', cut: 2.05, track: '교과/학종' },
-  { name: '경희대', cut: 2.15, track: '교과/학종' },
-  { name: '서울시립대', cut: 2.2, track: '교과/학종' },
-  { name: '한국외대', cut: 2.25, track: '교과/학종' },
-  { name: '건국대', cut: 2.3, track: '교과/학종' },
-  { name: '동국대', cut: 2.4, track: '교과/학종' },
-  { name: '홍익대', cut: 2.45, track: '교과/학종' },
-  { name: '숙명여대', cut: 2.45, track: '교과/학종' },
-  { name: '부산대', cut: 2.55, track: '교과/학종' },
-  { name: '경북대', cut: 2.6, track: '교과/학종' },
-  { name: '국민대', cut: 2.7, track: '교과/학종' },
-  { name: '숭실대', cut: 2.75, track: '교과/학종' },
-  { name: '세종대', cut: 2.75, track: '교과/학종' },
-  { name: '단국대(죽전)', cut: 2.85, track: '교과/학종' },
-  { name: '아주대', cut: 2.85, track: '교과/학종' },
-  { name: '인하대', cut: 2.9, track: '교과/학종' },
-  { name: '서울과기대', cut: 2.95, track: '교과/학종' },
-  { name: '광운대', cut: 3.1, track: '교과/학종' },
-  { name: '명지대', cut: 3.2, track: '교과/학종' },
-  { name: '상명대', cut: 3.25, track: '교과/학종' },
-  { name: '가톨릭대', cut: 3.25, track: '교과/학종' },
-  { name: '충남대', cut: 3.2, track: '교과/학종' },
-  { name: '전남대', cut: 3.35, track: '교과/학종' },
-  { name: '가천대', cut: 3.45, track: '교과/학종' },
-  { name: '인천대', cut: 3.55, track: '교과/학종' },
-  { name: '경기대', cut: 3.65, track: '교과/학종' },
-  { name: '한성대', cut: 3.85, track: '교과/학종' },
-  { name: '서경대', cut: 3.95, track: '교과/학종' },
-  { name: '삼육대', cut: 3.9, track: '교과/학종' },
-  { name: '충북대', cut: 3.75, track: '교과/학종' },
-  { name: '전북대', cut: 3.8, track: '교과/학종' },
-  { name: '강원대', cut: 4.15, track: '교과/학종' },
-  { name: '경상국립대', cut: 4.25, track: '교과/학종' },
-  { name: '수원대', cut: 4.45, track: '교과/학종' },
-  { name: '강남대', cut: 4.6, track: '교과/학종' },
-  { name: '용인대', cut: 4.75, track: '교과/학종' },
-  { name: '동아대', cut: 4.8, track: '교과/학종' },
-  { name: '영남대', cut: 4.9, track: '교과/학종' },
-  { name: '한남대', cut: 5.2, track: '교과/학종' },
-  { name: '계명대', cut: 5.3, track: '교과/학종' },
-  { name: '동의대', cut: 5.6, track: '교과/학종' },
-  { name: '호서대', cut: 5.8, track: '교과/학종' },
-  { name: '백석대', cut: 6.1, track: '교과/학종' },
-  { name: '청주대', cut: 6.4, track: '교과/학종' },
-];
+type MajorTrackKey =
+  | 'cs_ai'
+  | 'med_bio'
+  | 'biz_econ'
+  | 'eng_sci'
+  | 'hum_soc'
+  | 'edu'
+  | 'art_design'
+  | 'general';
+
+function resolveMajorTrack(targetMajor?: string): { key: MajorTrackKey; label: string } {
+  const norm = (targetMajor || '').toLowerCase();
+  if (/컴퓨터|소프트웨어|sw|it|인공지능|ai|데이터|코딩|정보|전자/.test(norm)) {
+    return { key: 'cs_ai', label: targetMajor || '컴퓨터·IT·인공지능' };
+  }
+  if (/의예|의학|치의|한의|약학|간호|바이오|생명|보건|수의/.test(norm)) {
+    return { key: 'med_bio', label: targetMajor || '의약학·바이오·보건' };
+  }
+  if (/경영|경제|금융|회계|무역|통상|마케팅/.test(norm)) {
+    return { key: 'biz_econ', label: targetMajor || '경영·경제·금융' };
+  }
+  if (/공학|기계|화학|물리|신소재|건축|토목|자연|수학|반도체|항공|우주/.test(norm)) {
+    return { key: 'eng_sci', label: targetMajor || '자연과학·공학' };
+  }
+  if (/교육|사범|교대|초등|유아|교사/.test(norm)) {
+    return { key: 'edu', label: targetMajor || '교육·사범' };
+  }
+  if (/예체능|디자인|미술|음악|체육|미디어|영상|연극|영화/.test(norm)) {
+    return { key: 'art_design', label: targetMajor || '예체능·디자인' };
+  }
+  if (/인문|사회|법|행정|정치|외교|심리|언론|국문|영문|사학/.test(norm)) {
+    return { key: 'hum_soc', label: targetMajor || '인문·사회·법행정' };
+  }
+  return { key: 'general', label: targetMajor || '자유전공·전체 계열' };
+}
+
+/** 관심 진로(계열)별 실제 주요 대학 + 대표 학과 + 참고 내신 컷 DB */
+const MAJOR_UNIVERSITY_DB: Record<MajorTrackKey, UniversityCutItem[]> = {
+  cs_ai: [
+    { name: '서울대', dept: '컴퓨터공학부', cut: 1.2 },
+    { name: 'KAIST', dept: '전산학부', cut: 1.3 },
+    { name: '연세대', dept: '컴퓨터과학과', cut: 1.4 },
+    { name: '고려대', dept: '컴퓨터학과', cut: 1.45 },
+    { name: '포스텍', dept: '컴퓨터공학과', cut: 1.4 },
+    { name: '한양대', dept: '컴퓨터소프트웨어', cut: 1.7 },
+    { name: '성균관대', dept: '소프트웨어학과', cut: 1.75 },
+    { name: '서강대', dept: '컴퓨터공학과', cut: 1.8 },
+    { name: '중앙대', dept: '소프트웨어학부', cut: 1.95 },
+    { name: '경희대', dept: '소프트웨어융합', cut: 2.05 },
+    { name: '서울시립대', dept: '컴퓨터과학부', cut: 2.1 },
+    { name: '건국대', dept: '컴퓨터공학부', cut: 2.2 },
+    { name: '동국대', dept: '컴퓨터·AI학부', cut: 2.3 },
+    { name: '홍익대', dept: '컴퓨터공학과', cut: 2.35 },
+    { name: '부산대', dept: '정보컴퓨터공학', cut: 2.45 },
+    { name: '경북대', dept: '컴퓨터학부', cut: 2.5 },
+    { name: '숭실대', dept: 'AI융합/소프트웨어', cut: 2.55 },
+    { name: '국민대', dept: '소프트웨어학부', cut: 2.6 },
+    { name: '세종대', dept: '컴퓨터공학과', cut: 2.65 },
+    { name: '아주대', dept: '소프트웨어학과', cut: 2.7 },
+    { name: '인하대', dept: '컴퓨터공학과', cut: 2.75 },
+    { name: '단국대(죽전)', dept: '소프트웨어학과', cut: 2.8 },
+    { name: '광운대', dept: '소프트웨어학부', cut: 2.95 },
+    { name: '서울과기대', dept: '컴퓨터공학과', cut: 2.9 },
+    { name: '가천대', dept: 'AI·소프트웨어', cut: 3.15 },
+    { name: '명지대', dept: '컴퓨터공학과', cut: 3.25 },
+    { name: '상명대', dept: '컴퓨터과학전공', cut: 3.35 },
+    { name: '인천대', dept: '컴퓨터공학부', cut: 3.45 },
+    { name: '경기대', dept: '컴퓨터공학부', cut: 3.6 },
+    { name: '한성대', dept: 'IT공과대학', cut: 3.85 },
+    { name: '서경대', dept: '소프트웨어학과', cut: 4.0 },
+    { name: '수원대', dept: '데이터과학/컴공', cut: 4.4 },
+    { name: '강남대', dept: '소프트웨어응용', cut: 4.65 },
+    { name: '동아대', dept: '컴퓨터공학과', cut: 4.8 },
+    { name: '한남대', dept: '컴퓨터공학과', cut: 5.2 },
+    { name: '호서대', dept: 'AI·SW학부', cut: 5.7 },
+  ],
+  med_bio: [
+    { name: '서울대', dept: '의예과', cut: 1.05 },
+    { name: '연세대', dept: '의예/치의예', cut: 1.1 },
+    { name: '가톨릭대', dept: '의예과', cut: 1.15 },
+    { name: '성균관대', dept: '의예/약학', cut: 1.2 },
+    { name: '고려대', dept: '의과대학', cut: 1.2 },
+    { name: '중앙대', dept: '약학부', cut: 1.4 },
+    { name: '경희대', dept: '한의예/약학', cut: 1.45 },
+    { name: '서울대', dept: '생명과학부', cut: 1.4 },
+    { name: '연세대', dept: '생명공학과', cut: 1.6 },
+    { name: '고려대', dept: '생명과학부', cut: 1.65 },
+    { name: '성균관대', dept: '생명과학/바이오', cut: 1.85 },
+    { name: '건국대', dept: '수의예/생명과학', cut: 1.95 },
+    { name: '중앙대', dept: '간호/생명과학', cut: 2.05 },
+    { name: '경희대', dept: '간호/생물학과', cut: 2.15 },
+    { name: '이화여대', dept: '간호/생명과학', cut: 2.1 },
+    { name: '동국대', dept: '바이오시스템', cut: 2.4 },
+    { name: '부산대', dept: '간호/생명과학', cut: 2.45 },
+    { name: '아주대', dept: '간호/생명과학', cut: 2.6 },
+    { name: '인하대', dept: '생명공학과', cut: 2.75 },
+    { name: '가톨릭대', dept: '간호/생명공학', cut: 2.8 },
+    { name: '가천대', dept: '간호/바이오나노', cut: 2.95 },
+    { name: '단국대', dept: '생명과학부', cut: 3.1 },
+    { name: '충남대', dept: '생명시스템과학', cut: 3.2 },
+    { name: '전남대', dept: '간호/생명과학', cut: 3.25 },
+    { name: '삼육대', dept: '간호/보건관리', cut: 3.4 },
+    { name: '인천대', dept: '생명공학부', cut: 3.5 },
+    { name: '충북대', dept: '생명과학부', cut: 3.7 },
+    { name: '강원대', dept: '바이오산업공학', cut: 4.1 },
+    { name: '동아대', dept: '건강관리/생명', cut: 4.7 },
+    { name: '백석대', dept: '보건학부', cut: 5.5 },
+  ],
+  biz_econ: [
+    { name: '서울대', dept: '경영/경제학부', cut: 1.2 },
+    { name: '연세대', dept: '경영/경제학부', cut: 1.4 },
+    { name: '고려대', dept: '경영/경제학과', cut: 1.45 },
+    { name: '서강대', dept: '경영/경제학부', cut: 1.75 },
+    { name: '성균관대', dept: '글로벌경영/경제', cut: 1.8 },
+    { name: '한양대', dept: '경영/파이낸스', cut: 1.8 },
+    { name: '이화여대', dept: '경영학부', cut: 1.95 },
+    { name: '중앙대', dept: '경영경제대학', cut: 2.0 },
+    { name: '경희대', dept: '경영/회계세무', cut: 2.1 },
+    { name: '서울시립대', dept: '경영/세무학과', cut: 2.15 },
+    { name: '한국외대', dept: '경영/국제통상', cut: 2.2 },
+    { name: '건국대', dept: '경영/경제학과', cut: 2.25 },
+    { name: '동국대', dept: '경영/회계학과', cut: 2.35 },
+    { name: '홍익대', dept: '경영학부', cut: 2.4 },
+    { name: '숙명여대', dept: '경영학부', cut: 2.45 },
+    { name: '부산대', dept: '경영/경제학부', cut: 2.55 },
+    { name: '국민대', dept: '경영학부', cut: 2.65 },
+    { name: '숭실대', dept: '경영/금융학부', cut: 2.7 },
+    { name: '세종대', dept: '경영학부', cut: 2.75 },
+    { name: '인하대', dept: '경영/국제통상', cut: 2.85 },
+    { name: '아주대', dept: '경영/금융공학', cut: 2.85 },
+    { name: '단국대(죽전)', dept: '경영학부', cut: 2.9 },
+    { name: '광운대', dept: '경영학부', cut: 3.15 },
+    { name: '명지대', dept: '경영학과', cut: 3.25 },
+    { name: '가천대', dept: '경영학부', cut: 3.4 },
+    { name: '인천대', dept: '경영/무역학부', cut: 3.5 },
+    { name: '경기대', dept: '경영학부', cut: 3.65 },
+    { name: '한성대', dept: '사회과학부', cut: 3.85 },
+    { name: '수원대', dept: '경영학부', cut: 4.45 },
+    { name: '동아대', dept: '경영학과', cut: 4.8 },
+    { name: '한남대', dept: '경영학과', cut: 5.2 },
+  ],
+  eng_sci: [
+    { name: '서울대', dept: '기계/전기정보/화생공', cut: 1.25 },
+    { name: 'KAIST', dept: '자연·공학계열', cut: 1.3 },
+    { name: '포스텍', dept: '무은재학부(이공)', cut: 1.4 },
+    { name: '연세대', dept: '전기전자/기계공학', cut: 1.45 },
+    { name: '고려대', dept: '전기전자/반도체', cut: 1.5 },
+    { name: '한양대', dept: '융합전자/기계공학', cut: 1.75 },
+    { name: '성균관대', dept: '반도체/공학계열', cut: 1.8 },
+    { name: '서강대', dept: '전자/화공생명', cut: 1.85 },
+    { name: '중앙대', dept: '전자전기/기계공학', cut: 2.05 },
+    { name: '경희대', dept: '전자/기계공학과', cut: 2.15 },
+    { name: '서울시립대', dept: '전자전기/화학공학', cut: 2.2 },
+    { name: '건국대', dept: '전기전자/기계항공', cut: 2.3 },
+    { name: '동국대', dept: '전자전기/화공생물', cut: 2.4 },
+    { name: '홍익대', dept: '전자전기/기계시스템', cut: 2.45 },
+    { name: '부산대', dept: '기계/전기전자공학', cut: 2.5 },
+    { name: '경북대', dept: '전자공학부', cut: 2.55 },
+    { name: '국민대', dept: '자동차/전자공학', cut: 2.65 },
+    { name: '인하대', dept: '기계/항공우주공학', cut: 2.75 },
+    { name: '아주대', dept: '전자/기계공학과', cut: 2.8 },
+    { name: '서울과기대', dept: '기계시스템/전기정보', cut: 2.85 },
+    { name: '광운대', dept: '전자공학과', cut: 3.05 },
+    { name: '충남대', dept: '기계/전자공학과', cut: 3.15 },
+    { name: '가천대', dept: '배터리/반도체공학', cut: 3.35 },
+    { name: '인천대', dept: '기계/전기공학과', cut: 3.55 },
+    { name: '경기대', dept: '전자/신소재공학', cut: 3.7 },
+    { name: '강원대', dept: '기계/전기전자', cut: 4.15 },
+    { name: '수원대', dept: '기계/전자공학과', cut: 4.5 },
+    { name: '영남대', dept: '기계/화학공학부', cut: 4.85 },
+  ],
+  edu: [
+    { name: '서울대', dept: '사범대학', cut: 1.3 },
+    { name: '연세대', dept: '교육학부', cut: 1.55 },
+    { name: '고려대', dept: '사범대학', cut: 1.6 },
+    { name: '서울교대', dept: '초등교육과', cut: 1.8 },
+    { name: '한국교원대', dept: '초등/중등교육', cut: 1.85 },
+    { name: '이화여대', dept: '사범대학', cut: 1.9 },
+    { name: '성균관대', dept: '사범대학', cut: 1.9 },
+    { name: '한양대', dept: '사범대학', cut: 1.95 },
+    { name: '경인교대', dept: '초등교육과', cut: 2.15 },
+    { name: '중앙대', dept: '사범대학', cut: 2.15 },
+    { name: '건국대', dept: '사범대학', cut: 2.25 },
+    { name: '부산교대', dept: '초등교육과', cut: 2.35 },
+    { name: '동국대', dept: '사범대학', cut: 2.4 },
+    { name: '한국외대', dept: '사범대학', cut: 2.4 },
+    { name: '대구교대', dept: '초등교육과', cut: 2.5 },
+    { name: '부산대', dept: '사범대학', cut: 2.55 },
+    { name: '경북대', dept: '사범대학', cut: 2.6 },
+    { name: '홍익대', dept: '사범대학', cut: 2.65 },
+    { name: '단국대', dept: '사범대학', cut: 2.95 },
+    { name: '상명대', dept: '사범대학', cut: 3.15 },
+    { name: '충남대', dept: '사범대학', cut: 3.1 },
+    { name: '인천대', dept: '사범대학', cut: 3.35 },
+    { name: '가천대', dept: '유아교육과', cut: 3.55 },
+    { name: '충북대', dept: '사범대학', cut: 3.65 },
+    { name: '강원대', dept: '사범대학', cut: 4.05 },
+  ],
+  art_design: [
+    { name: '서울대', dept: '디자인/미대(비실기)', cut: 1.4 },
+    { name: '연세대', dept: '언론홍보영상학부', cut: 1.5 },
+    { name: '고려대', dept: '미디어학부', cut: 1.55 },
+    { name: '성균관대', dept: '글로벌융합/영상', cut: 1.85 },
+    { name: '한양대', dept: '미디어커뮤니케이션', cut: 1.9 },
+    { name: '중앙대', dept: '미디어/공연영상', cut: 2.05 },
+    { name: '경희대', dept: '미디어학과', cut: 2.15 },
+    { name: '홍익대', dept: '미술/디자인(비실기)', cut: 2.25 },
+    { name: '건국대', dept: '미디어커뮤니케이션', cut: 2.3 },
+    { name: '동국대', dept: '영화영상/미디어', cut: 2.4 },
+    { name: '국민대', dept: '조형/미디어전공', cut: 2.65 },
+    { name: '세종대', dept: '미디어/디자인', cut: 2.8 },
+    { name: '단국대', dept: '커뮤니케이션학부', cut: 2.95 },
+    { name: '광운대', dept: '미디어커뮤니케이션', cut: 3.1 },
+    { name: '상명대', dept: '콘텐츠/디자인', cut: 3.35 },
+    { name: '가천대', dept: '미디어커뮤니케이션', cut: 3.45 },
+    { name: '경기대', dept: '미디어영상학과', cut: 3.7 },
+    { name: '한성대', dept: 'ICT디자인학부', cut: 3.9 },
+    { name: '서경대', dept: '디자인/공연예술', cut: 4.1 },
+    { name: '용인대', dept: '문화콘텐츠/체육', cut: 4.7 },
+  ],
+  hum_soc: [
+    { name: '서울대', dept: '인문/사회과학대학', cut: 1.25 },
+    { name: '연세대', dept: '정치외교/심리/행정', cut: 1.45 },
+    { name: '고려대', dept: '정치외교/행정/심리', cut: 1.5 },
+    { name: '서강대', dept: '사회과학/인문계', cut: 1.85 },
+    { name: '성균관대', dept: '글로벌리더/사회과학', cut: 1.85 },
+    { name: '한양대', dept: '정책/행정/사회학', cut: 1.85 },
+    { name: '이화여대', dept: '사회과학/인문계열', cut: 1.95 },
+    { name: '중앙대', dept: '공공인재/심리/사회', cut: 2.05 },
+    { name: '경희대', dept: '정치외교/행정학과', cut: 2.15 },
+    { name: '서울시립대', dept: '도시행정/행정학과', cut: 2.2 },
+    { name: '한국외대', dept: 'LD/LT/어문계열', cut: 2.25 },
+    { name: '건국대', dept: '행정/정치외교학과', cut: 2.3 },
+    { name: '동국대', dept: '경찰행정/법학과', cut: 2.35 },
+    { name: '숙명여대', dept: '법학/행정/심리', cut: 2.45 },
+    { name: '부산대', dept: '행정/심리/사회학', cut: 2.6 },
+    { name: '국민대', dept: '법학/행정학과', cut: 2.7 },
+    { name: '숭실대', dept: '법학/행정학부', cut: 2.75 },
+    { name: '단국대(죽전)', dept: '법학/행정학과', cut: 2.9 },
+    { name: '명지대', dept: '법학/행정학과', cut: 3.2 },
+    { name: '가톨릭대', dept: '심리/사회복지학', cut: 3.25 },
+    { name: '가천대', dept: '경찰행정/법학과', cut: 3.45 },
+    { name: '인천대', dept: '행정/법학부', cut: 3.55 },
+    { name: '경기대', dept: '경찰행정/사회복지', cut: 3.65 },
+    { name: '한성대', dept: '인문·사회과학부', cut: 3.9 },
+    { name: '강원대', dept: '행정/사회과학대', cut: 4.2 },
+    { name: '수원대', dept: '법행정/인문대', cut: 4.5 },
+    { name: '동아대', dept: '경찰/행정학과', cut: 4.85 },
+    { name: '한남대', dept: '경찰/행정학과', cut: 5.25 },
+  ],
+  general: [
+    { name: '서울대', dept: '자유전공학부', cut: 1.25 },
+    { name: '연세대', dept: '언더우드/자유전공', cut: 1.45 },
+    { name: '고려대', dept: '자유전공학부', cut: 1.5 },
+    { name: '서강대', dept: '지식융합/자유전공', cut: 1.85 },
+    { name: '성균관대', dept: '자유전공계열', cut: 1.85 },
+    { name: '한양대', dept: '인터칼리지학부', cut: 1.85 },
+    { name: '중앙대', dept: '창의ICT/자유전공', cut: 2.05 },
+    { name: '경희대', dept: '자율전공학부', cut: 2.15 },
+    { name: '서울시립대', dept: '자유전공학부', cut: 2.2 },
+    { name: '한국외대', dept: '자유전공학부', cut: 2.25 },
+    { name: '건국대', dept: 'KU자유전공학부', cut: 2.3 },
+    { name: '동국대', dept: '열린전공학부', cut: 2.4 },
+    { name: '홍익대', dept: '캠퍼스자율전공', cut: 2.45 },
+    { name: '부산대', dept: '자유전공학부', cut: 2.55 },
+    { name: '국민대', dept: '자유전공/미래융합', cut: 2.7 },
+    { name: '숭실대', dept: '자유전공학부', cut: 2.75 },
+    { name: '세종대', dept: '자유전공학부', cut: 2.8 },
+    { name: '아주대', dept: '자유전공학부', cut: 2.85 },
+    { name: '인하대', dept: '자유전공융합학부', cut: 2.9 },
+    { name: '광운대', dept: '자율전공학부', cut: 3.15 },
+    { name: '명지대', dept: '자율전공학부', cut: 3.25 },
+    { name: '가천대', dept: '자유전공학부', cut: 3.45 },
+    { name: '인천대', dept: '자유전공학부', cut: 3.55 },
+    { name: '경기대', dept: '자유전공학부', cut: 3.65 },
+    { name: '한성대', dept: '상상력인재학부', cut: 3.85 },
+    { name: '강원대', dept: '자유전공학부', cut: 4.15 },
+    { name: '수원대', dept: '자유전공학부', cut: 4.5 },
+    { name: '동아대', dept: '자유전공학부', cut: 4.85 },
+    { name: '한남대', dept: '자유전공학부', cut: 5.2 },
+  ],
+};
 
 interface UniversityMatchResult {
-  reach: UniversityCutItem[]; // 소신 (내 등급보다 0.2~0.6 높은 컷)
-  fit: UniversityCutItem[];   // 적정 (내 등급과 ±0.2 이내)
-  safe: UniversityCutItem[];  // 안정 (내 등급보다 0.2~1.0 낮은 컷)
+  reach: UniversityCutItem[];
+  fit: UniversityCutItem[];
+  safe: UniversityCutItem[];
 }
 
-/** 내신 평균 등급과 대학별 컷라인을 직접 비교해 소신/적정/안정 대학 리스트 산출 */
-function getMatchedUniversities(avg: number): UniversityMatchResult {
-  const reach = UNIVERSITY_CUT_DB.filter((u) => {
-    const diff = avg - u.cut;
-    return diff > 0.2 && diff <= 0.65;
-  }).slice(0, 6);
+/** 내 관심 진로 DB에서 내신 평균 등급과 대학별 컷라인을 직접 비교해 소신/적정/안정 대학 산출 */
+function getMatchedUniversities(avg: number, trackKey: MajorTrackKey): UniversityMatchResult {
+  const pool = MAJOR_UNIVERSITY_DB[trackKey] || MAJOR_UNIVERSITY_DB.general;
 
-  const fit = UNIVERSITY_CUT_DB.filter((u) => {
-    const diff = avg - u.cut;
-    return diff >= -0.2 && diff <= 0.2;
-  }).slice(0, 6);
+  const reach = pool
+    .filter((u) => {
+      const diff = avg - u.cut;
+      return diff > 0.2 && diff <= 0.65;
+    })
+    .slice(0, 6);
 
-  const safe = UNIVERSITY_CUT_DB.filter((u) => {
-    const diff = avg - u.cut;
-    return diff < -0.2 && diff >= -1.1;
-  }).slice(0, 6);
+  const fit = pool
+    .filter((u) => {
+      const diff = avg - u.cut;
+      return diff >= -0.2 && diff <= 0.2;
+    })
+    .slice(0, 6);
 
-  // 최상위(1.0~1.2)라 소신이 비거나, 6.5 이상이라 안정이 비는 구간 보정
+  const safe = pool
+    .filter((u) => {
+      const diff = avg - u.cut;
+      return diff < -0.2 && diff >= -1.15;
+    })
+    .slice(0, 6);
+
   const finalSafe =
-    safe.length > 0
-      ? safe
-      : UNIVERSITY_CUT_DB.filter((u) => u.cut >= avg).slice(0, 5);
+    safe.length > 0 ? safe : pool.filter((u) => u.cut >= avg).slice(0, 5);
   const finalFit =
     fit.length > 0
       ? fit
-      : [...UNIVERSITY_CUT_DB]
-          .sort((a, b) => Math.abs(a.cut - avg) - Math.abs(b.cut - avg))
-          .slice(0, 5);
+      : [...pool].sort((a, b) => Math.abs(a.cut - avg) - Math.abs(b.cut - avg)).slice(0, 5);
 
   return {
     reach,
@@ -165,7 +394,12 @@ function getMatchedUniversities(avg: number): UniversityMatchResult {
   };
 }
 
-export const StudyToolsPanel: React.FC = () => {
+interface StudyToolsPanelProps {
+  targetMajor?: string;
+}
+
+export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({ targetMajor }) => {
+  const majorTrack = useMemo(() => resolveMajorTrack(targetMajor), [targetMajor]);
   const [toolTab, setToolTab] = useState<'grade' | 'timer'>('grade');
 
   // ===== 1. 내신 등급 계산기 상태 =====
@@ -216,10 +450,10 @@ export const StudyToolsPanel: React.FC = () => {
     return {
       totalAvg: totalCredits > 0 ? totalNum.toFixed(2) : '-',
       coreAvg: coreCredits > 0 ? coreNum.toFixed(2) : '-',
-      matched: totalCredits > 0 ? getMatchedUniversities(basisAvg) : null,
+      matched: totalCredits > 0 ? getMatchedUniversities(basisAvg, majorTrack.key) : null,
       totalCredits,
     };
-  }, [subjects]);
+  }, [subjects, majorTrack.key]);
 
   const updateSubject = (id: string, patch: Partial<SubjectGradeItem>) => {
     setSubjects((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
@@ -367,9 +601,16 @@ export const StudyToolsPanel: React.FC = () => {
           {gradeStats.matched && (
             <View style={styles.guideCard}>
               <View style={styles.guideHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
                   <Ionicons name="school-outline" size={16} color={COLORS.accent} />
-                  <Text style={styles.guideTitle}>내 등급({gradeStats.coreAvg}) 지원 가능 대학</Text>
+                  <Text style={styles.guideTitle} numberOfLines={1}>
+                    내 등급({gradeStats.coreAvg}) 맞춤 추천 대학
+                  </Text>
+                </View>
+                <View style={styles.trackPill}>
+                  <Text style={styles.trackPillText} numberOfLines={1}>
+                    {majorTrack.label}
+                  </Text>
                 </View>
               </View>
 
@@ -386,8 +627,10 @@ export const StudyToolsPanel: React.FC = () => {
                     </View>
                     <View style={styles.uniChipWrap}>
                       {gradeStats.matched.safe.map((u) => (
-                        <View key={`safe-${u.name}`} style={styles.uniChipSafe}>
-                          <Text style={styles.uniChipName}>{u.name}</Text>
+                        <View key={`safe-${u.name}-${u.dept}`} style={styles.uniChipSafe}>
+                          <Text style={styles.uniChipName}>
+                            {u.name} {u.dept}
+                          </Text>
                           <Text style={styles.uniChipCut}>~{u.cut.toFixed(1)}</Text>
                         </View>
                       ))}
@@ -407,8 +650,10 @@ export const StudyToolsPanel: React.FC = () => {
                     </View>
                     <View style={styles.uniChipWrap}>
                       {gradeStats.matched.fit.map((u) => (
-                        <View key={`fit-${u.name}`} style={styles.uniChipFit}>
-                          <Text style={styles.uniChipName}>{u.name}</Text>
+                        <View key={`fit-${u.name}-${u.dept}`} style={styles.uniChipFit}>
+                          <Text style={styles.uniChipName}>
+                            {u.name} {u.dept}
+                          </Text>
                           <Text style={styles.uniChipCut}>~{u.cut.toFixed(1)}</Text>
                         </View>
                       ))}
@@ -428,8 +673,10 @@ export const StudyToolsPanel: React.FC = () => {
                     </View>
                     <View style={styles.uniChipWrap}>
                       {gradeStats.matched.reach.map((u) => (
-                        <View key={`reach-${u.name}`} style={styles.uniChipReach}>
-                          <Text style={styles.uniChipName}>{u.name}</Text>
+                        <View key={`reach-${u.name}-${u.dept}`} style={styles.uniChipReach}>
+                          <Text style={styles.uniChipName}>
+                            {u.name} {u.dept}
+                          </Text>
                           <Text style={styles.uniChipCut}>~{u.cut.toFixed(1)}</Text>
                         </View>
                       ))}
@@ -734,6 +981,18 @@ const styles = StyleSheet.create({
   guideTitle: {
     fontSize: 13.5,
     fontWeight: '800',
+    color: COLORS.ink,
+  },
+  trackPill: {
+    backgroundColor: COLORS.sageCard,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 99,
+    maxWidth: 130,
+  },
+  trackPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
     color: COLORS.ink,
   },
   guideRows: {
