@@ -1021,7 +1021,7 @@ export default function App() {
     });
     const poll = setInterval(() => {
       refreshChatRoomsRef.current();
-    }, 8000);
+    }, 20000);
     return () => {
       unsubscribe();
       clearInterval(poll);
@@ -1060,7 +1060,24 @@ export default function App() {
           isScrappedByUser: scrapped,
         };
       });
-      return [...dbMajor, ...mergedSeeds];
+      const nextList = [...dbMajor, ...mergedSeeds];
+      // 변경 사항이 없으면 이전 배열 참조를 그대로 반환해 불필요한 전체 리렌더 방지
+      if (
+        prev.length === nextList.length &&
+        prev.every(
+          (p, i) =>
+            p.id === nextList[i].id &&
+            p.likes === nextList[i].likes &&
+            p.commentCount === nextList[i].commentCount &&
+            p.scraps === nextList[i].scraps &&
+            p.title === nextList[i].title &&
+            p.isLikedByUser === nextList[i].isLikedByUser &&
+            p.isScrappedByUser === nextList[i].isScrappedByUser
+        )
+      ) {
+        return prev;
+      }
+      return nextList;
     });
 
     if (!isLoggedIn || !currentUser.name) return;
@@ -1344,7 +1361,7 @@ export default function App() {
         if (addedQSeen) saveSeenCommentIds(myChatKey, seenCommentNotiIdsRef.current);
         if (incomingQNotis.length > 0) dispatchPushNotifications(incomingQNotis);
       }
-    }, 3500);
+    }, 30000);
     return () => {
       unsubscribePosts();
       clearInterval(poll);
