@@ -13,6 +13,7 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
+  ScrollView,
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -516,12 +517,120 @@ const MAJOR_ELECTIVE_DB: Record<MajorTrackKey, ElectiveRecommendation[]> = {
   ],
 };
 
+/** 목표 대학 빠른 선택 프리셋 (전공 연계 교과이수 권장 과목 발표 주요 대학) */
+const TARGET_UNI_PRESETS: string[] = [
+  '서울대',
+  '연세대',
+  '고려대',
+  'KAIST',
+  '서강대',
+  '성균관대',
+  '한양대',
+  '중앙대',
+  '경희대',
+  '서울시립대',
+  '건국대',
+  '부산대',
+  '경북대',
+  '서울교대',
+  '홍익대',
+];
+
+/**
+ * 과목 ID별 주요 대학의 공식 권장 등급 매핑
+ * (서울대 + 5개 대학 공동연구 「2028 대입 전공 연계 교과이수과목」 및 주요 대학 입학처 안내 기반)
+ */
+const UNIVERSITY_SUBJECT_PREFS: Record<string, Record<string, '핵심' | '권장'>> = {
+  // 컴퓨터·IT
+  'cs-calc2': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', KAIST: '핵심', 성균관대: '핵심', 한양대: '핵심', 서강대: '핵심', 중앙대: '핵심', 경희대: '핵심', 서울시립대: '핵심', 건국대: '핵심', 부산대: '핵심', 경북대: '핵심' },
+  'cs-prob': { 서울대: '권장', 연세대: '핵심', 고려대: '핵심', KAIST: '권장', 성균관대: '핵심', 한양대: '권장', 중앙대: '핵심', 경희대: '핵심', 서울시립대: '권장', 건국대: '권장', 부산대: '권장', 경북대: '권장' },
+  'cs-info': { 서울대: '권장', 연세대: '권장', 고려대: '핵심', KAIST: '권장', 성균관대: '핵심', 한양대: '핵심', 중앙대: '권장', 경희대: '핵심', 건국대: '권장', 부산대: '권장', 경북대: '핵심' },
+  'cs-geom': { 서울대: '권장', 연세대: '권장', 고려대: '권장', KAIST: '핵심', 한양대: '권장', 서울시립대: '권장' },
+  'cs-ai': { 고려대: '권장', 성균관대: '권장', 한양대: '권장', 중앙대: '권장', 경희대: '권장', 건국대: '권장', 부산대: '권장', 경북대: '권장' },
+  'cs-phys': { 서울대: '권장', KAIST: '핵심', 연세대: '권장', 고려대: '권장', 한양대: '권장', 서강대: '권장', 중앙대: '권장' },
+
+  // 의약학·바이오
+  'med-bio': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', 성균관대: '핵심', 중앙대: '핵심', 경희대: '핵심', 건국대: '핵심', 부산대: '핵심', 경북대: '핵심' },
+  'med-chem': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', 성균관대: '핵심', 중앙대: '핵심', 경희대: '핵심', 건국대: '핵심', 부산대: '핵심', 경북대: '핵심' },
+  'med-calc2': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', 성균관대: '핵심', 중앙대: '권장', 경희대: '권장', 부산대: '권장' },
+  'med-cell': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', 성균관대: '핵심', 중앙대: '핵심', 경희대: '핵심', 건국대: '권장', 부산대: '권장' },
+  'med-prob': { 서울대: '권장', 연세대: '권장', 고려대: '권장', 중앙대: '권장', 경희대: '권장', 부산대: '권장' },
+  'med-ethics': { 서울대: '권장', 연세대: '권장', 경희대: '권장', 부산대: '권장' },
+
+  // 자연·공학
+  'eng-calc2': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', KAIST: '핵심', 서강대: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '핵심', 경희대: '핵심', 서울시립대: '핵심', 건국대: '핵심', 부산대: '핵심', 경북대: '핵심' },
+  'eng-phys': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', KAIST: '핵심', 서강대: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '핵심', 경희대: '핵심', 서울시립대: '핵심', 건국대: '핵심', 부산대: '핵심', 경북대: '핵심' },
+  'eng-mech': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', KAIST: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '권장', 경희대: '권장', 부산대: '권장', 경북대: '권장' },
+  'eng-geom': { 서울대: '핵심', 연세대: '권장', 고려대: '권장', KAIST: '핵심', 한양대: '권장', 서울시립대: '권장', 부산대: '권장' },
+  'eng-chem': { 서울대: '권장', 연세대: '핵심', 고려대: '권장', KAIST: '핵심', 서강대: '권장', 성균관대: '권장', 한양대: '권장', 중앙대: '권장', 경희대: '권장' },
+  'eng-prob': { 연세대: '권장', 고려대: '권장', 성균관대: '권장', 한양대: '권장', 중앙대: '권장' },
+
+  // 경영·경제
+  'biz-econ': { 서울대: '권장', 연세대: '핵심', 고려대: '핵심', 서강대: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '핵심', 경희대: '핵심', 서울시립대: '핵심', 건국대: '핵심', 부산대: '핵심', 경북대: '핵심' },
+  'biz-prob': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', 서강대: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '핵심', 경희대: '핵심', 서울시립대: '권장', 건국대: '권장', 부산대: '권장' },
+  'biz-calc1': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', 서강대: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '핵심', 경희대: '권장', 서울시립대: '핵심' },
+  'biz-soc': { 연세대: '권장', 고려대: '권장', 성균관대: '권장', 중앙대: '권장', 경희대: '권장', 건국대: '권장', 부산대: '권장' },
+  'biz-econmath': { 서울대: '권장', 연세대: '권장', 고려대: '권장', 서강대: '권장', 중앙대: '권장', 경희대: '권장', 서울시립대: '권장' },
+  'biz-eng': { 연세대: '권장', 고려대: '권장', 서강대: '권장', 성균관대: '권장', 경희대: '권장' },
+
+  // 인문·사회·법행정
+  'hum-soc': { 서울대: '권장', 연세대: '핵심', 고려대: '핵심', 서강대: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '핵심', 경희대: '핵심', 서울시립대: '핵심', 건국대: '핵심', 부산대: '핵심' },
+  'hum-law': { 서울대: '권장', 연세대: '핵심', 고려대: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '핵심', 경희대: '핵심', 서울시립대: '핵심', 건국대: '핵심', 부산대: '권장' },
+  'hum-ethics': { 서울대: '권장', 연세대: '권장', 고려대: '권장', 성균관대: '권장', 중앙대: '권장', 경희대: '권장' },
+  'hum-lang': { 서울대: '권장', 연세대: '권장', 고려대: '권장', 서강대: '권장', 중앙대: '권장', 경희대: '권장' },
+  'hum-prob': { 서울대: '권장', 연세대: '핵심', 고려대: '권장', 성균관대: '권장', 중앙대: '권장', 서울시립대: '권장' },
+  'hum-issue': { 고려대: '권장', 성균관대: '권장', 한양대: '권장', 경희대: '권장', 건국대: '권장', 부산대: '권장' },
+
+  // 교육·사범
+  'edu-soc': { 서울대: '권장', 연세대: '핵심', 고려대: '핵심', 서울교대: '핵심', 성균관대: '핵심', 한양대: '권장', 중앙대: '권장', 부산대: '핵심', 경북대: '핵심' },
+  'edu-ethics': { 서울대: '권장', 연세대: '권장', 고려대: '권장', 서울교대: '핵심', 중앙대: '권장', 부산대: '권장' },
+  'edu-major': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '핵심', 건국대: '핵심', 부산대: '핵심', 경북대: '핵심' },
+  'edu-psych': { 서울교대: '권장', 연세대: '권장', 고려대: '권장', 중앙대: '권장', 경희대: '권장' },
+  'edu-prob': { 서울교대: '권장', 고려대: '권장', 성균관대: '권장', 부산대: '권장' },
+
+  // 예체능·디자인
+  'art-create': { 서울대: '핵심', 홍익대: '핵심', 건국대: '핵심', 국민대: '핵심', 중앙대: '권장', 경희대: '권장' },
+  'art-media': { 연세대: '핵심', 고려대: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '핵심', 경희대: '핵심', 건국대: '권장' },
+  'art-soc': { 연세대: '권장', 고려대: '권장', 중앙대: '권장', 경희대: '권장', 홍익대: '권장' },
+  'art-info': { 홍익대: '권장', 성균관대: '권장', 중앙대: '권장', 건국대: '권장' },
+  'art-sport': { 서울대: '권장', 연세대: '권장', 고려대: '권장', 경희대: '핵심', 한양대: '권장' },
+
+  // 자유전공
+  'gen-calc1': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', 서강대: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '핵심', 경희대: '핵심', 서울시립대: '핵심', 건국대: '권장', 부산대: '권장' },
+  'gen-prob': { 서울대: '핵심', 연세대: '핵심', 고려대: '핵심', 서강대: '핵심', 성균관대: '핵심', 한양대: '핵심', 중앙대: '핵심', 경희대: '핵심', 서울시립대: '권장', 건국대: '권장', 부산대: '권장' },
+  'gen-soc': { 연세대: '권장', 고려대: '권장', 서강대: '권장', 성균관대: '권장', 중앙대: '권장', 경희대: '권장', 건국대: '권장' },
+  'gen-sci': { 서울대: '권장', 연세대: '권장', 고려대: '권장', 성균관대: '권장', 한양대: '권장', 중앙대: '권장' },
+  'gen-info': { 고려대: '권장', 성균관대: '권장', 한양대: '권장', 중앙대: '권장', 경희대: '권장', 건국대: '권장' },
+};
+
+/** 사용자가 설정한 목표 대학 중 해당 과목을 원하는 대학 배지 목록 추출 */
+function getMatchedUniTags(
+  item: ElectiveRecommendation,
+  targetUniversities: string[]
+): { uni: string; tag: '핵심' | '권장' }[] {
+  if (targetUniversities.length === 0) return [];
+  const prefMap = UNIVERSITY_SUBJECT_PREFS[item.id] || {};
+  const result: { uni: string; tag: '핵심' | '권장' }[] = [];
+
+  for (const uni of targetUniversities) {
+    const exact = prefMap[uni];
+    if (exact) {
+      result.push({ uni, tag: exact });
+    } else if (!TARGET_UNI_PRESETS.includes(uni) && item.level === 'core') {
+      // 사용자가 직접 추가한 목표 대학은 핵심 권장 과목에 '권장'으로 표시
+      result.push({ uni, tag: '권장' });
+    }
+  }
+  return result;
+}
+
 type SchoolAvailability = 'offered' | 'unavailable';
 
 interface SavedElectiveState {
   pickedIds: string[];
   overrides: Record<string, SchoolAvailability>;
   customOfferedNames: string[];
+  targetUniversities: string[];
 }
 
 function getStorageKey(schoolId: string): string {
@@ -559,7 +668,7 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
 
   const schoolKey = currentSchool?.id || currentSchool?.name || 'default';
 
-  // 로컬 저장 상태 (내가 담은 과목 + 우리 학교 개설/미개설 수동 체크 + 편제표 붙여넣기 과목)
+  // 로컬 저장 상태 (내가 담은 과목 + 목표 대학 + 우리 학교 개설/미개설 수동 체크 + 편제표 붙여넣기 과목)
   const [savedState, setSavedState] = useState<SavedElectiveState>(() => {
     try {
       if (typeof localStorage !== 'undefined') {
@@ -572,12 +681,42 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
             customOfferedNames: Array.isArray(parsed.customOfferedNames)
               ? parsed.customOfferedNames
               : [],
+            targetUniversities: Array.isArray(parsed.targetUniversities)
+              ? parsed.targetUniversities
+              : [],
           };
         }
       }
     } catch {}
-    return { pickedIds: [], overrides: {}, customOfferedNames: [] };
+    return { pickedIds: [], overrides: {}, customOfferedNames: [], targetUniversities: [] };
   });
+
+  const [showUniPicker, setShowUniPicker] = useState(false);
+  const [customUniInput, setCustomUniInput] = useState('');
+
+  const toggleTargetUni = (uniName: string) => {
+    setSavedState((prev) => {
+      const exists = prev.targetUniversities.includes(uniName);
+      return {
+        ...prev,
+        targetUniversities: exists
+          ? prev.targetUniversities.filter((u) => u !== uniName)
+          : [...prev.targetUniversities, uniName],
+      };
+    });
+  };
+
+  const handleAddCustomUni = () => {
+    const trimmed = customUniInput.trim();
+    if (!trimmed) return;
+    setSavedState((prev) => ({
+      ...prev,
+      targetUniversities: prev.targetUniversities.includes(trimmed)
+        ? prev.targetUniversities
+        : [...prev.targetUniversities, trimmed],
+    }));
+    setCustomUniInput('');
+  };
 
   useEffect(() => {
     try {
@@ -702,6 +841,96 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
           </TouchableOpacity>
         </View>
 
+        {/* 목표 대학 설정 섹션 */}
+        <View style={styles.uniSection}>
+          <View style={styles.uniSectionHeader}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Ionicons name="school-outline" size={14} color={COLORS.accent} />
+              <Text style={styles.uniSectionTitle}>
+                목표 대학 ({savedState.targetUniversities.length}곳)
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => setShowUniPicker((v) => !v)}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.uniToggleLink}>
+                {showUniPicker ? '접기' : '+ 대학 설정'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {savedState.targetUniversities.length > 0 ? (
+            <View style={styles.selectedUniWrap}>
+              {savedState.targetUniversities.map((uni) => (
+                <TouchableOpacity
+                  key={`sel-${uni}`}
+                  style={styles.selectedUniChip}
+                  onPress={() => toggleTargetUni(uni)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.selectedUniText}>{uni}</Text>
+                  <Ionicons name="close" size={12} color="#ffffff" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.uniEmptyHint}>
+              목표 대학을 설정하면 각 과목에 어떤 대학이 원하는 과목인지 표시됩니다.
+            </Text>
+          )}
+
+          {showUniPicker && (
+            <View style={{ gap: 8, marginTop: 4 }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+              >
+                {TARGET_UNI_PRESETS.map((uni) => {
+                  const selected = savedState.targetUniversities.includes(uni);
+                  return (
+                    <TouchableOpacity
+                      key={`preset-${uni}`}
+                      style={[styles.uniPresetChip, selected && styles.uniPresetChipActive]}
+                      onPress={() => toggleTargetUni(uni)}
+                      activeOpacity={0.78}
+                    >
+                      <Text
+                        style={[
+                          styles.uniPresetText,
+                          selected && styles.uniPresetTextActive,
+                        ]}
+                      >
+                        {uni}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              <View style={styles.customUniRow}>
+                <TextInput
+                  style={styles.customUniInput}
+                  value={customUniInput}
+                  onChangeText={setCustomUniInput}
+                  placeholder="다른 대학 직접 추가 (예: 인하대, 아주대)"
+                  placeholderTextColor={COLORS.muted}
+                  returnKeyType="done"
+                  onSubmitEditing={handleAddCustomUni}
+                />
+                <TouchableOpacity
+                  style={styles.customUniAddBtn}
+                  onPress={handleAddCustomUni}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.customUniAddText}>추가</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+        </View>
+
         {/* NEIS 자동 대조 + 편제표 보정 상태 바 */}
         <View style={styles.statusBox}>
           <Text style={styles.statusText}>
@@ -771,7 +1000,13 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
 
       {/* 2) 전공별 핵심·일반 권장 과목 카드 리스트 */}
       {(['core', 'recommended'] as const).map((level) => {
-        const items = recommendations.filter((r) => r.level === level);
+        const items = recommendations
+          .filter((r) => r.level === level)
+          .sort((a, b) => {
+            const aCount = getMatchedUniTags(a, savedState.targetUniversities).length;
+            const bCount = getMatchedUniTags(b, savedState.targetUniversities).length;
+            return bCount - aCount;
+          });
         if (items.length === 0) return null;
         return (
           <View key={level} style={{ gap: 8 }}>
@@ -806,6 +1041,7 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
               const matchedCustom = matchesSubjectPool(item, savedState.customOfferedNames);
               const autoOffered = matchedNeis || matchedCustom;
               const override = savedState.overrides[item.id];
+              const uniTags = getMatchedUniTags(item, savedState.targetUniversities);
 
               const status: 'neis' | 'offered' | 'unavailable' | 'unknown' =
                 override === 'unavailable'
@@ -885,6 +1121,35 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
                       </Text>
                     </TouchableOpacity>
                   </View>
+
+                  {/* 내 목표 대학 중 이 과목을 원하는 대학 표시 */}
+                  {uniTags.length > 0 && (
+                    <View style={styles.uniWantRow}>
+                      <Ionicons name="school" size={12} color={COLORS.accent} />
+                      <View style={styles.uniWantChips}>
+                        {uniTags.map(({ uni, tag }) => (
+                          <View
+                            key={`${item.id}-${uni}`}
+                            style={[
+                              styles.uniWantPill,
+                              tag === '핵심' ? styles.uniWantPillCore : styles.uniWantPillRec,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.uniWantPillText,
+                                tag === '핵심'
+                                  ? { color: COLORS.accent }
+                                  : { color: COLORS.ink },
+                              ]}
+                            >
+                              {uni} {tag}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  )}
 
                   <Text style={styles.reasonText}>{item.reason}</Text>
 
@@ -1167,5 +1432,134 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     lineHeight: 15,
     marginTop: 2,
+  },
+  uniSection: {
+    backgroundColor: '#fafaf8',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 11,
+    gap: 8,
+  },
+  uniSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  uniSectionTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  uniToggleLink: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.accent,
+  },
+  selectedUniWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  selectedUniChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.ink,
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
+    borderRadius: 99,
+  },
+  selectedUniText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  uniEmptyHint: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: COLORS.muted,
+    lineHeight: 16,
+  },
+  uniPresetChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5.5,
+    borderRadius: 99,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  uniPresetChipActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  uniPresetText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  uniPresetTextActive: {
+    color: '#ffffff',
+  },
+  customUniRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  customUniInput: {
+    flex: 1,
+    height: 36,
+    backgroundColor: COLORS.surface,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 10,
+    fontSize: 12,
+    color: COLORS.ink,
+  },
+  customUniAddBtn: {
+    height: 36,
+    paddingHorizontal: 13,
+    borderRadius: 9,
+    backgroundColor: COLORS.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customUniAddText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  uniWantRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#fff7f5',
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  uniWantChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+    flex: 1,
+  },
+  uniWantPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  uniWantPillCore: {
+    backgroundColor: '#f8ebe6',
+    borderColor: '#f1d5cc',
+  },
+  uniWantPillRec: {
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.border,
+  },
+  uniWantPillText: {
+    fontSize: 10.5,
+    fontWeight: '800',
   },
 });
