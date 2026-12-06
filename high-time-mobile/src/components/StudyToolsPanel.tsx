@@ -35,6 +35,9 @@ const DEFAULT_SUBJECTS: SubjectGradeItem[] = [
   { id: 'sub-sci', name: '과학', credits: 3, grade: 2, isCore: true },
 ];
 
+/** 삭제 불가능한 기본 필수 과목 ID 목록 (국어·수학·영어·사회/한국사·과학) */
+const REQUIRED_SUBJECT_IDS = new Set(DEFAULT_SUBJECTS.map((s) => s.id));
+
 const STORAGE_KEY = 'hightime_grade_calculator_v1';
 const ADMISSION_STORAGE_KEY = 'hightime_admission_type_v1';
 
@@ -536,7 +539,12 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({ targetMajor })
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            // 기존 저장 데이터에 필수 과목이 빠져 있으면 자동으로 복원
+            const existingIds = new Set(parsed.map((item: SubjectGradeItem) => item.id));
+            const missingRequired = DEFAULT_SUBJECTS.filter((req) => !existingIds.has(req.id));
+            return [...missingRequired, ...parsed];
+          }
         }
       }
     } catch {}
@@ -590,6 +598,8 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({ targetMajor })
   };
 
   const removeSubject = (id: string) => {
+    // 기본 필수 과목(국어·수학·영어·사회/한국사·과학)은 삭제 불가
+    if (REQUIRED_SUBJECT_IDS.has(id)) return;
     setSubjects((prev) => prev.filter((s) => s.id !== id));
   };
 
@@ -862,24 +872,34 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({ targetMajor })
 
           {/* 과목별 단위수 & 등급 입력 카드 */}
           <View style={{ gap: 8 }}>
-            {subjects.map((sub) => (
+            {subjects.map((sub) => {
+              const isRequired = REQUIRED_SUBJECT_IDS.has(sub.id);
+              return (
               <View key={sub.id} style={styles.subjectCard}>
                 <View style={styles.subjectTop}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
                     <Text style={styles.subjectName} numberOfLines={1}>
                       {sub.name}
                     </Text>
-                    <TouchableOpacity
-                      style={[styles.coreBadge, sub.isCore && styles.coreBadgeActive]}
-                      onPress={() => updateSubject(sub.id, { isCore: !sub.isCore })}
-                      activeOpacity={0.75}
-                    >
-                      <Text style={[styles.coreBadgeText, sub.isCore && styles.coreBadgeTextActive]}>
-                        {sub.isCore ? '주요과목' : '기타'}
-                      </Text>
-                    </TouchableOpacity>
+                    {isRequired ? (
+                      <View style={[styles.coreBadge, styles.coreBadgeActive]}>
+                        <Text style={[styles.coreBadgeText, styles.coreBadgeTextActive]}>
+                          필수·주요
+                        </Text>
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        style={[styles.coreBadge, sub.isCore && styles.coreBadgeActive]}
+                        onPress={() => updateSubject(sub.id, { isCore: !sub.isCore })}
+                        activeOpacity={0.75}
+                      >
+                        <Text style={[styles.coreBadgeText, sub.isCore && styles.coreBadgeTextActive]}>
+                          {sub.isCore ? '주요과목' : '기타'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
-                  {subjects.length > 1 && (
+                  {!isRequired && (
                     <TouchableOpacity
                       onPress={() => removeSubject(sub.id)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -931,7 +951,8 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({ targetMajor })
                   </View>
                 </View>
               </View>
-            ))}
+              );
+            })}
           </View>
 
           {/* 과목 추가 폼 */}
