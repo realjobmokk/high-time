@@ -34,36 +34,19 @@ type SemesterKey = '1-1' | '1-2' | '2-1' | '2-2' | '3-1';
 const SEMESTER_KEYS: SemesterKey[] = ['1-1', '1-2', '2-1', '2-2', '3-1'];
 type SemesterGradesMap = Record<SemesterKey, SubjectGradeItem[]>;
 
-const DEFAULT_SUBJECTS: SubjectGradeItem[] = [
-  { id: 'sub-kor', name: '국어', credits: 4, grade: 2, isCore: true, gradeType: 'rank' },
-  { id: 'sub-math', name: '수학', credits: 4, grade: 2, isCore: true, gradeType: 'rank' },
-  { id: 'sub-eng', name: '영어', credits: 4, grade: 1, isCore: true, gradeType: 'rank' },
-  { id: 'sub-soc', name: '사회/한국사', credits: 3, grade: 2, isCore: true, gradeType: 'rank' },
-  { id: 'sub-sci', name: '과학', credits: 3, grade: 2, isCore: true, gradeType: 'rank' },
-];
-
-/** 삭제 불가능한 기본 필수 과목 ID 목록 (국어·수학·영어·사회/한국사·과학) */
-const REQUIRED_SUBJECT_IDS = new Set(DEFAULT_SUBJECTS.map((s) => s.id));
-
-const STORAGE_KEY = 'hightime_grade_calculator_v1';
-const SEMESTER_STORAGE_KEY = 'hightime_grade_semesters_v2';
+const SEMESTER_STORAGE_KEY = 'hightime_grade_semesters_v3';
 const TARGET_GPA_STORAGE_KEY = 'hightime_target_gpa_v1';
 const ADMISSION_STORAGE_KEY = 'hightime_admission_type_v1';
 
-function createDefaultSemesterMap(firstSemSubjects: SubjectGradeItem[] = DEFAULT_SUBJECTS): SemesterGradesMap {
+/** 모든 학기를 빈 배열로 초기화 (사용자가 실제 수강 과목을 직접 추가) */
+function createEmptySemesterMap(): SemesterGradesMap {
   return {
-    '1-1': firstSemSubjects.map((s) => ({ ...s })),
+    '1-1': [],
     '1-2': [],
     '2-1': [],
     '2-2': [],
     '3-1': [],
   };
-}
-
-function ensureRequiredSubjects(list: SubjectGradeItem[]): SubjectGradeItem[] {
-  const existingIds = new Set(list.map((item) => item.id));
-  const missing = DEFAULT_SUBJECTS.filter((req) => !existingIds.has(req.id)).map((s) => ({ ...s }));
-  return [...missing, ...list];
 }
 
 type AdmissionType = 'gyogwa' | 'jonghap' | 'rural' | 'regional' | 'opportunity';
@@ -566,30 +549,19 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
   const [semesterMap, setSemesterMap] = useState<SemesterGradesMap>(() => {
     try {
       if (typeof localStorage !== 'undefined') {
-        const savedV2 = localStorage.getItem(SEMESTER_STORAGE_KEY);
-        if (savedV2) {
-          const parsed = JSON.parse(savedV2) as Partial<SemesterGradesMap>;
-          const merged = createDefaultSemesterMap();
+        const saved = localStorage.getItem(SEMESTER_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as Partial<SemesterGradesMap>;
+          const merged = createEmptySemesterMap();
           for (const key of SEMESTER_KEYS) {
             const arr = parsed[key];
-            if (Array.isArray(arr)) {
-              merged[key] = arr.length > 0 ? ensureRequiredSubjects(arr) : [];
-            }
+            if (Array.isArray(arr)) merged[key] = arr;
           }
-          if (merged['1-1'].length === 0) merged['1-1'] = ensureRequiredSubjects([]);
           return merged;
-        }
-        // 기존 단일 학기 저장 데이터(v1)가 있으면 1-1로 자동 마이그레이션
-        const savedV1 = localStorage.getItem(STORAGE_KEY);
-        if (savedV1) {
-          const parsedV1 = JSON.parse(savedV1);
-          if (Array.isArray(parsedV1) && parsedV1.length > 0) {
-            return createDefaultSemesterMap(ensureRequiredSubjects(parsedV1));
-          }
         }
       }
     } catch {}
-    return createDefaultSemesterMap();
+    return createEmptySemesterMap();
   });
 
   const [targetGpaText, setTargetGpaText] = useState<string>(() => {
@@ -757,18 +729,9 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
   };
 
   const removeSubject = (id: string) => {
-    // 기본 필수 과목(국어·수학·영어·사회/한국사·과학)은 삭제 불가
-    if (REQUIRED_SUBJECT_IDS.has(id)) return;
     setSemesterMap((prev) => ({
       ...prev,
       [activeSemester]: (prev[activeSemester] || []).filter((s) => s.id !== id),
-    }));
-  };
-
-  const handleInitSemester = (semKey: SemesterKey) => {
-    setSemesterMap((prev) => ({
-      ...prev,
-      [semKey]: DEFAULT_SUBJECTS.map((s) => ({ ...s })),
     }));
   };
 
@@ -798,8 +761,7 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
   const handleResetSemester = () => {
     setSemesterMap((prev) => ({
       ...prev,
-      [activeSemester]:
-        activeSemester === '1-1' ? DEFAULT_SUBJECTS.map((s) => ({ ...s })) : [],
+      [activeSemester]: [],
     }));
   };
 
@@ -1281,23 +1243,12 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
           {subjects.length === 0 ? (
             <View style={styles.emptySemCard}>
               <Text style={styles.emptySemText}>
-                아직 {activeSemester} 학기 성적이 입력되지 않았어요.
+                아직 {activeSemester} 학기 과목이 없어요. 아래에서 수강 과목을 직접 추가해 보세요!
               </Text>
-              <TouchableOpacity
-                style={styles.initSemBtn}
-                onPress={() => handleInitSemester(activeSemester)}
-                activeOpacity={0.82}
-              >
-                <Ionicons name="add-circle-outline" size={16} color="#ffffff" />
-                <Text style={styles.initSemBtnText}>
-                  {activeSemester} 학기 기본 5과목 불러오기
-                </Text>
-              </TouchableOpacity>
             </View>
           ) : (
             <View style={{ gap: 8 }}>
               {subjects.map((sub) => {
-                const isRequired = REQUIRED_SUBJECT_IDS.has(sub.id);
                 const isCareer = sub.gradeType === 'career';
                 return (
                   <View key={sub.id} style={styles.subjectCard}>
@@ -1306,13 +1257,7 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
                         <Text style={styles.subjectName} numberOfLines={1}>
                           {sub.name}
                         </Text>
-                        {isRequired ? (
-                          <View style={[styles.coreBadge, styles.coreBadgeActive]}>
-                            <Text style={[styles.coreBadgeText, styles.coreBadgeTextActive]}>
-                              필수·주요
-                            </Text>
-                          </View>
-                        ) : isCareer ? (
+                        {isCareer ? (
                           <View style={[styles.coreBadge, { backgroundColor: '#e0f2fe' }]}>
                             <Text style={[styles.coreBadgeText, { color: '#0369a1' }]}>
                               진로선택
@@ -1335,14 +1280,12 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
                           </TouchableOpacity>
                         )}
                       </View>
-                      {!isRequired && (
-                        <TouchableOpacity
-                          onPress={() => removeSubject(sub.id)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        >
-                          <Ionicons name="close" size={16} color={COLORS.muted} />
-                        </TouchableOpacity>
-                      )}
+                      <TouchableOpacity
+                        onPress={() => removeSubject(sub.id)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons name="close" size={16} color={COLORS.muted} />
+                      </TouchableOpacity>
                     </View>
 
                     <View style={styles.subjectControls}>
@@ -1425,84 +1368,83 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
           )}
 
           {/* 과목 추가 폼 (일반선택 1~9등급 / 진로선택 A·B·C 선택 가능) */}
-          {subjects.length > 0 &&
-            (isAdding ? (
-              <View style={styles.addFormCard}>
-                <View style={styles.addTypeRow}>
-                  <TouchableOpacity
+          {isAdding ? (
+            <View style={styles.addFormCard}>
+              <View style={styles.addTypeRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.addTypeChip,
+                    newGradeType === 'rank' && styles.addTypeChipActive,
+                  ]}
+                  onPress={() => setNewGradeType('rank')}
+                >
+                  <Text
                     style={[
-                      styles.addTypeChip,
-                      newGradeType === 'rank' && styles.addTypeChipActive,
+                      styles.addTypeChipText,
+                      newGradeType === 'rank' && styles.addTypeChipTextActive,
                     ]}
-                    onPress={() => setNewGradeType('rank')}
                   >
-                    <Text
-                      style={[
-                        styles.addTypeChipText,
-                        newGradeType === 'rank' && styles.addTypeChipTextActive,
-                      ]}
-                    >
-                      일반선택 (1~9등급)
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                    일반선택 (1~9등급)
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.addTypeChip,
+                    newGradeType === 'career' && styles.addTypeChipActive,
+                  ]}
+                  onPress={() => setNewGradeType('career')}
+                >
+                  <Text
                     style={[
-                      styles.addTypeChip,
-                      newGradeType === 'career' && styles.addTypeChipActive,
+                      styles.addTypeChipText,
+                      newGradeType === 'career' && styles.addTypeChipTextActive,
                     ]}
-                    onPress={() => setNewGradeType('career')}
                   >
-                    <Text
-                      style={[
-                        styles.addTypeChipText,
-                        newGradeType === 'career' && styles.addTypeChipTextActive,
-                      ]}
-                    >
-                      진로선택 (A/B/C)
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.addFormRow}>
-                  <TextInput
-                    style={styles.addInput}
-                    value={newName}
-                    onChangeText={setNewName}
-                    placeholder={
-                      newGradeType === 'career'
-                        ? '진로선택 과목명 (예: 기하, 물리학Ⅱ)'
-                        : '과목명 (예: 물리학Ⅰ, 미적분)'
-                    }
-                    placeholderTextColor={COLORS.muted}
-                    returnKeyType="done"
-                    onSubmitEditing={handleAddSubject}
-                    autoFocus
-                  />
-                  <TouchableOpacity style={styles.addConfirmBtn} onPress={handleAddSubject}>
-                    <Text style={styles.addConfirmText}>추가</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.addCancelBtn}
-                    onPress={() => {
-                      setIsAdding(false);
-                      setNewName('');
-                    }}
-                  >
-                    <Ionicons name="close" size={16} color={COLORS.muted} />
-                  </TouchableOpacity>
-                </View>
+                    진로선택 (A/B/C)
+                  </Text>
+                </TouchableOpacity>
               </View>
-            ) : (
-              <TouchableOpacity
-                style={styles.addSubjectBtn}
-                onPress={() => setIsAdding(true)}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="add-circle-outline" size={17} color={COLORS.ink} />
-                <Text style={styles.addSubjectBtnText}>
-                  {activeSemester} 학기 과목 추가하기 (일반 · 진로선택)
-                </Text>
-              </TouchableOpacity>
-            ))}
+              <View style={styles.addFormRow}>
+                <TextInput
+                  style={styles.addInput}
+                  value={newName}
+                  onChangeText={setNewName}
+                  placeholder={
+                    newGradeType === 'career'
+                      ? '진로선택 과목명 (예: 기하, 물리학Ⅱ)'
+                      : '과목명 (예: 문학, 수학Ⅰ, 물리학Ⅰ)'
+                  }
+                  placeholderTextColor={COLORS.muted}
+                  returnKeyType="done"
+                  onSubmitEditing={handleAddSubject}
+                  autoFocus
+                />
+                <TouchableOpacity style={styles.addConfirmBtn} onPress={handleAddSubject}>
+                  <Text style={styles.addConfirmText}>추가</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.addCancelBtn}
+                  onPress={() => {
+                    setIsAdding(false);
+                    setNewName('');
+                  }}
+                >
+                  <Ionicons name="close" size={16} color={COLORS.muted} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.addSubjectBtn}
+              onPress={() => setIsAdding(true)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="add-circle-outline" size={17} color={COLORS.ink} />
+              <Text style={styles.addSubjectBtnText}>
+                {activeSemester} 학기 과목 추가하기 (일반 · 진로선택)
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       ) : (
         /* ===== 2. 수능·모의고사 과목별 실전 타이머 ===== */
