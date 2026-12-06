@@ -368,7 +368,17 @@ export default function App() {
       const freshToPush = incoming.filter((n) => !sentPushIdsRef.current.has(n.id));
       for (const item of freshToPush) {
         sentPushIdsRef.current.add(item.id);
-        sendBrowserPushNotification(item.title, item.message, item.id);
+        // 댓글 푸시 알림에는 작성자·댓글 본문을 숨겨 궁금증을 유발하고 잠금화면 프라이버시 보호
+        if (item.type === 'comment') {
+          const isQuestion = item.id.startsWith('q-comment-noti-');
+          sendBrowserPushNotification(
+            isQuestion ? '내 입시 질문에 새 답변이 달렸어요' : '내 게시글에 새 댓글이 달렸어요',
+            '지금 HighTime에서 어떤 댓글이 달렸는지 확인해 보세요.',
+            item.id
+          );
+        } else {
+          sendBrowserPushNotification(item.title, item.message, item.id);
+        }
       }
 
       setNotifications((prev) => {
