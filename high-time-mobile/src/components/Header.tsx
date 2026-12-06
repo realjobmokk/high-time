@@ -1,6 +1,6 @@
 // 상단 모바일 헤더 컴포넌트 (Figma v2.0 에디토리얼 디자인 적용)
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CurrentUser, School } from '../types';
 import { TabType } from './BottomNav';
@@ -35,9 +35,11 @@ export const Header: React.FC<HeaderProps> = ({
       {/* 좌측 화면 제목 */}
       {isHome ? (
         <View style={styles.brandRow}>
-          <View style={styles.brandIconBadge}>
-            <Ionicons name="school" size={16} color="#ffffff" />
-          </View>
+          <Image
+            source={require('../../assets/icon.png')}
+            style={styles.brandIconImg}
+            resizeMode="cover"
+          />
           <Text style={[styles.title, styles.homeTitle]}>
             <Text style={styles.brandAccent}>H</Text>igh
             <Text style={styles.brandAccent}>T</Text>ime
@@ -91,6 +93,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  brandIconImg: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
   },
   brandIconBadge: {
     width: 30,

@@ -659,12 +659,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* 상단 브랜드 로고 영역 */}
+        {/* 상단 브랜드 로고 영역 (공식 학사모 + HT 앱 아이콘) */}
         <View style={styles.brandSection}>
-          <View style={styles.logoCircle}>
-            <Ionicons name="school" size={24} color="#ffffff" />
-            <Text style={styles.logoText}>HT</Text>
-          </View>
+          <Image
+            source={require('../../assets/icon.png')}
+            style={{ width: 64, height: 64, borderRadius: 16, marginBottom: 10 }}
+            resizeMode="cover"
+          />
           <View style={styles.brandTitleRow}>
             <Text style={styles.brandTitle}>HighTime</Text>
             <View style={styles.brandTag}>
