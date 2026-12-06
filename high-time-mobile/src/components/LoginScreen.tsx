@@ -866,35 +866,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   </Text>
                 </TouchableOpacity>
               </View>
-
-              {/* 4) 하단 법적 고지 링크 (이용약관 · 개인정보 처리방침 · 청소년 보호정책) */}
-              <View style={styles.legalFooterWrap}>
-                <View style={styles.legalLinkRow}>
-                  <TouchableOpacity
-                    onPress={() => setViewingTermKey('terms')}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.legalLinkText}>이용약관</Text>
-                  </TouchableOpacity>
-                  <Text style={styles.legalDot}>·</Text>
-                  <TouchableOpacity
-                    onPress={() => setViewingTermKey('privacy')}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.legalLinkText, { fontWeight: '700' }]}>
-                      개인정보 처리방침
-                    </Text>
-                  </TouchableOpacity>
-                  <Text style={styles.legalDot}>·</Text>
-                  <TouchableOpacity
-                    onPress={() => setViewingTermKey('student')}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.legalLinkText}>청소년 보호정책</Text>
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.legalCopy}>© HighTime. All rights reserved.</Text>
-              </View>
             </View>
           )}
 
@@ -1611,6 +1582,28 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           )}
         </Animated.View>
       </ScrollView>
+
+      {/* 화면 최하단 고정 법적 고지 링크 (이용약관 · 개인정보 처리방침 · 청소년 보호정책) */}
+      {authMode === 'login' && (
+        <View style={styles.legalFooterWrap}>
+          <View style={styles.legalLinkRow}>
+            <TouchableOpacity onPress={() => setViewingTermKey('terms')} activeOpacity={0.7}>
+              <Text style={styles.legalLinkText}>이용약관</Text>
+            </TouchableOpacity>
+            <Text style={styles.legalDot}>·</Text>
+            <TouchableOpacity onPress={() => setViewingTermKey('privacy')} activeOpacity={0.7}>
+              <Text style={[styles.legalLinkText, { fontWeight: '700' }]}>
+                개인정보 처리방침
+              </Text>
+            </TouchableOpacity>
+            <Text style={styles.legalDot}>·</Text>
+            <TouchableOpacity onPress={() => setViewingTermKey('student')} activeOpacity={0.7}>
+              <Text style={styles.legalLinkText}>청소년 보호정책</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.legalCopy}>© HighTime. All rights reserved.</Text>
+        </View>
+      )}
 
       {/* 약관 상세 보기 모달 */}
       <PhoneModal
@@ -2552,9 +2545,10 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   legalFooterWrap: {
-    marginTop: 28,
+    paddingTop: 10,
+    paddingBottom: 14,
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   legalLinkRow: {
     flexDirection: 'row',
