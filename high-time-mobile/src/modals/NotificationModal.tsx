@@ -25,6 +25,8 @@ interface NotificationModalProps {
   notifications: NotificationItem[];
   onClose: () => void;
   onMarkAllAsRead: () => void;
+  onDeleteNotification: (id: string) => void;
+  onDeleteAllNotifications: () => void;
   onSelectNotification: (item: NotificationItem) => void;
 }
 
@@ -94,6 +96,8 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
   notifications,
   onClose,
   onMarkAllAsRead,
+  onDeleteNotification,
+  onDeleteAllNotifications,
   onSelectNotification,
 }) => {
   const getIcon = (item: NotificationItem) => {
@@ -158,28 +162,61 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
   const renderNotiCard = (item: NotificationItem) => {
     const iconInfo = getIcon(item);
     return (
-      <TouchableOpacity
+      <View
         key={item.id}
-        style={[styles.itemCard, !item.isRead && styles.itemCardUnread]}
-        onPress={() => onSelectNotification(item)}
-        activeOpacity={0.72}
+        style={[
+          styles.itemCard,
+          !item.isRead ? styles.itemCardUnread : styles.itemCardRead,
+        ]}
       >
-        <View style={[styles.iconWrap, { backgroundColor: iconInfo.bg }]}>
-          <Ionicons name={iconInfo.name as any} size={16} color={iconInfo.color} />
-        </View>
-        <View style={styles.itemContent}>
-          <View style={styles.itemTop}>
-            <Text style={styles.itemTitle} numberOfLines={1}>
-              {item.title}
-            </Text>
-            <Text style={styles.itemTime}>{item.time}</Text>
+        <TouchableOpacity
+          style={styles.itemPressArea}
+          onPress={() => onSelectNotification(item)}
+          activeOpacity={0.72}
+        >
+          <View
+            style={[
+              styles.iconWrap,
+              { backgroundColor: iconInfo.bg, opacity: item.isRead ? 0.65 : 1 },
+            ]}
+          >
+            <Ionicons name={iconInfo.name as any} size={16} color={iconInfo.color} />
           </View>
-          <Text style={styles.itemMessage} numberOfLines={2}>
-            {item.message}
-          </Text>
-        </View>
-        {!item.isRead && <View style={styles.unreadDot} />}
-      </TouchableOpacity>
+          <View style={styles.itemContent}>
+            <View style={styles.itemTop}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 }}>
+                {!item.isRead && <View style={styles.unreadDot} />}
+                <Text
+                  style={[styles.itemTitle, item.isRead && styles.itemTitleRead]}
+                  numberOfLines={1}
+                >
+                  {item.title}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                {item.isRead && <Text style={styles.readLabel}>읽음</Text>}
+                <Text style={styles.itemTime}>{item.time}</Text>
+              </View>
+            </View>
+            <Text
+              style={[styles.itemMessage, item.isRead && styles.itemMessageRead]}
+              numberOfLines={2}
+            >
+              {item.message}
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.itemDeleteBtn}
+          onPress={() => onDeleteNotification(item.id)}
+          hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+          activeOpacity={0.65}
+          accessibilityLabel="알림 삭제"
+        >
+          <Ionicons name="trash-outline" size={15} color={COLORS.muted} />
+        </TouchableOpacity>
+      </View>
     );
   };
 
@@ -204,6 +241,11 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
                 <TouchableOpacity onPress={onMarkAllAsRead} style={styles.readAllBtn}>
                   <Text style={styles.readAllBtnText}>모두 읽음</Text>
                 </TouchableOpacity>
+                {notifications.length > 0 && (
+                  <TouchableOpacity onPress={onDeleteAllNotifications} style={styles.deleteAllBtn}>
+                    <Text style={styles.deleteAllBtnText}>전체 삭제</Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity onPress={closeWithSlide} style={styles.closeBtn}>
                   <Ionicons name="close" size={20} color={COLORS.muted} />
                 </TouchableOpacity>
@@ -365,19 +407,31 @@ const styles = StyleSheet.create({
   },
   itemCard: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 11,
-    paddingVertical: 13,
-    paddingHorizontal: 11,
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingLeft: 11,
+    paddingRight: 8,
     borderRadius: 12,
     marginBottom: 6,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+  itemPressArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 11,
+  },
   itemCardUnread: {
     backgroundColor: '#fffaf8',
     borderColor: '#f1d5cc',
+  },
+  itemCardRead: {
+    backgroundColor: COLORS.bg,
+    borderColor: COLORS.border,
+    opacity: 0.82,
   },
   iconWrap: {
     width: 34,
@@ -403,6 +457,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.ink,
   },
+  itemTitleRead: {
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  readLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
   itemTime: {
     fontSize: 11,
     color: COLORS.muted,
@@ -412,11 +475,30 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     lineHeight: 17,
   },
+  itemMessageRead: {
+    opacity: 0.85,
+  },
   unreadDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
     backgroundColor: COLORS.accent,
-    marginTop: 6,
+  },
+  itemDeleteBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteAllBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 7,
+  },
+  deleteAllBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.muted,
   },
 });

@@ -1784,8 +1784,18 @@ export default function App() {
     });
   };
 
-  /** 알림 모두 읽음 처리 */
+  /** 알림 모두 읽음 처리 (삭제하지 않고 읽음 상태만 표시) */
   const handleMarkAllNotiRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  };
+
+  /** 개별 알림 삭제 */
+  const handleDeleteNotification = (notiId: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== notiId));
+  };
+
+  /** 알림 전체 삭제 */
+  const handleDeleteAllNotifications = () => {
     setNotifications([]);
   };
 
@@ -2751,8 +2761,12 @@ export default function App() {
         notifications={notifications}
         onClose={() => setIsNotiModalOpen(false)}
         onMarkAllAsRead={handleMarkAllNotiRead}
+        onDeleteNotification={handleDeleteNotification}
+        onDeleteAllNotifications={handleDeleteAllNotifications}
         onSelectNotification={(item) => {
-          setNotifications((prev) => prev.filter((n) => n.id !== item.id));
+          setNotifications((prev) =>
+            prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n))
+          );
           setIsNotiModalOpen(false);
           if (item.type === 'chat' && item.roomId) {
             setActiveChatRoomId(item.roomId);
