@@ -52,6 +52,7 @@ interface ProfileTabProps {
   onNavigateChat?: () => void;
   onLogout: () => void;
   isSettingsOpen?: boolean;
+  onOpenSettings?: () => void;
   onCloseSettings?: () => void;
 }
 
@@ -72,9 +73,14 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onNavigateChat,
   onLogout,
   isSettingsOpen = false,
+  onOpenSettings,
   onCloseSettings,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
+  const [inquiryType, setInquiryType] = useState<'버그 신고' | '기능 제안' | '계정·학교' | '기타'>('기능 제안');
+  const [inquiryContent, setInquiryContent] = useState('');
+  const [inquirySent, setInquirySent] = useState(false);
   const userSettingsKey = buildUserChatKey(
     currentUser.username,
     currentUser.name,
@@ -332,6 +338,131 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* 2-2. 설정 & 문의하기 메뉴 카드 */}
+      <View style={styles.sectionBlock}>
+        <Text style={styles.sectionTitle}>기타</Text>
+        <View style={styles.activityListCard}>
+          <TouchableOpacity
+            style={styles.activityRow}
+            onPress={() => onOpenSettings?.()}
+            activeOpacity={0.7}
+          >
+            <View style={styles.activityIconWrap}>
+              <Ionicons name="settings-outline" size={18} color={COLORS.ink} />
+            </View>
+            <Text style={styles.activityRowLabel}>설정</Text>
+            <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
+          </TouchableOpacity>
+
+          <View style={styles.activityDivider} />
+
+          <TouchableOpacity
+            style={styles.activityRow}
+            onPress={() => {
+              setInquirySent(false);
+              setInquiryContent('');
+              setIsInquiryOpen(true);
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={styles.activityIconWrap}>
+              <Ionicons name="help-circle-outline" size={19} color={COLORS.accent} />
+            </View>
+            <Text style={styles.activityRowLabel}>문의하기</Text>
+            <Ionicons name="chevron-forward" size={17} color={COLORS.muted} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* 문의하기 바텀시트 모달 */}
+      <PhoneModal
+        visible={isInquiryOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setIsInquiryOpen(false)}
+      >
+        <View style={styles.inquiryOverlay}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setIsInquiryOpen(false)}
+          />
+          <View style={styles.inquirySheet}>
+            <View style={styles.inquiryHandle} />
+            <View style={styles.inquiryHeader}>
+              <Text style={styles.inquiryTitle}>문의하기</Text>
+              <TouchableOpacity onPress={() => setIsInquiryOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={COLORS.muted} />
+              </TouchableOpacity>
+            </View>
+
+            {inquirySent ? (
+              <View style={styles.inquiryDoneBox}>
+                <Ionicons name="checkmark-circle" size={44} color={COLORS.accent} />
+                <Text style={styles.inquiryDoneTitle}>문의가 접수되었어요</Text>
+                <Text style={styles.inquiryDoneSub}>
+                  확인 후 빠르게 반영하겠습니다.
+                </Text>
+                <TouchableOpacity
+                  style={styles.inquirySubmitBtn}
+                  onPress={() => setIsInquiryOpen(false)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.inquirySubmitText}>확인</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={{ gap: 14 }}>
+                <View style={styles.inquiryChipRow}>
+                  {(['버그 신고', '기능 제안', '계정·학교', '기타'] as const).map((type) => {
+                    const active = inquiryType === type;
+                    return (
+                      <TouchableOpacity
+                        key={type}
+                        style={[styles.inquiryChip, active && styles.inquiryChipActive]}
+                        onPress={() => setInquiryType(type)}
+                        activeOpacity={0.78}
+                      >
+                        <Text
+                          style={[
+                            styles.inquiryChipText,
+                            active && styles.inquiryChipTextActive,
+                          ]}
+                        >
+                          {type}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <TextInput
+                  style={styles.inquiryInput}
+                  value={inquiryContent}
+                  onChangeText={setInquiryContent}
+                  placeholder="불편한 점이나 개선 아이디어를 편하게 남겨주세요"
+                  placeholderTextColor={COLORS.muted}
+                  multiline
+                  textAlignVertical="top"
+                />
+
+                <TouchableOpacity
+                  style={[
+                    styles.inquirySubmitBtn,
+                    !inquiryContent.trim() && { opacity: 0.45 },
+                  ]}
+                  disabled={!inquiryContent.trim()}
+                  onPress={() => setInquirySent(true)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.inquirySubmitText}>문의 보내기</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </View>
+      </PhoneModal>
 
       {/* 3. 프로필 수정 인라인 폼 (수정 클릭 시 펼침) */}
       {isEditing && (
@@ -1210,5 +1341,94 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: COLORS.muted,
     letterSpacing: -0.28,
+  },
+  inquiryOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(18, 22, 18, 0.36)',
+    justifyContent: 'flex-end',
+  },
+  inquirySheet: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 34,
+    gap: 16,
+  },
+  inquiryHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.border,
+    alignSelf: 'center',
+  },
+  inquiryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  inquiryTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  inquiryChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  inquiryChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 99,
+    backgroundColor: COLORS.sageCard,
+  },
+  inquiryChipActive: {
+    backgroundColor: COLORS.accent,
+  },
+  inquiryChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  inquiryChipTextActive: {
+    color: '#ffffff',
+  },
+  inquiryInput: {
+    backgroundColor: COLORS.bg,
+    borderRadius: 14,
+    padding: 14,
+    minHeight: 110,
+    fontSize: 14,
+    color: COLORS.ink,
+  },
+  inquirySubmitBtn: {
+    height: 50,
+    borderRadius: 14,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+  },
+  inquirySubmitText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  inquiryDoneBox: {
+    alignItems: 'center',
+    paddingVertical: 14,
+    gap: 10,
+  },
+  inquiryDoneTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  inquiryDoneSub: {
+    fontSize: 13.5,
+    color: COLORS.muted,
+    marginBottom: 8,
   },
 });

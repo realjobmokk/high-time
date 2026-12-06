@@ -2611,6 +2611,7 @@ export default function App() {
               onNavigateChat={() => switchTabWithMotion('chat')}
               onLogout={handleLogout}
               isSettingsOpen={isProfileSettingsOpen}
+              onOpenSettings={() => setIsProfileSettingsOpen(true)}
               onCloseSettings={() => setIsProfileSettingsOpen(false)}
             />
           </View>
@@ -2720,7 +2721,6 @@ export default function App() {
           unreadNotiCount={unreadNotiCount}
           onPressSchoolBadge={handlePressSchoolBadge}
           onPressNotification={() => setIsNotiModalOpen(true)}
-          onPressSettings={() => setIsProfileSettingsOpen(true)}
         />
       )}
 
