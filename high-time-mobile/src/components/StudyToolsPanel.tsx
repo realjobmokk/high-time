@@ -1451,7 +1451,7 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
         onRequestClose={() => setShowUniModal(false)}
       >
         <Pressable style={styles.sheetOverlay} onPress={() => setShowUniModal(false)}>
-          <Pressable style={[styles.sheetBox, { maxHeight: '78%' }]} onPress={() => {}}>
+          <Pressable style={[styles.sheetBox, { height: '72%' }]} onPress={() => {}}>
             <View style={styles.sheetHandle} />
             <View style={styles.rowBetween}>
               <Text style={styles.sheetTitle}>가늠 대학 ({majorTrack.label})</Text>
@@ -1486,7 +1486,7 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
             </View>
 
             {!gradeStats.matched ? (
-              <View style={styles.emptyBox}>
+              <View style={[styles.emptyBox, { flex: 1, justifyContent: 'center' }]}>
                 <Text style={styles.emptyText}>내신 과목을 입력하면 추천 대학이 표시돼요</Text>
               </View>
             ) : (
@@ -1567,7 +1567,7 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
 
                   if (activeList.length === 0) {
                     return (
-                      <View style={styles.emptyBox}>
+                      <View style={[styles.emptyBox, { flex: 1, justifyContent: 'center' }]}>
                         <Text style={styles.emptyText}>해당 구간의 추천 대학이 없어요</Text>
                       </View>
                     );
@@ -1576,7 +1576,7 @@ export const StudyToolsPanel: React.FC<StudyToolsPanelProps> = ({
                   return (
                     <ScrollView
                       showsVerticalScrollIndicator={false}
-                      style={{ maxHeight: 280 }}
+                      style={{ flex: 1 }}
                       contentContainerStyle={{ paddingBottom: 4 }}
                     >
                       {activeList.map((u, idx) => (
