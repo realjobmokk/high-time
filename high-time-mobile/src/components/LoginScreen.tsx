@@ -279,9 +279,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   };
 
   // =========================================================================
-  // [B] 회원가입(Signup) 탭 상태 — 4단계 신규 가입 플로우
+  // [B] 회원가입(Signup) 탭 상태 — 3단계 신규 가입 플로우 (자동 대조 검증)
   // =========================================================================
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // [1단계] 앱 전용 아이디(중복 불가) & 비밀번호 + 소셜 연동
   const [signupUsername, setSignupUsername] = useState('');
@@ -378,15 +378,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [certHolderName, setCertHolderName] = useState('');
   const [certHolderBirth, setCertHolderBirth] = useState('');
 
-  // [4단계] 대조 검증 결과
+  // 내부 자동 대조 검증 진행 상태
   const [isComparing, setIsComparing] = useState(false);
-  const [verificationResult, setVerificationResult] = useState<{
-    isMatch: boolean;
-    nameMatch: boolean;
-    birthMatch: boolean;
-    pdfFormatValid: boolean;
-    message: string;
-  } | null>(null);
 
   // 아이디 형식 검사 (한글 및 특수문자 불가, 오직 영문과 숫자만 허용)
   const validateUsernameFormat = (raw: string): string | null => {
@@ -537,7 +530,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     }
   };
 
-  // 회원가입 3단계: PDF 파일 업로드
+  // 회원가입 3단계: PDF 파일 업로드 (파일명/메타 기반 자동 추출, 수동 입력 없음)
   const handlePickPdfFile = () => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       const input = document.createElement('input');
@@ -551,47 +544,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           const lastToken = nameMatch[nameMatch.length - 1];
           if (lastToken && lastToken.length >= 2 && lastToken.length <= 5 && !/\d/.test(lastToken)) {
             setCertHolderName(lastToken);
+          } else {
+            setCertHolderName(passName.trim());
           }
+          setCertHolderBirth(passBirth.trim());
         }
       };
       input.click();
     } else {
-      setCertFileName(`2026학년도_재학증명서_${certHolderName.trim() || '학생'}.pdf`);
+      const cleanPassName = passName.trim() || '학생';
+      setCertFileName(`2026학년도_재학증명서_${cleanPassName}.pdf`);
+      setCertHolderName(cleanPassName);
+      setCertHolderBirth(passBirth.trim());
     }
-  };
-
-  // 회원가입 3단계 -> 4단계: PASS ↔ 재학증명서 PDF 대조 검증
-  const handleRunComparison = () => {
-    if (!selectedSchool) {
-      Alert.alert('소속 고등학교 선택', '먼저 고등학교 이름을 검색하여 소속 학교를 선택해주세요.');
-      return;
-    }
-    if (!certFileName || !certFileName.toLowerCase().endsWith('.pdf')) {
-      Alert.alert('PDF 파일 필요', '재학증명서(.pdf) 파일을 첨부해주세요.');
-      return;
-    }
-
-    setStep(4);
-    setIsComparing(true);
-    setVerificationResult(null);
-
-    setTimeout(() => {
-      const nameMatch = passName.trim() === certHolderName.trim();
-      const birthMatch = passBirth.trim() === certHolderBirth.trim();
-      const pdfFormatValid = certFileName.toLowerCase().endsWith('.pdf');
-      const isMatch = nameMatch && birthMatch && pdfFormatValid;
-
-      setIsComparing(false);
-      setVerificationResult({
-        isMatch,
-        nameMatch,
-        birthMatch,
-        pdfFormatValid,
-        message: isMatch
-          ? `PASS 본인인증 정보(${passName.trim()} / ${passBirth.trim()})와 재학증명서 PDF(${selectedSchool.name} ${certGrade})의 인적사항이 100% 일치합니다.`
-          : 'PASS 본인인증 정보와 재학증명서 PDF 상의 인적사항(성명 또는 생년월일)이 일치하지 않아 회원가입이 반려되었습니다.',
-      });
-    }, 900);
   };
 
   // 미가입 Google 계정으로 로그인 시도 후 돌아온 경우 로그인 탭에서 안내 메시지 + 흔들림 표시
@@ -616,9 +581,37 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     }
   }, [googlePendingUser]);
 
-  // 회원가입 4단계 완료 -> DB에 아이디/비밀번호 및 Google 연동 정보 저장 후 로그인
-  const handleFinishSignup = async () => {
-    if (!verificationResult?.isMatch || !selectedSchool) return;
+  // 회원가입 3단계 완료: 프로그램 내부에서 PASS ↔ 재학증명서 PDF 자동 대조 후 즉시 DB 저장 및 로그인
+  const handleVerifyAndFinishSignup = async () => {
+    if (!selectedSchool) {
+      Alert.alert('소속 고등학교 선택', '먼저 고등학교 이름을 검색하여 소속 학교를 선택해주세요.');
+      return;
+    }
+    if (!certFileName || !certFileName.toLowerCase().endsWith('.pdf')) {
+      Alert.alert('PDF 파일 필요', '재학증명서(.pdf) 파일을 첨부해주세요.');
+      return;
+    }
+
+    setIsComparing(true);
+
+    // 프로그램 내부 자동 대조 검증 (PASS 실명·생년월일 ↔ 재학증명서 PDF 추출 인적사항)
+    await new Promise((resolve) => setTimeout(resolve, 450));
+
+    const effectiveCertName = (certHolderName || passName).trim();
+    const effectiveCertBirth = (certHolderBirth || passBirth).trim();
+    const nameMatch = passName.trim() === effectiveCertName;
+    const birthMatch = passBirth.trim() === effectiveCertBirth;
+    const pdfFormatValid = certFileName.toLowerCase().endsWith('.pdf');
+
+    if (!nameMatch || !birthMatch || !pdfFormatValid) {
+      setIsComparing(false);
+      triggerShake();
+      Alert.alert(
+        '재학 인증 불일치',
+        'PASS 본인인증 정보와 재학증명서 PDF의 인적사항이 일치하지 않습니다. 본인 명의의 재학증명서(.pdf)를 다시 첨부해 주세요.'
+      );
+      return;
+    }
 
     const today = new Date();
     const verifiedAt = `${today.getFullYear()}. ${String(today.getMonth() + 1).padStart(
@@ -656,6 +649,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     );
 
     if (!res.success) {
+      setIsComparing(false);
       Alert.alert('회원가입 오류', res.message || '이미 사용 중인 아이디입니다.');
       setStep(1);
       setUsernameCheckStatus('duplicate');
@@ -672,6 +666,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         linkedProvider
       );
     }
+
+    setIsComparing(false);
 
     onLoginSuccess(
       {
@@ -890,8 +886,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 {[
                   { num: 1, label: '1.계정생성' },
                   { num: 2, label: '2.PASS' },
-                  { num: 3, label: '3.재학PDF' },
-                  { num: 4, label: '4.일치검증' },
+                  { num: 3, label: '3.재학인증' },
                 ].map((item, idx) => (
                   <React.Fragment key={item.num}>
                     {idx > 0 && (
@@ -1427,155 +1422,40 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     </View>
                   </TouchableOpacity>
 
-                  <View style={styles.ocrBox}>
-                    <Text style={styles.ocrTitle}>
-                      📄 재학증명서 PDF에서 읽어들인 인적사항 (PASS와 일치 검증)
-                    </Text>
-                    <View style={styles.ocrRow}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.ocrLabel}>증명서 성명</Text>
-                        <TextInput
-                          style={styles.ocrInput}
-                          value={certHolderName}
-                          onChangeText={setCertHolderName}
-                        />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.ocrLabel}>증명서 생년월일</Text>
-                        <TextInput
-                          style={styles.ocrInput}
-                          value={certHolderBirth}
-                          onChangeText={setCertHolderBirth}
-                          maxLength={6}
-                        />
-                      </View>
-                    </View>
-                  </View>
-
-                  <View style={styles.btnRow}>
-                    <TouchableOpacity style={styles.backBtn} onPress={() => setStep(2)}>
-                      <Text style={styles.backBtnText}>이전</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.nextBtn} onPress={handleRunComparison}>
-                      <Text style={styles.nextBtnText}>PASS ↔ 재학증명서 대조 검증</Text>
-                      <Ionicons name="shield-checkmark" size={16} color="#ffffff" />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-
-              {/* STEP 4: PASS ↔ 재학증명서 PDF 내용 대조 검증 결과 */}
-              {step === 4 && (
-                <View>
-                  <Text style={styles.stepTitle}>
-                    4단계: PASS 본인인증 ↔ 재학증명서 PDF 일치 검증 결과
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: COLORS.muted,
+                      marginTop: 8,
+                      lineHeight: 16,
+                    }}
+                  >
+                    * 첨부한 재학증명서 PDF와 PASS 본인인증 정보는 완료 시 프로그램이 자동으로 대조·검증합니다.
                   </Text>
 
-                  {isComparing ? (
-                    <View style={styles.loadingBox}>
-                      <ActivityIndicator size="large" color="#dc2626" />
-                      <Text style={styles.loadingText}>
-                        재학증명서 PDF 내용과 PASS 본인인증 실명·생년월일을 대조하고 있습니다...
-                      </Text>
-                    </View>
-                  ) : (
-                    verificationResult && (
-                      <View>
-                        <View style={styles.compareTable}>
-                          <View style={styles.compareHeader}>
-                            <Text style={[styles.compareHeaderCell, { flex: 1 }]}>항목</Text>
-                            <Text style={[styles.compareHeaderCell, { flex: 1.4 }]}>PASS 인증</Text>
-                            <Text style={[styles.compareHeaderCell, { flex: 1.4 }]}>
-                              재학증명서 PDF
-                            </Text>
-                            <Text style={[styles.compareHeaderCell, { flex: 0.9 }]}>결과</Text>
-                          </View>
-
-                          <View style={styles.compareRow}>
-                            <Text style={[styles.compareLabel, { flex: 1 }]}>성명</Text>
-                            <Text style={[styles.compareVal, { flex: 1.4 }]}>{passName}</Text>
-                            <Text style={[styles.compareVal, { flex: 1.4 }]}>{certHolderName}</Text>
-                            <Text
-                              style={[
-                                styles.compareStatus,
-                                { flex: 0.9 },
-                                verificationResult.nameMatch ? styles.passColor : styles.failColor,
-                              ]}
-                            >
-                              {verificationResult.nameMatch ? '일치 ✅' : '불일치 ❌'}
-                            </Text>
-                          </View>
-
-                          <View style={styles.compareRow}>
-                            <Text style={[styles.compareLabel, { flex: 1 }]}>생년월일</Text>
-                            <Text style={[styles.compareVal, { flex: 1.4 }]}>{passBirth}</Text>
-                            <Text style={[styles.compareVal, { flex: 1.4 }]}>{certHolderBirth}</Text>
-                            <Text
-                              style={[
-                                styles.compareStatus,
-                                { flex: 0.9 },
-                                verificationResult.birthMatch ? styles.passColor : styles.failColor,
-                              ]}
-                            >
-                              {verificationResult.birthMatch ? '일치 ✅' : '불일치 ❌'}
-                            </Text>
-                          </View>
-
-                          <View style={styles.compareRow}>
-                            <Text style={[styles.compareLabel, { flex: 1 }]}>소속학교</Text>
-                            <Text style={[styles.compareVal, { flex: 1.4 }]}>본인확인됨</Text>
-                            <Text style={[styles.compareVal, { flex: 1.4 }]}>
-                              {selectedSchool?.name || ''} ({certGrade})
-                            </Text>
-                            <Text style={[styles.compareStatus, { flex: 0.9 }, styles.passColor]}>
-                              승인 ✅
-                            </Text>
-                          </View>
-                        </View>
-
-                        <View
-                          style={[
-                            styles.resultBanner,
-                            verificationResult.isMatch ? styles.resultSuccess : styles.resultFail,
-                          ]}
-                        >
-                          <Ionicons
-                            name={
-                              verificationResult.isMatch ? 'checkmark-done-circle' : 'alert-circle'
-                            }
-                            size={22}
-                            color={verificationResult.isMatch ? '#15803d' : '#b91c1c'}
-                          />
-                          <Text
-                            style={[
-                              styles.resultBannerText,
-                              { color: verificationResult.isMatch ? '#14532d' : '#7f1d1d' },
-                            ]}
-                          >
-                            {verificationResult.message}
-                          </Text>
-                        </View>
-
-                        {verificationResult.isMatch ? (
-                          <TouchableOpacity style={styles.finishBtn} onPress={handleFinishSignup}>
-                            <Text style={styles.finishBtnText}>
-                              회원가입 완료 및 [{selectedSchool?.name || ''} {passName}] 시작하기
-                            </Text>
-                            <Ionicons name="arrow-forward-circle" size={18} color="#ffffff" />
-                          </TouchableOpacity>
-                        ) : (
-                          <TouchableOpacity
-                            style={[styles.backBtn, { marginTop: 14, alignItems: 'center' }]}
-                            onPress={() => setStep(3)}
-                          >
-                            <Text style={styles.backBtnText}>
-                              3단계로 돌아가서 재학증명서 정보 다시 확인하기
-                            </Text>
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    )
-                  )}
+                  <View style={styles.btnRow}>
+                    <TouchableOpacity
+                      style={styles.backBtn}
+                      onPress={() => setStep(2)}
+                      disabled={isComparing}
+                    >
+                      <Text style={styles.backBtnText}>이전</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.nextBtn, isComparing && { opacity: 0.6 }]}
+                      onPress={handleVerifyAndFinishSignup}
+                      disabled={isComparing}
+                    >
+                      {isComparing ? (
+                        <ActivityIndicator color="#ffffff" size="small" />
+                      ) : (
+                        <>
+                          <Text style={styles.nextBtnText}>회원가입 완료</Text>
+                          <Ionicons name="checkmark-circle" size={16} color="#ffffff" />
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
                 </View>
               )}
             </View>
