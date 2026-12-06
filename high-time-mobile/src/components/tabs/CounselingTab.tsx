@@ -12,6 +12,7 @@ import {
   Animated,
   ActivityIndicator,
   Linking,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
@@ -461,12 +462,36 @@ export const CounselingTab: React.FC<CounselingTabProps> = ({
                         <Ionicons name="open-outline" size={15} color={COLORS.muted} />
                       </View>
 
-                      <Text
-                        style={[styles.qaTopic, { lineHeight: 21, marginBottom: 10 }]}
-                        numberOfLines={3}
-                      >
-                        {news.title}
-                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginBottom: 10 }}>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={[styles.qaTopic, { lineHeight: 20, marginBottom: 5 }]}
+                            numberOfLines={2}
+                          >
+                            {news.title}
+                          </Text>
+                          {Boolean(news.summary) && (
+                            <Text
+                              style={{ fontSize: 12, color: COLORS.muted, lineHeight: 17 }}
+                              numberOfLines={2}
+                            >
+                              {news.summary}
+                            </Text>
+                          )}
+                        </View>
+                        {Boolean(news.thumbnailUrl) && (
+                          <Image
+                            source={{ uri: news.thumbnailUrl }}
+                            style={{
+                              width: 82,
+                              height: 82,
+                              borderRadius: 12,
+                              backgroundColor: COLORS.sageCard,
+                            }}
+                            resizeMode="cover"
+                          />
+                        )}
+                      </View>
 
                       <View style={styles.qaFooterRow}>
                         <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.accent }}>

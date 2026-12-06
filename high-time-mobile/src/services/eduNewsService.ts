@@ -1,7 +1,7 @@
 // =============================================================================
-// HighTime - 실시간 교육·입시 뉴스 조회 서비스
+// HighTime - 실시간 교육·입시 뉴스 조회 서비스 (썸네일·요약 포함)
 // - 1순위: Vercel 서버리스 API (/api/edu-news) 호출
-// - 2순위(네이티브 폴백): Google News 한국어 RSS 직접 파싱
+// - 2순위(네이티브 폴백): Bing News 한국어 RSS 직접 파싱 (기사 썸네일 포함)
 // =============================================================================
 
 import { Platform } from 'react-native';
@@ -11,17 +11,19 @@ export type EduNewsCategory = 'all' | 'suneung' | 'susi' | 'policy';
 export interface EduNewsItem {
   id: string;
   title: string;
+  summary?: string;
   source: string;
   link: string;
+  thumbnailUrl?: string;
   publishedAt: string;
   category: EduNewsCategory;
 }
 
-const NATIVE_RSS_QUERIES: Record<EduNewsCategory, string> = {
-  all: '(대입 OR 수능 OR 수시 OR 고교학점제 OR 교육부) when:7d',
-  suneung: '(수능 OR 정시 OR 모의평가 OR 대학입시) when:14d',
-  susi: '(수시 OR 학생부종합전형 OR 생기부 OR 내신) when:14d',
-  policy: '(교육부 OR 고교학점제 OR 고등학교 정책) when:14d',
+const BING_QUERIES: Record<EduNewsCategory, string> = {
+  all: '대학입시 수능 수시 고등학교',
+  suneung: '수능 정시 모의평가 대학입시',
+  susi: '수시 학생부종합전형 생기부 내신',
+  policy: '교육부 고교학점제 고등학교 교육정책',
 };
 
 function decodeEntities(str: string): string {
@@ -52,29 +54,46 @@ function formatPubDate(pubDateStr: string): string {
   return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function parseRssDirect(xml: string, category: EduNewsCategory): EduNewsItem[] {
+function extractOriginalLink(rawLink: string): string {
+  const decoded = decodeEntities(rawLink);
+  try {
+    const u = new URL(decoded);
+    const target = u.searchParams.get('url');
+    if (target && target.startsWith('http')) return target;
+  } catch {}
+  return decoded;
+}
+
+function parseBingRssDirect(xml: string, category: EduNewsCategory): EduNewsItem[] {
   const items: EduNewsItem[] = [];
   const matches = xml.match(/<item>[\s\S]*?<\/item>/g) || [];
   for (let i = 0; i < matches.length && items.length < 20; i++) {
     const block = matches[i];
     const rawTitle = (block.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '';
     const rawLink = (block.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || '';
+    const rawDesc = (block.match(/<description>([\s\S]*?)<\/description>/) || [])[1] || '';
     const rawPubDate = (block.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || '';
-    const rawSource = (block.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1] || '';
+    const rawSource = (block.match(/<News:Source>([\s\S]*?)<\/News:Source>/) || [])[1] || '';
+    const rawImage = (block.match(/<News:Image>([\s\S]*?)<\/News:Image>/) || [])[1] || '';
 
-    let title = decodeEntities(rawTitle);
+    const title = decodeEntities(rawTitle);
+    const summary = decodeEntities(rawDesc);
     const source = decodeEntities(rawSource) || '교육 뉴스';
-    const link = decodeEntities(rawLink);
-    if (source && title.endsWith(` - ${source}`)) {
-      title = title.slice(0, -(` - ${source}`).length).trim();
+    const link = extractOriginalLink(rawLink);
+    let thumbnailUrl = decodeEntities(rawImage);
+    if (thumbnailUrl.startsWith('http://')) {
+      thumbnailUrl = thumbnailUrl.replace(/^http:\/\//, 'https://');
     }
+
     if (!title || !link) continue;
 
     items.push({
-      id: `rss-${category}-${i}-${Date.parse(rawPubDate) || i}`,
+      id: `bnews-${category}-${i}-${Date.parse(rawPubDate) || i}`,
       title,
+      summary,
       source,
       link,
+      thumbnailUrl: thumbnailUrl || undefined,
       publishedAt: formatPubDate(rawPubDate),
       category,
     });
@@ -82,8 +101,25 @@ function parseRssDirect(xml: string, category: EduNewsCategory): EduNewsItem[] {
   return items;
 }
 
-/** 교육·입시 최신 뉴스 목록 조회 */
+/** 교육·입시 최신 뉴스 목록 조회 (썸네일·요약 포함) */
 export async function fetchEduNews(category: EduNewsCategory = 'all'): Promise<EduNewsItem[]> {
+  // 네이티브(iOS/Android)에서는 CORS 제약이 없으므로 Bing News RSS를 바로 조회해 썸네일 즉시 표시
+  if (Platform.OS !== 'web') {
+    try {
+      const bingUrl = `https://www.bing.com/news/search?q=${encodeURIComponent(
+        BING_QUERIES[category]
+      )}&format=rss&mkt=ko-KR`;
+      const rssRes = await fetch(bingUrl);
+      if (rssRes.ok) {
+        const xml = await rssRes.text();
+        const items = parseBingRssDirect(xml, category);
+        if (items.length > 0) return items;
+      }
+    } catch {
+      // Vercel API 폴백으로 진행
+    }
+  }
+
   const isBrowser = typeof window !== 'undefined' && typeof window.location !== 'undefined';
   const isLocalhost =
     isBrowser &&
@@ -94,7 +130,6 @@ export async function fetchEduNews(category: EduNewsCategory = 'all'): Promise<E
       ? `/api/edu-news?category=${category}`
       : `https://high-time26.vercel.app/api/edu-news?category=${category}`;
 
-  // 1순위: Vercel 서버리스 API 호출
   try {
     const res = await fetch(endpoint);
     const contentType = res.headers.get('content-type') || '';
@@ -105,24 +140,7 @@ export async function fetchEduNews(category: EduNewsCategory = 'all'): Promise<E
       }
     }
   } catch {
-    // 폴백으로 진행
-  }
-
-  // 2순위(네이티브 전용 폴백): CORS 제약 없는 iOS/Android에서 구글 뉴스 RSS 직접 조회
-  if (Platform.OS !== 'web') {
-    try {
-      const q = NATIVE_RSS_QUERIES[category];
-      const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(
-        q
-      )}&hl=ko&gl=KR&ceid=KR:ko`;
-      const rssRes = await fetch(rssUrl);
-      if (rssRes.ok) {
-        const xml = await rssRes.text();
-        return parseRssDirect(xml, category);
-      }
-    } catch {
-      // 무시
-    }
+    // 무시
   }
 
   return [];
