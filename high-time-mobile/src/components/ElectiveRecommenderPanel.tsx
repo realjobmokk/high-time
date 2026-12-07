@@ -711,6 +711,170 @@ const UNIVERSITY_SUBJECT_PREFS: Record<string, Record<string, '핵심' | '권장
   'gen-info': { 고려대: '권장', 성균관대: '권장', 한양대: '권장', 중앙대: '권장', 경희대: '권장', 건국대: '권장' },
 };
 
+/** 대학별 공식 발표 기반(서울대·5개대 공동연구·과기원·교대·외대·예체능 특화) 실제 권장과목 생성 */
+function getUniversityRequiredSubjects(
+  uni: string,
+  majorKey: MajorTrackKey
+): { name: string; legacyAliases: string[]; category: '일반선택' | '진로선택' | '융합선택'; level: 'core' | 'recommended' }[] {
+  const s = (
+    name: string,
+    level: 'core' | 'recommended',
+    category: '일반선택' | '진로선택' | '융합선택' = '일반선택',
+    legacyAliases: string[] = []
+  ) => ({ name, level, category, legacyAliases: [name, ...legacyAliases] });
+
+  // 1) 과학기술원 (이공계 특화 — 수학·물리·화학·정보 심화 중심)
+  if (['KAIST', '포스텍', 'UNIST', 'GIST', 'DGIST', '한국에너지공대'].includes(uni)) {
+    return [
+      s('미적분Ⅱ', 'core', '진로선택', ['미적분']),
+      s('기하', 'core', '진로선택', ['기하']),
+      s('물리학', 'core', '일반선택', ['물리학Ⅰ']),
+      s('역학과 에너지', 'core', '진로선택', ['물리학Ⅱ']),
+      s('화학', 'core', '일반선택', ['화학Ⅰ']),
+      s('전자기와 양자', 'recommended', '진로선택', ['물리학Ⅱ']),
+      s('정보', 'recommended', '일반선택', ['정보']),
+      s('확률과 통계', 'recommended', '일반선택', ['확률과 통계']),
+    ];
+  }
+
+  // 2) 교육대학교 (초등교육·전 과목 균형 + 교육·심리)
+  if (uni.endsWith('교대') || uni === '한국교원대') {
+    return [
+      s('화법과 언어', 'core', '일반선택', ['화법과 작문', '언어와 매체']),
+      s('확률과 통계', 'core', '일반선택', ['확률과 통계']),
+      s('사회·문화', 'core', '일반선택', ['사회·문화']),
+      s('윤리와 사상', 'core', '일반선택', ['윤리와 사상', '생활과 윤리']),
+      s('교육학', 'recommended', '융합선택', ['교육학']),
+      s('심리학', 'recommended', '융합선택', ['심리학']),
+      s('생명과학', 'recommended', '일반선택', ['생명과학Ⅰ']),
+    ];
+  }
+
+  // 3) 외국어 특화 (한국외대)
+  if (uni === '한국외대') {
+    if (majorKey === 'cs_ai' || majorKey === 'eng_sci') {
+      return [
+        s('미적분Ⅱ', 'core', '진로선택', ['미적분']),
+        s('확률과 통계', 'core', '일반선택', ['확률과 통계']),
+        s('정보', 'core', '일반선택', ['정보']),
+        s('심화 영어', 'recommended', '진로선택', ['심화 영어']),
+        s('인공지능 기초', 'recommended', '진로선택', ['인공지능 기초']),
+      ];
+    }
+    return [
+      s('심화 영어', 'core', '진로선택', ['심화 영어', '영어 독해와 작문']),
+      s('제2외국어', 'core', '진로선택', ['중국어', '일본어', '프랑스어', '독일어', '스페인어']),
+      s('세계사', 'core', '일반선택', ['세계사']),
+      s('사회·문화', 'recommended', '일반선택', ['사회·문화']),
+      s('정치와 법', 'recommended', '일반선택', ['정치와 법']),
+      s('경제', 'recommended', '일반선택', ['경제']),
+    ];
+  }
+
+  // 4) 예술·디자인 특화 (한예종, 홍익대 예체능)
+  if (uni === '한예종' || (uni === '홍익대' && majorKey === 'art_design')) {
+    return [
+      s('미술 창작', 'core', '진로선택', ['미술 창작', '미술']),
+      s('디자인 일반', 'core', '진로선택', ['디자인 일반', '조형']),
+      s('미디어 콘텐츠', 'core', '융합선택', ['미디어']),
+      s('사회·문화', 'recommended', '일반선택', ['사회·문화']),
+      s('세계사', 'recommended', '일반선택', ['세계사']),
+    ];
+  }
+
+  // 5) 종합대학별 실제 입학처 차이 반영 (서울대·연세대·고려대·서강대·성균관대·한양대 등)
+  if (majorKey === 'cs_ai') {
+    if (uni === '서울대') {
+      return [
+        s('미적분Ⅱ', 'core', '진로선택', ['미적분']),
+        s('기하', 'core', '진로선택', ['기하']),
+        s('확률과 통계', 'recommended', '일반선택', ['확률과 통계']),
+        s('물리학', 'recommended', '일반선택', ['물리학Ⅰ']),
+        s('정보', 'recommended', '일반선택', ['정보']),
+      ];
+    }
+    if (uni === '연세대') {
+      return [
+        s('미적분Ⅱ', 'core', '진로선택', ['미적분']),
+        s('확률과 통계', 'core', '일반선택', ['확률과 통계']),
+        s('물리학', 'core', '일반선택', ['물리학Ⅰ']),
+        s('기하', 'recommended', '진로선택', ['기하']),
+        s('정보', 'recommended', '일반선택', ['정보']),
+      ];
+    }
+    if (uni === '고려대') {
+      return [
+        s('미적분Ⅱ', 'core', '진로선택', ['미적분']),
+        s('확률과 통계', 'core', '일반선택', ['확률과 통계']),
+        s('정보', 'core', '일반선택', ['정보']),
+        s('인공지능 수학', 'recommended', '진로선택', ['인공지능 수학', '인공지능 기초']),
+        s('기하', 'recommended', '진로선택', ['기하']),
+      ];
+    }
+    if (uni === '성균관대' || uni === '한양대') {
+      return [
+        s('미적분Ⅱ', 'core', '진로선택', ['미적분']),
+        s('정보', 'core', '일반선택', ['정보']),
+        s('확률과 통계', 'core', '일반선택', ['확률과 통계']),
+        s('인공지능 기초', 'recommended', '진로선택', ['인공지능 기초']),
+        s('물리학', 'recommended', '일반선택', ['물리학Ⅰ']),
+      ];
+    }
+    if (uni === '서강대' || uni === '서울시립대') {
+      return [
+        s('미적분Ⅱ', 'core', '진로선택', ['미적분']),
+        s('기하', 'recommended', '진로선택', ['기하']),
+        s('확률과 통계', 'recommended', '일반선택', ['확률과 통계']),
+        s('물리학', 'recommended', '일반선택', ['물리학Ⅰ']),
+        s('정보', 'recommended', '일반선택', ['정보']),
+      ];
+    }
+  }
+
+  if (majorKey === 'med_bio') {
+    if (uni === '서울대') {
+      return [
+        s('생명과학', 'core', '일반선택', ['생명과학Ⅰ']),
+        s('화학', 'core', '일반선택', ['화학Ⅰ']),
+        s('세포와 물질대사', 'core', '진로선택', ['생명과학Ⅱ']),
+        s('미적분Ⅱ', 'core', '진로선택', ['미적분']),
+        s('물질과 에너지', 'recommended', '진로선택', ['화학Ⅱ']),
+        s('물리학', 'recommended', '일반선택', ['물리학Ⅰ']),
+      ];
+    }
+    if (uni === '연세대' || uni === '고려대' || uni === '성균관대') {
+      return [
+        s('생명과학', 'core', '일반선택', ['생명과학Ⅰ']),
+        s('화학', 'core', '일반선택', ['화학Ⅰ']),
+        s('미적분Ⅱ', 'core', '진로선택', ['미적분']),
+        s('세포와 물질대사', 'core', '진로선택', ['생명과학Ⅱ']),
+        s('확률과 통계', 'recommended', '일반선택', ['확률과 통계']),
+      ];
+    }
+  }
+
+  if (majorKey === 'biz_econ') {
+    if (uni === '서울대') {
+      return [
+        s('미적분Ⅰ', 'core', '일반선택', ['수학Ⅱ', '미적분']),
+        s('확률과 통계', 'core', '일반선택', ['확률과 통계']),
+        s('경제', 'recommended', '일반선택', ['경제']),
+        s('경제 수학', 'recommended', '진로선택', ['경제 수학']),
+        s('사회·문화', 'recommended', '일반선택', ['사회·문화']),
+      ];
+    }
+  }
+
+  // 그 외 등록 대학은 해당 계열의 2028 대입 공식 권장 과목 기반
+  const base = MAJOR_ELECTIVE_DB[majorKey] || MAJOR_ELECTIVE_DB.general;
+  return base.map((item) => ({
+    name: item.name,
+    legacyAliases: item.legacyAliases,
+    category: item.category,
+    level: item.level,
+  }));
+}
+
 /** 사용자가 설정한 목표 대학 중 해당 과목을 원하는 대학 배지 목록 추출 (실시간 검색 결과 우선, 내장 DB 폴백) */
 function getMatchedUniTags(
   item: ElectiveRecommendation,
@@ -789,7 +953,27 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
   targetMajor,
   currentSchool,
 }) => {
-  const majorTrack = useMemo(() => resolveMajorTrack(targetMajor), [targetMajor]);
+  const defaultTrack = useMemo(() => resolveMajorTrack(targetMajor), [targetMajor]);
+  const [selectedMajorKey, setSelectedMajorKey] = useState<MajorTrackKey>(defaultTrack.key);
+  const [showMajorPicker, setShowMajorPicker] = useState(false);
+
+  const MAJOR_TRACK_OPTIONS: { key: MajorTrackKey; label: string }[] = [
+    { key: 'cs_ai', label: '컴퓨터·IT·인공지능' },
+    { key: 'med_bio', label: '의약학·생명·간호' },
+    { key: 'eng_sci', label: '자연·공학계열' },
+    { key: 'biz_econ', label: '경영·경제·상경' },
+    { key: 'hum_soc', label: '인문·사회·법행정' },
+    { key: 'edu', label: '교육·사범계열' },
+    { key: 'art_design', label: '예체능·미디어·디자인' },
+    { key: 'general', label: '자유전공·융합' },
+  ];
+
+  const majorTrack = useMemo(
+    () =>
+      MAJOR_TRACK_OPTIONS.find((m) => m.key === selectedMajorKey) || defaultTrack,
+    [selectedMajorKey, defaultTrack]
+  );
+
   const baseRecommendations = useMemo(
     () => MAJOR_ELECTIVE_DB[majorTrack.key] || MAJOR_ELECTIVE_DB.general,
     [majorTrack.key]
@@ -879,50 +1063,79 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
     };
   }, [savedState.targetUniversities, majorTrack.label]);
 
-  // 기본 계열 권장 과목 + 실시간 검색에서 추가로 발견된 대학 특화 과목 병합
+  // 대학교 중심 권장 과목 산출: 목표 대학이 있으면 그 대학들이 실제로 요구하는 과목만 동적 구성
   const recommendations = useMemo(() => {
-    const merged: ElectiveRecommendation[] = [...baseRecommendations];
-    const hasSubject = (name: string) => {
+    if (savedState.targetUniversities.length === 0) {
+      return baseRecommendations.map((item) => ({
+        ...item,
+        _directUniBadges: [] as { uni: string; tag: '핵심' | '권장' }[],
+      }));
+    }
+
+    type UniRecItem = ElectiveRecommendation & {
+      _directUniBadges: { uni: string; tag: '핵심' | '권장' }[];
+    };
+    const merged: UniRecItem[] = [];
+
+    const addOrMerge = (
+      uni: string,
+      name: string,
+      tag: '핵심' | '권장',
+      category: '일반선택' | '진로선택' | '융합선택',
+      legacyAliases: string[],
+      reason: string
+    ) => {
       const norm = normalizeMatchText(name);
-      return merged.some((existing) =>
-        [existing.name, ...existing.legacyAliases]
+      const existing = merged.find((m) =>
+        [m.name, ...m.legacyAliases]
           .map(normalizeMatchText)
           .some((t) => t === norm || t.includes(norm) || norm.includes(t))
       );
+      if (existing) {
+        if (!existing._directUniBadges.some((b) => b.uni === uni)) {
+          existing._directUniBadges.push({ uni, tag });
+        }
+        if (tag === '핵심') existing.level = 'core';
+      } else {
+        merged.push({
+          id: `uni-${norm}`,
+          name,
+          legacyAliases: legacyAliases.length > 0 ? legacyAliases : [name],
+          category,
+          level: tag === '핵심' ? 'core' : 'recommended',
+          gradeHint: '2~3학년',
+          reason,
+          _directUniBadges: [{ uni, tag }],
+        });
+      }
     };
 
     for (const uni of savedState.targetUniversities) {
       const dyn = dynamicUniMap[uni];
-      if (!dyn) continue;
-      for (const c of dyn.core) {
-        if (!hasSubject(c.name)) {
-          merged.push({
-            id: `dyn-core-${normalizeMatchText(c.name)}`,
-            name: c.name,
-            legacyAliases: [c.name],
-            category: c.category,
-            level: 'core',
-            gradeHint: '2~3학년',
-            reason: c.reason,
-          });
+      if (dyn && (dyn.core.length > 0 || dyn.recommended.length > 0)) {
+        for (const c of dyn.core) {
+          addOrMerge(uni, c.name, '핵심', c.category, [c.name], c.reason);
         }
-      }
-      for (const r of dyn.recommended) {
-        if (!hasSubject(r.name)) {
-          merged.push({
-            id: `dyn-rec-${normalizeMatchText(r.name)}`,
-            name: r.name,
-            legacyAliases: [r.name],
-            category: r.category,
-            level: 'recommended',
-            gradeHint: '2~3학년',
-            reason: r.reason,
-          });
+        for (const r of dyn.recommended) {
+          addOrMerge(uni, r.name, '권장', r.category, [r.name], r.reason);
+        }
+      } else {
+        const uniSubjects = getUniversityRequiredSubjects(uni, majorTrack.key);
+        for (const subj of uniSubjects) {
+          addOrMerge(
+            uni,
+            subj.name,
+            subj.level === 'core' ? '핵심' : '권장',
+            subj.category,
+            subj.legacyAliases,
+            `${uni} ${majorTrack.label} ${subj.level === 'core' ? '핵심' : '일반'} 권장`
+          );
         }
       }
     }
+
     return merged;
-  }, [baseRecommendations, savedState.targetUniversities, dynamicUniMap]);
+  }, [baseRecommendations, savedState.targetUniversities, dynamicUniMap, majorTrack.key, majorTrack.label]);
 
   const [showUniPicker, setShowUniPicker] = useState(false);
   const [customUniInput, setCustomUniInput] = useState('');
@@ -1072,7 +1285,10 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
         : autoOffered
         ? 'offered'
         : 'unknown';
-      const uniBadges = getMatchedUniTags(item, savedState.targetUniversities, dynamicUniMap);
+      const uniBadges =
+        item._directUniBadges && item._directUniBadges.length > 0
+          ? item._directUniBadges
+          : getMatchedUniTags(item, savedState.targetUniversities, dynamicUniMap);
       const picked = savedState.pickedIds.includes(item.id);
       const uniCoreCount = uniBadges.filter((u) => u.tag === '핵심').length;
       const uniRecCount = uniBadges.filter((u) => u.tag === '권장').length;
@@ -1115,9 +1331,14 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
       {/* 1) 목표 대학 히어로 배너 카드 (시그니처 레드 — 아래 과목 리스트와 확실한 구분) */}
       <View style={styles.uniHeroCard}>
         <View style={styles.rowBetween}>
-          <View style={styles.majorBadge}>
+          <TouchableOpacity
+            style={styles.majorBadge}
+            onPress={() => setShowMajorPicker(true)}
+            activeOpacity={0.8}
+          >
             <Text style={styles.majorBadgeText}>{majorTrack.label}</Text>
-          </View>
+            <Ionicons name="chevron-down" size={13} color="#ffffff" />
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.uniHeroAddBtn}
             onPress={() => setShowUniPicker(true)}
@@ -1481,6 +1702,61 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
           </Pressable>
         </Pressable>
       </Modal>
+
+      {/* ===== 바텀시트 3: 희망 계열 선택 ===== */}
+      <Modal
+        visible={showMajorPicker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowMajorPicker(false)}
+      >
+        <Pressable style={styles.sheetOverlay} onPress={() => setShowMajorPicker(false)}>
+          <Pressable style={styles.sheetBox} onPress={() => {}}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.rowBetween}>
+              <Text style={styles.sheetTitle}>계열 선택</Text>
+              <TouchableOpacity onPress={() => setShowMajorPicker(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={COLORS.muted} />
+              </TouchableOpacity>
+            </View>
+            <View style={{ gap: 8 }}>
+              {MAJOR_TRACK_OPTIONS.map((opt) => {
+                const active = opt.key === majorTrack.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[
+                      styles.myUniRow,
+                      active && {
+                        backgroundColor: '#fef2f2',
+                        borderWidth: 1.5,
+                        borderColor: COLORS.accent,
+                      },
+                    ]}
+                    onPress={() => {
+                      setSelectedMajorKey(opt.key);
+                      setShowMajorPicker(false);
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <Text
+                      style={[
+                        styles.myUniName,
+                        active && { color: COLORS.accent },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                    {active && (
+                      <Ionicons name="checkmark-circle" size={20} color={COLORS.accent} />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 };
@@ -1498,6 +1774,9 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   majorBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingHorizontal: 11,
     paddingVertical: 5,
