@@ -711,17 +711,26 @@ const UNIVERSITY_SUBJECT_PREFS: Record<string, Record<string, '핵심' | '권장
   'gen-info': { 고려대: '권장', 성균관대: '권장', 한양대: '권장', 중앙대: '권장', 경희대: '권장', 건국대: '권장' },
 };
 
-/** 대학별 공식 발표 기반(서울대·5개대 공동연구·과기원·교대·외대·예체능 특화) 실제 권장과목 생성 */
+/** 2028학년도 전공 연계 권장과목 공식 발표(또는 특화 기준) 반영 대학 목록 */
+const OFFICIAL_PUBLISHED_UNIS = new Set<string>([
+  '서울대', '연세대', '고려대', '경희대', '성균관대', '중앙대', '한양대',
+  '서강대', '서울시립대', '건국대', '부산대', '경북대',
+  'KAIST', '포스텍', 'UNIST', 'GIST', 'DGIST', '한국에너지공대',
+  '한국외대', '서울교대', '경인교대', '한국교원대', '홍익대', '한예종',
+]);
+
+/** 대학별 공식 발표 기반(서울대·5개대 공동연구·거점국립대·과기원·교대·외대 특화) 실제 권장과목 생성 */
 function getUniversityRequiredSubjects(
   uni: string,
   majorKey: MajorTrackKey
-): { name: string; legacyAliases: string[]; category: '일반선택' | '진로선택' | '융합선택'; level: 'core' | 'recommended' }[] {
+): { name: string; legacyAliases: string[]; category: '일반선택' | '진로선택' | '융합선택'; level: 'core' | 'recommended'; isOfficial: boolean }[] {
+  const isOfficial = OFFICIAL_PUBLISHED_UNIS.has(uni);
   const s = (
     name: string,
     level: 'core' | 'recommended',
     category: '일반선택' | '진로선택' | '융합선택' = '일반선택',
     legacyAliases: string[] = []
-  ) => ({ name, level, category, legacyAliases: [name, ...legacyAliases] });
+  ) => ({ name, level, category, legacyAliases: [name, ...legacyAliases], isOfficial });
 
   // 1) 과학기술원 (이공계 특화 — 수학·물리·화학·정보 심화 중심)
   if (['KAIST', '포스텍', 'UNIST', 'GIST', 'DGIST', '한국에너지공대'].includes(uni)) {
@@ -837,20 +846,42 @@ function getUniversityRequiredSubjects(
         s('생명과학', 'core', '일반선택', ['생명과학Ⅰ']),
         s('화학', 'core', '일반선택', ['화학Ⅰ']),
         s('세포와 물질대사', 'core', '진로선택', ['생명과학Ⅱ']),
+        s('생물의 유전', 'core', '진로선택', ['생명과학Ⅱ']),
         s('미적분Ⅱ', 'core', '진로선택', ['미적분']),
+        s('기하', 'recommended', '진로선택', ['기하']),
         s('물질과 에너지', 'recommended', '진로선택', ['화학Ⅱ']),
-        s('물리학', 'recommended', '일반선택', ['물리학Ⅰ']),
       ];
     }
-    if (uni === '연세대' || uni === '고려대' || uni === '성균관대') {
+    if (uni === '중앙대') {
+      return [
+        s('생명과학', 'core', '일반선택', ['생명과학Ⅰ']),
+        s('화학', 'core', '일반선택', ['화학Ⅰ']),
+        s('물질과 에너지', 'core', '진로선택', ['화학Ⅱ']),
+        s('화학 반응의 세계', 'core', '진로선택', ['화학Ⅱ']),
+        s('세포와 물질대사', 'core', '진로선택', ['생명과학Ⅱ']),
+        s('생물의 유전', 'core', '진로선택', ['생명과학Ⅱ']),
+      ];
+    }
+    if (uni === '연세대' || uni === '고려대' || uni === '성균관대' || uni === '경희대') {
       return [
         s('생명과학', 'core', '일반선택', ['생명과학Ⅰ']),
         s('화학', 'core', '일반선택', ['화학Ⅰ']),
         s('미적분Ⅱ', 'core', '진로선택', ['미적분']),
+        s('기하', 'recommended', '진로선택', ['기하']),
         s('세포와 물질대사', 'core', '진로선택', ['생명과학Ⅱ']),
         s('확률과 통계', 'recommended', '일반선택', ['확률과 통계']),
       ];
     }
+  }
+
+  if (majorKey === 'hum_soc' && uni === '서울대') {
+    return [
+      s('제2외국어', 'core', '진로선택', ['중국어', '일본어', '프랑스어', '독일어', '스페인어']),
+      s('사회·문화', 'recommended', '일반선택', ['사회·문화']),
+      s('정치와 법', 'recommended', '일반선택', ['정치와 법']),
+      s('세계사', 'recommended', '일반선택', ['세계사']),
+      s('윤리와 사상', 'recommended', '일반선택', ['윤리와 사상']),
+    ];
   }
 
   if (majorKey === 'biz_econ') {
@@ -860,18 +891,19 @@ function getUniversityRequiredSubjects(
         s('확률과 통계', 'core', '일반선택', ['확률과 통계']),
         s('경제', 'recommended', '일반선택', ['경제']),
         s('경제 수학', 'recommended', '진로선택', ['경제 수학']),
-        s('사회·문화', 'recommended', '일반선택', ['사회·문화']),
+        s('제2외국어', 'recommended', '진로선택', ['중국어', '일본어']),
       ];
     }
   }
 
-  // 그 외 등록 대학은 해당 계열의 2028 대입 공식 권장 과목 기반
+  // 그 외 대학: 공식 발표 대학(부산대·경북대·건국대 등)은 공식, 미발표 대학(울산대 등)은 계열 표준 참고로 구분
   const base = MAJOR_ELECTIVE_DB[majorKey] || MAJOR_ELECTIVE_DB.general;
   return base.map((item) => ({
     name: item.name,
     legacyAliases: item.legacyAliases,
     category: item.category,
     level: item.level,
+    isOfficial,
   }));
 }
 
@@ -1109,12 +1141,14 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
         const uniSubjects = getUniversityRequiredSubjects(uni, majorTrack.key);
         for (const subj of uniSubjects) {
           addOrMerge(
-            uni,
+            subj.isOfficial ? uni : '계열 표준',
             subj.name,
             subj.level === 'core' ? '핵심' : '권장',
             subj.category,
             subj.legacyAliases,
-            `${uni} ${majorTrack.label} ${subj.level === 'core' ? '핵심' : '일반'} 권장`
+            subj.isOfficial
+              ? `${uni} ${majorTrack.label} ${subj.level === 'core' ? '핵심' : '일반'} 권장`
+              : `${majorTrack.label} 2028 계열 표준 권장`
           );
         }
       }
@@ -1122,6 +1156,17 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
 
     return merged;
   }, [baseRecommendations, savedState.targetUniversities, dynamicUniMap, majorTrack.key, majorTrack.label]);
+
+  // 공식 권장과목 DB(Supabase + 공식 발표 대학)에 아직 없는 대학 목록
+  const unofficialUnis = useMemo(
+    () =>
+      savedState.targetUniversities.filter((uni) => {
+        const dyn = dynamicUniMap[uni];
+        const hasDb = Boolean(dyn && (dyn.core.length > 0 || dyn.recommended.length > 0));
+        return !hasDb && !OFFICIAL_PUBLISHED_UNIS.has(uni);
+      }),
+    [savedState.targetUniversities, dynamicUniMap]
+  );
 
   const [showUniPicker, setShowUniPicker] = useState(false);
   const [customUniInput, setCustomUniInput] = useState('');
@@ -1425,6 +1470,16 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* 공식 발표 미등록 대학이 있을 때 정직하게 계열 표준 참고 안내 */}
+      {unofficialUnis.length > 0 && (
+        <View style={styles.unofficialNotice}>
+          <Ionicons name="information-circle-outline" size={15} color={COLORS.muted} />
+          <Text style={styles.unofficialNoticeText} numberOfLines={2}>
+            {unofficialUnis.join(', ')} 공식 자료 미등록 · 계열 표준 권장과목 표시
+          </Text>
+        </View>
+      )}
 
       {/* 3) 과목 리스트 카드 (초간결 2줄 행 + 동그란 담기 토글) */}
       <View style={styles.listCard}>
@@ -1921,6 +1976,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.ink,
+  },
+  unofficialNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: COLORS.sageCard,
+  },
+  unofficialNoticeText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.muted,
   },
 
   /* 과목 리스트 카드 */
