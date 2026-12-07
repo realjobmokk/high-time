@@ -524,24 +524,125 @@ const MAJOR_ELECTIVE_DB: Record<MajorTrackKey, ElectiveRecommendation[]> = {
   ],
 };
 
-/** 목표 대학 빠른 선택 프리셋 (전공 연계 교과이수 권장 과목 발표 주요 대학) */
-const TARGET_UNI_PRESETS: string[] = [
-  '서울대',
-  '연세대',
-  '고려대',
-  'KAIST',
-  '서강대',
-  '성균관대',
-  '한양대',
-  '중앙대',
-  '경희대',
-  '서울시립대',
-  '건국대',
-  '부산대',
-  '경북대',
-  '서울교대',
-  '홍익대',
+/** 대한민국 실제 4년제 대학교·과기원·교대 공식 검증 목록 */
+const KOREA_UNIVERSITIES: string[] = [
+  // 서울 주요 대학
+  '서울대', '연세대', '고려대', '서강대', '성균관대', '한양대', '중앙대', '경희대',
+  '한국외대', '서울시립대', '이화여대', '건국대', '동국대', '홍익대', '숙명여대',
+  '국민대', '숭실대', '세종대', '광운대', '명지대', '상명대', '서울과기대', '성신여대',
+  '덕성여대', '동덕여대', '서울여대', '한성대', '서경대', '삼육대', '한국체대', '한예종',
+  // 과학기술원
+  'KAIST', '포스텍', 'UNIST', 'GIST', 'DGIST', '한국에너지공대',
+  // 경기·인천 수도권 대학
+  '인하대', '아주대', '가천대', '단국대', '가톨릭대', '한국항공대', '인천대', '경기대',
+  '한양대(에리카)', '한국공학대', '수원대', '강남대', '용인대', '을지대', '차의과학대',
+  '성결대', '안양대', '협성대', '평택대', '한신대', '대진대', '신한대', '중부대',
+  // 지방 거점 국립대 및 주요 국립대
+  '부산대', '경북대', '충남대', '전남대', '충북대', '전북대', '강원대', '경상국립대',
+  '제주대', '부경대', '한국해양대', '공주대', '금오공대', '한밭대', '창원대', '군산대',
+  '목포대', '순천대', '안동대', '강릉원주대', '한국교통대', '경국대',
+  // 교육대 및 사범 특화
+  '서울교대', '경인교대', '한국교원대', '부산교대', '대구교대', '광주교대',
+  '전주교대', '청주교대', '공주교대', '춘천교대', '진주교대',
+  // 충청·강원·영남·호남 주요 사립대
+  '연세대(미래)', '고려대(세종)', '한림대', '영남대', '계명대', '동아대', '동의대',
+  '인제대', '울산대', '조선대', '원광대', '전주대', '우석대', '순천향대', '백석대',
+  '호서대', '한남대', '배재대', '목원대', '대전대', '우송대', '건양대', '청주대',
+  '선문대', '남서울대', '한서대', '한동대', '대구대', '대구가톨릭대', '경성대', '신라대',
 ];
+
+/** 자주 쓰는 별칭/풀네임 → 표준 대학명 매핑 */
+const UNI_ALIAS_MAP: Record<string, string> = {
+  설대: '서울대',
+  연대: '연세대',
+  고대: '고려대',
+  성대: '성균관대',
+  성균관: '성균관대',
+  중대: '중앙대',
+  외대: '한국외대',
+  한국외국어대: '한국외대',
+  시립대: '서울시립대',
+  이대: '이화여대',
+  건대: '건국대',
+  동대: '동국대',
+  홍대: '홍익대',
+  숙대: '숙명여대',
+  과기대: '서울과기대',
+  서울과학기술대: '서울과기대',
+  카이스트: 'KAIST',
+  한국과학기술원: 'KAIST',
+  포공: '포스텍',
+  포항공대: '포스텍',
+  포항공과대: '포스텍',
+  postech: '포스텍',
+  유니스트: 'UNIST',
+  울산과학기술원: 'UNIST',
+  지스트: 'GIST',
+  광주과학기술원: 'GIST',
+  디지스트: 'DGIST',
+  대구경북과학기술원: 'DGIST',
+  켄텍: '한국에너지공대',
+  kentech: '한국에너지공대',
+  교원대: '한국교원대',
+  항공대: '한국항공대',
+  에리카: '한양대(에리카)',
+};
+
+function normalizeUniQuery(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\s+/g, '')
+    .replace(/대학교$/g, '대')
+    .toLowerCase();
+}
+
+/** 입력값이 실제 등록된 대한민국 대학교인지 검증하고 표준 대학명 반환 (없으면 null) */
+function resolveValidUniversity(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const norm = normalizeUniQuery(trimmed);
+
+  // 1) 별칭 정확 매칭
+  for (const [alias, canonical] of Object.entries(UNI_ALIAS_MAP)) {
+    if (normalizeUniQuery(alias) === norm) return canonical;
+  }
+  // 2) 공식 목록 정확 매칭 (예: '서울대', '서울대학교', 'KAIST')
+  const exact = KOREA_UNIVERSITIES.find((u) => normalizeUniQuery(u) === norm);
+  if (exact) return exact;
+
+  // 3) '학교' 빼고 매칭 (예: '서울'은 모호하므로 최소 2글자 + '대' 붙여서 정확 매칭)
+  const withDae = KOREA_UNIVERSITIES.find((u) => normalizeUniQuery(u) === `${norm}대`);
+  if (withDae) return withDae;
+
+  return null;
+}
+
+/** 검색어로 실제 대학교 자동완성 목록 반환 */
+function searchUniversities(query: string, exclude: string[]): string[] {
+  const q = query.trim().toLowerCase().replace(/\s+/g, '');
+  if (!q) return [];
+  const qNoSchool = q.replace(/대학교$/g, '대');
+  const excludedSet = new Set(exclude);
+
+  // 별칭에서 매칭되는 대학 우선
+  const matched = new Set<string>();
+  for (const [alias, canonical] of Object.entries(UNI_ALIAS_MAP)) {
+    if (!excludedSet.has(canonical) && alias.toLowerCase().includes(qNoSchool)) {
+      matched.add(canonical);
+    }
+  }
+  for (const uni of KOREA_UNIVERSITIES) {
+    if (excludedSet.has(uni)) continue;
+    const uLow = uni.toLowerCase();
+    const uFull = uLow.endsWith('대') ? `${uLow}학교` : uLow;
+    if (uLow.includes(qNoSchool) || uFull.includes(q)) {
+      matched.add(uni);
+    }
+  }
+  return Array.from(matched).slice(0, 6);
+}
+
+const TARGET_UNI_PRESETS: string[] = KOREA_UNIVERSITIES;
 
 /**
  * 과목 ID별 주요 대학의 공식 권장 등급 매핑
@@ -641,12 +742,12 @@ function getMatchedUniTags(
       continue;
     }
 
-    // 실시간 검색 전/실패 시 내장 DB 폴백
+    // 실시간 검색 전/실패 시 내장 대학별 DB 우선 → 없으면 계열 표준 권장과목 매핑
     const exact = prefMap[uni];
     if (exact) {
       result.push({ uni, tag: exact });
-    } else if (!TARGET_UNI_PRESETS.includes(uni) && item.level === 'core') {
-      result.push({ uni, tag: '권장' });
+    } else if (KOREA_UNIVERSITIES.includes(uni)) {
+      result.push({ uni, tag: item.level === 'core' ? '핵심' : '권장' });
     }
   }
   return result;
@@ -710,7 +811,13 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
               ? parsed.customOfferedNames
               : [],
             targetUniversities: Array.isArray(parsed.targetUniversities)
-              ? parsed.targetUniversities
+              ? Array.from(
+                  new Set(
+                    parsed.targetUniversities
+                      .map((u: unknown) => resolveValidUniversity(String(u || '')))
+                      .filter((u: string | null): u is string => Boolean(u))
+                  )
+                )
               : [],
           };
         }
@@ -819,8 +926,10 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
 
   const [showUniPicker, setShowUniPicker] = useState(false);
   const [customUniInput, setCustomUniInput] = useState('');
+  const [uniErrorMsg, setUniErrorMsg] = useState('');
 
   const toggleTargetUni = (uniName: string) => {
+    setUniErrorMsg('');
     setSavedState((prev) => {
       const exists = prev.targetUniversities.includes(uniName);
       return {
@@ -835,13 +944,29 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
   const handleAddCustomUni = () => {
     const trimmed = customUniInput.trim();
     if (!trimmed) return;
+    const validUni = resolveValidUniversity(trimmed);
+    if (!validUni) {
+      // 정확히 일치하지 않지만 자동완성 결과가 딱 1개뿐이면 그 대학으로 자동 선택
+      const suggestions = searchUniversities(trimmed, savedState.targetUniversities);
+      if (suggestions.length === 1) {
+        toggleTargetUni(suggestions[0]);
+        setCustomUniInput('');
+        setUniErrorMsg('');
+        return;
+      }
+      setUniErrorMsg('등록된 대학교를 찾을 수 없어요. 검색 결과에서 선택해 주세요.');
+      return;
+    }
+    if (savedState.targetUniversities.includes(validUni)) {
+      setUniErrorMsg(`이미 '${validUni}'가 등록되어 있어요.`);
+      return;
+    }
     setSavedState((prev) => ({
       ...prev,
-      targetUniversities: prev.targetUniversities.includes(trimmed)
-        ? prev.targetUniversities
-        : [...prev.targetUniversities, trimmed],
+      targetUniversities: [...prev.targetUniversities, validUni],
     }));
     setCustomUniInput('');
+    setUniErrorMsg('');
   };
 
   useEffect(() => {
@@ -939,7 +1064,7 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
 
   const enrichedItems = useMemo(() => {
     const combinedPool = [...neisSubjects, ...savedState.customOfferedNames];
-    return recommendations.map((item) => {
+    const list = recommendations.map((item) => {
       const autoOffered = matchesSubjectPool(item, combinedPool);
       const override = savedState.overrides[item.id];
       const status: 'offered' | 'unavailable' | 'unknown' = override
@@ -949,13 +1074,26 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
         : 'unknown';
       const uniBadges = getMatchedUniTags(item, savedState.targetUniversities, dynamicUniMap);
       const picked = savedState.pickedIds.includes(item.id);
+      const uniCoreCount = uniBadges.filter((u) => u.tag === '핵심').length;
+      const uniRecCount = uniBadges.filter((u) => u.tag === '권장').length;
+      // 목표 대학이 하나라도 '핵심'으로 요구하면 핵심 과목으로 승격
+      const effectiveLevel: 'core' | 'recommended' =
+        uniCoreCount > 0 ? 'core' : item.level;
       return {
         ...item,
+        level: effectiveLevel,
         availability: { status, autoOffered },
         uniBadges,
         picked,
+        _score: uniCoreCount * 100 + uniRecCount * 20 + (effectiveLevel === 'core' ? 10 : 0),
       };
     });
+
+    // 목표 대학이 설정되어 있으면 목표 대학이 핵심/권장하는 과목 순으로 정렬
+    if (savedState.targetUniversities.length > 0) {
+      list.sort((a, b) => b._score - a._score);
+    }
+    return list;
   }, [
     recommendations,
     neisSubjects,
@@ -1124,7 +1262,7 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
                     </Text>
                     {topUnis.length > 0 && (
                       <Text style={styles.uniMiniText} numberOfLines={1}>
-                        · {topUnis.map((u) => u.uni).join(' · ')}
+                        · {topUnis.map((u) => `${u.uni} ${u.tag}`).join(' · ')}
                       </Text>
                     )}
                   </View>
@@ -1165,35 +1303,48 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
             </View>
 
             {/* 대학 검색 / 추가 바 */}
-            <View style={styles.searchAddBox}>
-              <Ionicons name="search-outline" size={18} color={COLORS.muted} />
-              <TextInput
-                style={styles.searchAddInput}
-                value={customUniInput}
-                onChangeText={setCustomUniInput}
-                placeholder="대학 이름 검색 (예: 서울대, 부산대)"
-                placeholderTextColor={COLORS.muted}
-                returnKeyType="done"
-                onSubmitEditing={handleAddCustomUni}
-              />
-              {customUniInput.trim().length > 0 && (
-                <TouchableOpacity
-                  style={styles.searchAddBtn}
-                  onPress={handleAddCustomUni}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.searchAddBtnText}>추가</Text>
-                </TouchableOpacity>
+            <View style={{ gap: 6, flexShrink: 0 }}>
+              <View style={styles.searchAddBox}>
+                <Ionicons name="search-outline" size={18} color={COLORS.muted} />
+                <TextInput
+                  style={styles.searchAddInput}
+                  value={customUniInput}
+                  onChangeText={(txt) => {
+                    setCustomUniInput(txt);
+                    if (uniErrorMsg) setUniErrorMsg('');
+                  }}
+                  placeholder="대학교 검색 (예: 서울대, 연세대, 부산대)"
+                  placeholderTextColor={COLORS.muted}
+                  returnKeyType="done"
+                  onSubmitEditing={handleAddCustomUni}
+                />
+                {customUniInput.trim().length > 0 && (
+                  <TouchableOpacity
+                    style={styles.searchAddBtn}
+                    onPress={handleAddCustomUni}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.searchAddBtnText}>추가</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              {!!uniErrorMsg && (
+                <Text style={styles.uniErrorText}>{uniErrorMsg}</Text>
               )}
             </View>
 
-            {/* 검색어 입력 시에만 뜨는 자동완성 추천 */}
+            {/* 검색어 입력 시에만 뜨는 실제 대학교 자동완성 */}
             {customUniInput.trim().length > 0 && (() => {
-              const q = customUniInput.trim().toLowerCase();
-              const matches = TARGET_UNI_PRESETS.filter(
-                (u) => u.toLowerCase().includes(q) && !savedState.targetUniversities.includes(u)
-              );
-              if (matches.length === 0) return null;
+              const matches = searchUniversities(customUniInput, savedState.targetUniversities);
+              if (matches.length === 0) {
+                return (
+                  <View style={styles.autoSuggestEmpty}>
+                    <Text style={styles.autoSuggestEmptyText}>
+                      일치하는 대학교가 없어요
+                    </Text>
+                  </View>
+                );
+              }
               return (
                 <View style={styles.autoSuggestBox}>
                   {matches.slice(0, 4).map((uni, idx) => (
@@ -1206,6 +1357,7 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
                       onPress={() => {
                         toggleTargetUni(uni);
                         setCustomUniInput('');
+                        setUniErrorMsg('');
                       }}
                       activeOpacity={0.75}
                     >
@@ -1628,6 +1780,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.ink,
+  },
+  uniErrorText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.accent,
+    paddingHorizontal: 4,
+  },
+  autoSuggestEmpty: {
+    backgroundColor: COLORS.bg,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  autoSuggestEmptyText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.muted,
   },
   myUniSectionLabel: {
     fontSize: 13,
