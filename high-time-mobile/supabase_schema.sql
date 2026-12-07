@@ -225,3 +225,59 @@ CREATE TABLE IF NOT EXISTS public.post_reports (
 ALTER TABLE public.post_reports ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public insert to post_reports" ON public.post_reports;
 CREATE POLICY "Allow public insert to post_reports" ON public.post_reports FOR ALL USING (true) WITH CHECK (true);
+
+
+-- =============================================================================
+-- 10. 고교학점제(2022 개정 / 2028 대입) 대학별 전공 연계 권장과목 DB
+-- - 복합 유니크 키: (university, department, admission_year)
+-- - 로컬 PDF 정제 스크립트(scripts/ingest_electives.py)로 일괄 Upsert
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS public.university_electives (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  university TEXT NOT NULL,
+  college TEXT DEFAULT '',
+  department TEXT NOT NULL,
+  major_track TEXT NOT NULL, -- cs_ai | med_bio | eng_sci | biz_econ | hum_soc | edu | art_design | general
+  admission_year INTEGER NOT NULL DEFAULT 2028,
+  curriculum_version TEXT NOT NULL DEFAULT '2022_개정',
+  core_recommended TEXT[] NOT NULL DEFAULT '{}',
+  recommended TEXT[] NOT NULL DEFAULT '{}',
+  source_url TEXT DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (university, department, admission_year)
+);
+
+CREATE INDEX IF NOT EXISTS idx_uni_electives_lookup
+  ON public.university_electives (university, major_track, admission_year);
+
+ALTER TABLE public.university_electives ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public read university_electives" ON public.university_electives;
+CREATE POLICY "Allow public read university_electives"
+  ON public.university_electives FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow service upsert university_electives" ON public.university_electives;
+CREATE POLICY "Allow service upsert university_electives"
+  ON public.university_electives FOR ALL USING (true) WITH CHECK (true);
+
+-- 주요 대학 공식 2028 대입 전공 연계 권장과목 초기 시드 데이터
+INSERT INTO public.university_electives
+  (university, college, department, major_track, admission_year, core_recommended, recommended, source_url)
+VALUES
+  ('서울대', '공과대학', '컴퓨터공학부', 'cs_ai', 2028, ARRAY['미적분Ⅱ', '기하'], ARRAY['확률과 통계', '물리학', '정보'], 'https://admission.snu.ac.kr'),
+  ('연세대', '인공지능융합대학', '컴퓨터과학과', 'cs_ai', 2028, ARRAY['미적분Ⅱ', '확률과 통계', '물리학'], ARRAY['기하', '정보'], 'https://admission.yonsei.ac.kr'),
+  ('고려대', '정보대학', '컴퓨터학과', 'cs_ai', 2028, ARRAY['미적분Ⅱ', '확률과 통계', '정보'], ARRAY['인공지능 수학', '기하'], 'https://oku.korea.ac.kr'),
+  ('성균관대', '소프트웨어융합대학', '소프트웨어학과', 'cs_ai', 2028, ARRAY['미적분Ⅱ', '정보', '확률과 통계'], ARRAY['인공지능 기초', '물리학'], 'https://admission.skku.edu'),
+  ('한양대', '공과대학', '컴퓨터소프트웨어학부', 'cs_ai', 2028, ARRAY['미적분Ⅱ', '정보', '확률과 통계'], ARRAY['인공지능 기초', '물리학'], 'https://go.hanyang.ac.kr'),
+  ('KAIST', '공과대학', '전산학부', 'cs_ai', 2028, ARRAY['미적분Ⅱ', '기하', '물리학', '역학과 에너지'], ARRAY['화학', '정보', '확률과 통계'], 'https://admission.kaist.ac.kr'),
+  ('서울대', '의과대학', '의예과', 'med_bio', 2028, ARRAY['생명과학', '화학', '세포와 물질대사', '미적분Ⅱ'], ARRAY['물질과 에너지', '물리학'], 'https://admission.snu.ac.kr'),
+  ('연세대', '의과대학', '의예과', 'med_bio', 2028, ARRAY['생명과학', '화학', '미적분Ⅱ', '세포와 물질대사'], ARRAY['확률과 통계'], 'https://admission.yonsei.ac.kr'),
+  ('서울대', '경영대학', '경영학과', 'biz_econ', 2028, ARRAY['미적분Ⅰ', '확률과 통계'], ARRAY['경제', '경제 수학', '사회·문화'], 'https://admission.snu.ac.kr'),
+  ('연세대', '상경대학', '경제학부', 'biz_econ', 2028, ARRAY['미적분Ⅰ', '확률과 통계', '경제'], ARRAY['경제 수학', '사회·문화'], 'https://admission.yonsei.ac.kr'),
+  ('한국외대', '어문대학', '국제·어문계열', 'hum_soc', 2028, ARRAY['심화 영어', '제2외국어', '세계사'], ARRAY['사회·문화', '정치와 법', '경제'], 'https://adms.hufs.ac.kr'),
+  ('서울교대', '교육대학', '초등교육과', 'edu', 2028, ARRAY['화법과 언어', '확률과 통계', '사회·문화', '윤리와 사상'], ARRAY['교육학', '심리학', '생명과학'], 'https://admission.snue.ac.kr')
+ON CONFLICT (university, department, admission_year) DO UPDATE SET
+  core_recommended = EXCLUDED.core_recommended,
+  recommended = EXCLUDED.recommended,
+  source_url = EXCLUDED.source_url,
+  updated_at = NOW();

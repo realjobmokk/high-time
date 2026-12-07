@@ -23,10 +23,10 @@ import { School } from '../types';
 import { COLORS } from '../theme/colors';
 import { fetchNeisSchoolElectives } from '../services/neisService';
 import {
-  DynamicUniElectiveResult,
-  fetchUniversityElectives,
-  getCachedUniversityElectives,
-} from '../services/electiveAiService';
+  NormalizedUniCurriculum,
+  fetchUniversityElectivesFromDb,
+  computeElectiveMatchSummary,
+} from '../services/electiveDbService';
 
 type MajorTrackKey =
   | 'cs_ai'
@@ -875,11 +875,11 @@ function getUniversityRequiredSubjects(
   }));
 }
 
-/** 사용자가 설정한 목표 대학 중 해당 과목을 원하는 대학 배지 목록 추출 (실시간 검색 결과 우선, 내장 DB 폴백) */
+/** 사용자가 설정한 목표 대학 중 해당 과목을 원하는 대학 배지 목록 추출 (Supabase DB 우선, 내장 DB 폴백) */
 function getMatchedUniTags(
   item: ElectiveRecommendation,
   targetUniversities: string[],
-  dynamicUniMap: Record<string, DynamicUniElectiveResult>
+  dbUniMap: Record<string, NormalizedUniCurriculum>
 ): { uni: string; tag: '핵심' | '권장' }[] {
   if (targetUniversities.length === 0) return [];
   const prefMap = UNIVERSITY_SUBJECT_PREFS[item.id] || {};
@@ -893,7 +893,7 @@ function getMatchedUniTags(
   };
 
   for (const uni of targetUniversities) {
-    const dyn = dynamicUniMap[uni];
+    const dyn = dbUniMap[uni];
     if (dyn) {
       if (dyn.core.some((c) => subjectMatchesName(c.name))) {
         result.push({ uni, tag: '핵심' });
@@ -906,7 +906,7 @@ function getMatchedUniTags(
       continue;
     }
 
-    // 실시간 검색 전/실패 시 내장 대학별 DB 우선 → 없으면 계열 표준 권장과목 매핑
+    // DB 미등록 대학은 내장 대학별 DB 우선 → 없으면 계열 표준 권장과목 매핑
     const exact = prefMap[uni];
     if (exact) {
       result.push({ uni, tag: exact });
@@ -1010,58 +1010,30 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
     return { pickedIds: [], overrides: {}, customOfferedNames: [], targetUniversities: [] };
   });
 
-  // 모든 목표 대학별 실시간 검색 결과 맵 & 로딩 대학 목록
-  const [dynamicUniMap, setDynamicUniMap] = useState<Record<string, DynamicUniElectiveResult>>({});
+  // Supabase `university_electives` 테이블에서 목표 대학별 공식 권장과목 직접 조회
+  const [dynamicUniMap, setDynamicUniMap] = useState<Record<string, NormalizedUniCurriculum>>({});
   const [loadingUnis, setLoadingUnis] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     const unis = savedState.targetUniversities;
     if (unis.length === 0) {
+      setDynamicUniMap({});
       setLoadingUnis([]);
       return;
     }
 
-    // 1) 캐시에 있는 대학은 즉시 반영
-    const cachedUpdates: Record<string, DynamicUniElectiveResult> = {};
-    const toFetch: string[] = [];
-    for (const uni of unis) {
-      if (dynamicUniMap[uni] && dynamicUniMap[uni].major === majorTrack.label) continue;
-      const cached = getCachedUniversityElectives(uni, majorTrack.label);
-      if (cached) {
-        cachedUpdates[uni] = cached;
-      } else {
-        toFetch.push(uni);
-      }
-    }
-    if (Object.keys(cachedUpdates).length > 0) {
-      setDynamicUniMap((prev) => ({ ...prev, ...cachedUpdates }));
-    }
-    if (toFetch.length === 0) return;
-
-    // 2) 캐시에 없는 대학은 서버리스 API(/api/university-electives)로 실시간 검색
-    setLoadingUnis(toFetch);
-    Promise.all(
-      toFetch.map(async (uni) => {
-        const res = await fetchUniversityElectives(uni, majorTrack.label);
-        return { uni, res };
-      })
-    ).then((results) => {
+    setLoadingUnis(unis);
+    fetchUniversityElectivesFromDb(unis, majorTrack.key).then((dbMap) => {
       if (cancelled) return;
-      const fetched: Record<string, DynamicUniElectiveResult> = {};
-      for (const { uni, res } of results) {
-        if (res) fetched[uni] = res;
-      }
-      if (Object.keys(fetched).length > 0) {
-        setDynamicUniMap((prev) => ({ ...prev, ...fetched }));
-      }
-      setLoadingUnis((prev) => prev.filter((u) => !toFetch.includes(u)));
+      setDynamicUniMap(dbMap);
+      setLoadingUnis([]);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [savedState.targetUniversities, majorTrack.label]);
+  }, [savedState.targetUniversities, majorTrack.key]);
 
   // 대학교 중심 권장 과목 산출: 목표 대학이 있으면 그 대학들이 실제로 요구하는 과목만 동적 구성
   const recommendations = useMemo(() => {
@@ -1114,10 +1086,24 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
       const dyn = dynamicUniMap[uni];
       if (dyn && (dyn.core.length > 0 || dyn.recommended.length > 0)) {
         for (const c of dyn.core) {
-          addOrMerge(uni, c.name, '핵심', c.category, [c.name], c.reason);
+          addOrMerge(
+            uni,
+            c.name,
+            '핵심',
+            c.category,
+            c.aliases,
+            `${uni} ${dyn.department || majorTrack.label} 핵심 권장`
+          );
         }
         for (const r of dyn.recommended) {
-          addOrMerge(uni, r.name, '권장', r.category, [r.name], r.reason);
+          addOrMerge(
+            uni,
+            r.name,
+            '권장',
+            r.category,
+            r.aliases,
+            `${uni} ${dyn.department || majorTrack.label} 일반 권장`
+          );
         }
       } else {
         const uniSubjects = getUniversityRequiredSubjects(uni, majorTrack.key);
@@ -1320,6 +1306,11 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
     dynamicUniMap,
   ]);
 
+  const matchSummary = useMemo(
+    () => computeElectiveMatchSummary(enrichedItems),
+    [enrichedItems]
+  );
+
   const filteredItems = useMemo(() => {
     if (filterTab === 'core') return enrichedItems.filter((i) => i.level === 'core');
     if (filterTab === 'picked') return enrichedItems.filter((i) => i.picked);
@@ -1370,10 +1361,29 @@ export const ElectiveRecommenderPanel: React.FC<ElectiveRecommenderPanelProps> =
           )}
         </View>
 
+        {savedState.targetUniversities.length > 0 && matchSummary.coreTotal > 0 && (
+          <View style={styles.heroProgressWrap}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.heroProgressLabel}>
+                핵심 권장 {matchSummary.corePicked}/{matchSummary.coreTotal}
+              </Text>
+              <Text style={styles.heroProgressPct}>{matchSummary.corePercent}%</Text>
+            </View>
+            <View style={styles.heroProgressTrack}>
+              <View
+                style={[
+                  styles.heroProgressFill,
+                  { width: `${matchSummary.corePercent}%` },
+                ]}
+              />
+            </View>
+          </View>
+        )}
+
         {loadingUnis.length > 0 && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
             <ActivityIndicator size="small" color="#ffffff" />
-            <Text style={styles.loadingText}>{loadingUnis.join(', ')} 검색 중...</Text>
+            <Text style={styles.loadingText}>권장과목 불러오는 중...</Text>
           </View>
         )}
       </View>
@@ -1849,6 +1859,31 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.88)',
+  },
+  heroProgressWrap: {
+    marginTop: 4,
+    gap: 6,
+  },
+  heroProgressLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.9)',
+  },
+  heroProgressPct: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  heroProgressTrack: {
+    height: 5,
+    borderRadius: 99,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    overflow: 'hidden',
+  },
+  heroProgressFill: {
+    height: '100%',
+    borderRadius: 99,
+    backgroundColor: '#ffffff',
   },
 
   /* 필터 바 */
